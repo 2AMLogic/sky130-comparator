@@ -775,9 +775,6 @@ def build(reports: dict[str, dict]):
     for block_id, generator, _cell, _params in BLOCKS:
         if block_id == "rload":
             dx, dy = RLOAD_ORIGIN["x"], RLOAD_ORIGIN["y"]
-        elif block_id == "rclks":
-            dx = BLOCK_X[block_id]
-            dy = Y_AXIS - anchor_y(block_id, generator, reports[block_id])
         else:
             dx = BLOCK_X[block_id]
             dy = Y_AXIS - anchor_y(block_id, generator, reports[block_id])
@@ -1051,16 +1048,16 @@ def compose_canonical_bytes(path: Path) -> bytes:
     return (json.dumps(report, indent=2) + "\n").encode()
 
 
-def compose_pin_error(path: Path) -> str | None:
-    """The off-pin diagnostic for a compose report, or ``None`` if on pin.
+def provenance_pin_error(report: dict) -> str | None:
+    """The off-pin diagnostic for a parsed envelope, or ``None`` if on pin.
 
-    Mirrors ``layout/extract_pex.py``'s ``_assert_pinned``: the canonical
-    compare would still fail an off-pin compose report (the version strings
-    are compared bytes), but this names the actual problem instead of
-    reporting generic drift -- an off-pin report is a different measurement,
-    not a stale copy of this one.
+    The one compare both pin guards run -- :func:`compose_pin_error` here
+    and ``layout/extract_pex.py``'s ``_assert_pinned``: the canonical
+    compare would still fail an off-pin report (the version strings are
+    compared bytes), but this names the actual problem instead of reporting
+    generic drift -- an off-pin report is a different measurement, not a
+    stale copy of this one.
     """
-    report = json.loads(Path(path).read_text())
     provenance = report.get("provenance") or {}
     got = (provenance.get("klt_version"), provenance.get("klayout_version"))
     if got != (KLT_VERSION, KLAYOUT_VERSION):
@@ -1069,6 +1066,11 @@ def compose_pin_error(path: Path) -> str | None:
                 f"{KLAYOUT_VERSION!r} (docs/environment-setup.md, "
                 ".github/workflows/t1-signoff.yml)")
     return None
+
+
+def compose_pin_error(path: Path) -> str | None:
+    """Off-pin diagnostic for a compose report file, or ``None`` if on pin."""
+    return provenance_pin_error(json.loads(Path(path).read_text()))
 
 
 def compare_evidence(pairs: list[tuple[str, Path, Path]
