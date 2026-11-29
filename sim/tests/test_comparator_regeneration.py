@@ -74,16 +74,20 @@ def _response(process_scale=1.0, reverse=None, **override):
     return {"corners": corners}
 
 
+def _run_grade(paths, flags):
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        rc = ladder.main(["grade", *map(str, paths), *flags])
+    return rc, out.getvalue(), err.getvalue()
+
+
 def _grade_cli(tmp, responses, flags):
     paths = []
     for name, obj in responses:
         p = Path(tmp) / name
         p.write_text(json.dumps(obj))
         paths.append(str(p))
-    out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        rc = ladder.main(["grade", *paths, *flags])
-    return rc, out.getvalue(), err.getvalue()
+    return _run_grade(paths, flags)
 
 
 class RequestShape(unittest.TestCase):
@@ -349,22 +353,36 @@ class ReverseLadder(unittest.TestCase):
         self.assertEqual(ladder.grade(_response(reverse=bad), self.m), [])
 
 
-class GradeCLIEmptyCorners(unittest.TestCase):
-    """Issue #384: a zero-corner response crashed the forward grade
-    (IndexError on corners[0]) and passed the reverse grade vacuously
-    (`PASS: 0 reverse check failure(s)`). The CLI rejects it as an input
-    error in every flag combination -- --expect-fail included: the negative
-    control needs an observed measurement failure to succeed."""
+class TestGradeCLIInputErrors(unittest.TestCase):
+    """The `grade` CLI's input-error surface: exit 2 naming the offending
+    file, in every flag combination, with one negative control per issue.
 
-    def _grade(self, tmp, responses, flags):
-        return _grade_cli(tmp, responses, flags)
+    * #384: a zero-corner response crashed the forward grade (IndexError on
+      corners[0]) and passed the reverse grade vacuously (`PASS: 0 reverse
+      check failure(s)`). --expect-fail included: the negative control needs
+      an observed measurement failure to succeed.
+    * #396: a response JSON without a `corners` key hit the unguarded
+      subscript in merge_responses and died with a raw KeyError (exit 1).
+    * #404: a missing, malformed or non-UTF-8 response file crashed grade
+      with a raw traceback (exit 1).
+    """
+
+    FLAGS = ([], ["--reverse"], ["--expect-fail"],
+             ["--reverse", "--expect-fail"])
+
+    @staticmethod
+    def _bad_files(tmp):
+        t = Path(tmp)
+        (t / "bad.json").write_text("not json")
+        (t / "bin.json").write_bytes(b"\xff\xfe\x00\x01")
+        (t / "adir.json").mkdir()
+        return ["bad.json", "bin.json", "adir.json", "nope.json"]
 
     def test_empty_corners_is_an_input_error_in_all_four_modes(self):
-        for flags in ([], ["--reverse"], ["--expect-fail"],
-                      ["--reverse", "--expect-fail"]):
+        for flags in self.FLAGS:
             with self.subTest(flags=flags):
                 with tempfile.TemporaryDirectory() as tmp:
-                    rc, out, err = self._grade(tmp, [("empty.json", {"corners": []})], flags)
+                    rc, out, err = _grade_cli(tmp, [("empty.json", {"corners": []})], flags)
                 self.assertEqual(rc, 2)
                 self.assertIn("no corners to grade", err)
                 self.assertNotIn("PASS", out)
@@ -373,68 +391,34 @@ class GradeCLIEmptyCorners(unittest.TestCase):
         # The guard sits after the merge, so one empty response does not
         # reject a set whose other members supply usable corners.
         with tempfile.TemporaryDirectory() as tmp:
-            rc, out, err = self._grade(
+            rc, out, err = _grade_cli(
                 tmp, [("empty.json", {"corners": []}), ("good.json", _response())], [])
         self.assertEqual(rc, 0)
         self.assertIn("PASS", out)
 
-
-class GradeCLIKeylessResponse(unittest.TestCase):
-    """Issue #396: a response JSON without a `corners` key hit the
-    unguarded subscript in merge_responses and died with a raw KeyError
-    (exit 1). The CLI rejects it at load as an input error naming the
-    offending file, in every flag combination, like the zero-corner
-    shape before it (#384)."""
-
-    def _grade(self, tmp, responses, flags):
-        return _grade_cli(tmp, responses, flags)
-
     def test_missing_corners_key_is_an_input_error_in_all_four_modes(self):
-        for flags in ([], ["--reverse"], ["--expect-fail"],
-                      ["--reverse", "--expect-fail"]):
+        for flags in self.FLAGS:
             with self.subTest(flags=flags):
                 with tempfile.TemporaryDirectory() as tmp:
-                    rc, out, err = self._grade(tmp, [("nokey.json", {})], flags)
+                    rc, out, err = _grade_cli(tmp, [("nokey.json", {})], flags)
                 self.assertEqual(rc, 2)
                 self.assertIn("nokey.json", err)
                 self.assertNotIn("PASS", out)
 
     def test_diagnostic_names_the_keyless_file_not_the_good_one(self):
         with tempfile.TemporaryDirectory() as tmp:
-            rc, out, err = self._grade(
+            rc, out, err = _grade_cli(
                 tmp, [("good.json", _response()), ("nokey.json", {})], [])
         self.assertEqual(rc, 2)
         self.assertIn("nokey.json", err)
         self.assertNotIn("good.json", err)
-
-
-class GradeCLIUnreadableResponse(unittest.TestCase):
-    """Issue #404: a missing, malformed or non-UTF-8 response file crashed
-    grade with a raw traceback (exit 1). It is an input error (exit 2)
-    naming the offending file, in every flag combination."""
-
-    FLAGS = ([], ["--reverse"], ["--expect-fail"],
-             ["--reverse", "--expect-fail"])
-
-    def _run(self, paths, flags):
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            rc = ladder.main(["grade", *map(str, paths), *flags])
-        return rc, out.getvalue(), err.getvalue()
-
-    def _bad_files(self, tmp):
-        t = Path(tmp)
-        (t / "bad.json").write_text("not json")
-        (t / "bin.json").write_bytes(b"\xff\xfe\x00\x01")
-        (t / "adir.json").mkdir()
-        return ["bad.json", "bin.json", "adir.json", "nope.json"]
 
     def test_unreadable_response_is_an_input_error_in_all_four_modes(self):
         with tempfile.TemporaryDirectory() as tmp:
             for name in self._bad_files(tmp):
                 for flags in self.FLAGS:
                     with self.subTest(name=name, flags=flags):
-                        rc, out, err = self._run([Path(tmp) / name], flags)
+                        rc, out, err = _run_grade([Path(tmp) / name], flags)
                         self.assertEqual(rc, 2)
                         self.assertIn(name, err)
                         self.assertNotIn("PASS", out)
@@ -445,7 +429,7 @@ class GradeCLIUnreadableResponse(unittest.TestCase):
             good.write_text(json.dumps(_response()))
             for name in self._bad_files(tmp):
                 with self.subTest(name=name):
-                    rc, out, err = self._run([good, Path(tmp) / name], [])
+                    rc, out, err = _run_grade([good, Path(tmp) / name], [])
                     self.assertEqual(rc, 2)
                     self.assertIn(name, err)
                     self.assertNotIn("good.json", err)

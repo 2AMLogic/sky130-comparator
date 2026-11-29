@@ -390,25 +390,28 @@ class TestJobsPlumbing(unittest.TestCase):
     """The issue #41 CLI surface: `--jobs` and the `noise-tran` mode exist
     and route; `--jobs 1` preserves the sequential default."""
 
+    def _help_stdout(self, argv: list[str]) -> str:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            with self.assertRaises(SystemExit) as cm:
+                cd_run.main([*argv, "--help"])
+        self.assertEqual(cm.exception.code, 0)
+        return buf.getvalue()
+
     def test_jobs_flag_parses(self):
         # Parse-level only: a real offset run would invoke the PDK; the
         # harness's own selftest covers the real path. argparse rejecting
         # the flag exits 2.
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            with self.assertRaises(SystemExit) as cm:
-                cd_run.main(["offset", "--jobs", "4", "--help"])
-        self.assertEqual(cm.exception.code, 0)
-        self.assertIn("--jobs", buf.getvalue())
+        self.assertIn("--jobs", self._help_stdout(["offset", "--jobs", "4"]))
 
     def test_noise_tran_mode_in_choices(self):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            with self.assertRaises(SystemExit) as cm:
-                cd_run.main(["noise-tran", "--help"])
-        self.assertEqual(cm.exception.code, 0)
-        self.assertIn("noise-tran", buf.getvalue())
-        self.assertIn("--jobs", buf.getvalue())
+        out = self._help_stdout(["noise-tran"])
+        self.assertIn("noise-tran", out)
+        self.assertIn("--jobs", out)
+
+    def test_offset_bisect_mode_in_choices(self):
+        """Parse-level: the `offset-bisect` mode exists and routes."""
+        self.assertIn("offset-bisect", self._help_stdout(["offset-bisect"]))
 
 
 class TestRunManyTsRetryParallelSeam(unittest.TestCase):
@@ -1384,6 +1387,10 @@ class _FakeNgspiceDecks:
             diff = self.GAIN_V_PER_V * vindiff_mv / 1000.0
         elif log_name.startswith("po_"):
             diff = 1e-3 * (2.0 * self._unit(log_name) - 1.0)
+        elif log_name.startswith("draw_"):
+            diff = 1e-3 * (self._unit(log_name) - 0.5)
+        elif log_name.startswith("negctrl_"):
+            diff = 2e-4
         elif log_name.startswith("dec_"):
             # Decide with the deck's own overdrive sign, flipped for one seed
             # index in two at the NEGATIVE overdrive, which puts p+ = 1 and
@@ -1433,6 +1440,17 @@ def _stubbed_noise_tran(fake: _FakeNgspiceDecks):
             cd_run.noise_tran, "run_trnoise_calibration", lambda **kw: 0.86))
         patch(unittest.mock.patch.object(cd_run.pdk, "resolve_or_raise", lambda: FakePdkInfo()))
         yield
+
+
+def _finish_in_chunks(step):
+    """Call `step()` until it stops raising `*CampaignIncomplete`; return
+    `(result, invocations)`."""
+    for invocations in range(1, 101):
+        try:
+            return step(), invocations
+        except cd_run._shared.CampaignIncomplete:
+            continue
+    raise AssertionError("chunked campaign never completed")
 
 
 class TestNoiseTranResumableCampaign(unittest.TestCase):
@@ -1508,18 +1526,11 @@ class TestNoiseTranResumableCampaign(unittest.TestCase):
         with _stubbed_noise_tran(_FakeNgspiceDecks()):
             unchunked = self._campaign()
 
-        invocations = 0
-        chunked = None
         with tempfile.TemporaryDirectory(prefix="noise-tran-equiv-") as tmp:
-            for _ in range(40):
-                invocations += 1
+            def chunk():
                 with _stubbed_noise_tran(_FakeNgspiceDecks()):
-                    try:
-                        chunked = self._campaign(resume_dir=Path(tmp), chunk_decks=3)
-                    except cd_run.NoiseTranCampaignIncomplete:
-                        continue
-                break
-        self.assertIsNotNone(chunked, "chunked campaign never completed")
+                    return self._campaign(resume_dir=Path(tmp), chunk_decks=3)
+            chunked, invocations = _finish_in_chunks(chunk)
         self.assertGreater(invocations, 1, "the campaign was not actually chunked")
         self.assertEqual(self._record_inputs(unchunked), self._record_inputs(chunked))
         self.assertEqual(
@@ -1935,18 +1946,6 @@ class TestOffsetBisectSearch(unittest.TestCase):
                 cd_run._bisect_probe_mv(name), v, delta=1e-3)
 
 
-class TestOffsetBisectCli(unittest.TestCase):
-    """Parse-level: the `offset-bisect` mode exists and routes."""
-
-    def test_offset_bisect_mode_in_choices(self):
-        buf = io.StringIO()
-        with contextlib.redirect_stdout(buf):
-            with self.assertRaises(SystemExit) as cm:
-                cd_run.main(["offset-bisect", "--help"])
-        self.assertEqual(cm.exception.code, 0)
-        self.assertIn("offset-bisect", buf.getvalue())
-
-
 class TestPowerIntegration(unittest.TestCase):
     """`power` windowing against analytically known waveforms (issue #134)."""
 
@@ -2108,7 +2107,7 @@ class TestOffsetResumableCampaign(unittest.TestCase):
 
     def setUp(self):
         self.addCleanup(cd_run.set_dut_provenance, "schematic")
-        self.fake = _FakeOffsetDecks()
+        self.fake = _FakeNgspiceDecks()
 
     @contextlib.contextmanager
     def _stubbed(self, pdk_line="fake-pdk"):
@@ -2124,23 +2123,14 @@ class TestOffsetResumableCampaign(unittest.TestCase):
         kw.setdefault("n", self.N)
         return cd_run.run_offset_mc(corner="tt", temp_c=27.0, seed=1, quiet=True, **kw)
 
-    def _finish_in_chunks(self, resume_dir, chunk_decks):
-        invocations = 0
-        while True:
-            invocations += 1
-            self.assertLess(invocations, 100, "campaign never completed")
-            try:
-                return self._run(resume_dir=resume_dir, chunk_decks=chunk_decks), invocations
-            except cd_run.OffsetCampaignIncomplete:
-                pass
-
     def test_interrupted_and_resumed_matches_uninterrupted(self):
         with self._stubbed():
             plain = self._run()
             plain_calls = list(self.fake.calls)
             self.fake.calls.clear()
             with tempfile.TemporaryDirectory() as tmp:
-                resumed, invocations = self._finish_in_chunks(Path(tmp), 3)
+                resumed, invocations = _finish_in_chunks(
+                    lambda: self._run(resume_dir=Path(tmp), chunk_decks=3))
         self.assertGreater(invocations, 1)
         self.assertEqual(dataclasses.asdict(plain), dataclasses.asdict(resumed))
         # No deck dropped and none repeated across all the chunks.
@@ -2150,7 +2140,8 @@ class TestOffsetResumableCampaign(unittest.TestCase):
 
     def test_completed_negative_control_is_part_of_the_resumed_result(self):
         with self._stubbed(), tempfile.TemporaryDirectory() as tmp:
-            result, _ = self._finish_in_chunks(Path(tmp), 4 + self.N + 1)
+            result, _ = _finish_in_chunks(
+                lambda: self._run(resume_dir=Path(tmp), chunk_decks=4 + self.N + 1))
         self.assertEqual(len(result.negctrl_offset_v), self.N)
         self.assertEqual(len(set(result.negctrl_offset_v)), 1)
         self.assertEqual(len(result.draws_offset_v), self.N)
@@ -2225,30 +2216,6 @@ class TestOffsetResumableCampaign(unittest.TestCase):
     def test_chunk_flags_still_refused_for_other_modes(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             cd_run.main(["regen", "--resume-dir", "x"])
-
-
-class _FakeOffsetDecks:
-    GAIN_V_PER_V = 50.0
-
-    def __init__(self):
-        self.calls: list[str] = []
-
-    def __call__(self, deck_text: str, scratch_dir: Path, log_name: str) -> str:
-        self.calls.append(log_name)
-        if log_name.startswith("gaincal_"):
-            diff = self.GAIN_V_PER_V * float(log_name[len("gaincal_"):-len("mV")]) / 1000.0
-        elif log_name.startswith("draw_"):
-            digest = hashlib.sha256(log_name.encode()).digest()
-            diff = 1e-3 * (int.from_bytes(digest[:8], "big") / 2.0 ** 64 - 0.5)
-        elif log_name.startswith("negctrl_"):
-            diff = 2e-4
-        else:
-            raise AssertionError(f"unexpected deck {log_name!r}")
-        target_s = (cd_run.RESET_NS + cd_run.RESET_TR_NS + cd_run.PICKOFF_NS) * 1e-9
-        rows = [(0.0, 0.0), (target_s, diff), (10.0 * target_s, diff)]
-        (scratch_dir / f"{log_name}.csv").write_text(
-            "".join(f"{t:.12g} {v:.12g} {t:.12g} 0\n" for t, v in rows))
-        return f"* fake ngspice log for {log_name}\n"
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SIM_DIR))
@@ -63,16 +64,25 @@ Written by `sim/comparator-decision/run.py {mode}`. Append-only: never edit or d
 
 
 class TestRequalifyPlanCheck(unittest.TestCase):
-    def setUp(self):
-        self.check = _load_check_module()
-        self.committed = json.loads((SIM_DIR / "comparator-decision" / "requalify-plan.json").read_text())
-        self.assertTrue(self.committed["entries"], "committed plan must not be empty")
+    @classmethod
+    def setUpClass(cls):
+        # Issue #450: the committed plan is 1,761 lines and indexing the
+        # committed records/ a 206-file scan; most tests touch neither, so
+        # load both once per class instead of once per test.
+        cls.check = _load_check_module()
+        cls.committed = json.loads((SIM_DIR / "comparator-decision" / "requalify-plan.json").read_text())
+        if not cls.committed["entries"]:
+            raise AssertionError("committed plan must not be empty")
+        cls.committed_dir = SIM_DIR / "comparator-decision" / "records"
+        cls.committed_index = cls.check.RecordIndex(cls.committed_dir)
+
+    def _check_committed(self, plan, **kw):
+        return self.check.check_plan(plan, self.committed_dir, index=self.committed_index, **kw)
 
     # ---- issue #358: plan shape -------------------------------------------------
 
     def test_committed_plan_passes(self):
-        records_dir = SIM_DIR / "comparator-decision" / "records"
-        problems, terminals = self.check.check_plan(self.committed, records_dir)
+        problems, terminals = self._check_committed(self.committed)
         self.assertEqual(problems, [])
         self.assertEqual(len(terminals), len(self.committed["entries"]))
         # The discharge map's values are the current-pin records the report
@@ -99,23 +109,38 @@ class TestRequalifyPlanCheck(unittest.TestCase):
     def test_duplicate_record_fails(self):
         plan = copy.deepcopy(self.committed)
         plan["entries"].append(copy.deepcopy(plan["entries"][0]))
-        records_dir = SIM_DIR / "comparator-decision" / "records"
-        problems, _ = self.check.check_plan(plan, records_dir)
+        problems, _ = self._check_committed(plan)
         self.assertTrue(any("appears 2 times" in p for p in problems), problems)
 
     def test_unresolved_entry_fails_without_flag(self):
         plan = copy.deepcopy(self.committed)
         plan["entries"][0]["needs_resolution"] = True
         plan["entries"][0]["resolution_reason"] = "sabotage: value unknown"
-        records_dir = SIM_DIR / "comparator-decision" / "records"
-        problems, _ = self.check.check_plan(plan, records_dir)
+        problems, _ = self._check_committed(plan)
         self.assertTrue(any("unresolved" in p for p in problems), problems)
-        problems, _ = self.check.check_plan(plan, records_dir, allow_unresolved=True)
+        problems, _ = self._check_committed(plan, allow_unresolved=True)
         self.assertEqual(problems, [])
 
     def test_cli_missing_plan_file_fails(self):
         rc = self.check.main(["--plan", "/nonexistent/requalify-plan.json"])
         self.assertEqual(rc, 1)
+
+    def test_cli_does_not_index_records_until_shape_and_pin_pass(self):
+        # Issue #450: main() built the RecordIndex -- a read-and-regex of
+        # every record under records/ -- before the shape gate or the pin
+        # check could reject the plan.
+        with tempfile.TemporaryDirectory() as td:
+            plan_path = Path(td) / "plan.json"
+            plan_path.write_text(json.dumps(self._fixture_plan(dut="nope")))
+            argv = ["--plan", str(plan_path), "--records-dir", td,
+                    "--pdk-json", str(Path(td) / "no-pdk.json")]
+            for extra in ([], ["--print-terminals"]):
+                with self.subTest(extra=extra):
+                    with mock.patch.object(self.check, "RecordIndex",
+                                           wraps=self.check.RecordIndex) as index:
+                        rc = self.check.main([*argv, *extra])
+                    self.assertEqual(rc, 1)
+                    index.assert_not_called()
 
     # ---- issue #361: plan discharge ----------------------------------------------
 
@@ -178,16 +203,13 @@ class TestRequalifyPlanCheck(unittest.TestCase):
 
     def test_removed_replacement_fails(self):
         # The entry itself plus nothing at the pin: the replacement record
-        # is gone (or was never minted).
-        records = {
-            "20260901-000000-aaaaaaa": _record("20260901-000000-aaaaaaa"),
-            "20261101-000000-bbbbbbb": _record(
-                "20261101-000000-bbbbbbb",
-                supersedes="20260901-000000-aaaaaaa", pdk=OLD_PIN),
-        }
+        # is gone (or was never minted), so the entry has no successor and
+        # is its own (old-pin) terminal.
+        records = {"20260901-000000-aaaaaaa": _record("20260901-000000-aaaaaaa")}
         root = self._records_dir(records)
         problems, _ = self.check.check_plan(self._fixture_plan(), root, pdk_commit=PIN)
-        self.assertTrue(any("no terminal replacement at the pinned PDK" in p for p in problems),
+        self.assertTrue(any("no terminal replacement at the pinned PDK" in p
+                            and "aaaaaaa@" + OLD_PIN in p for p in problems),
                         problems)
 
     def test_wrong_pin_replacement_fails(self):

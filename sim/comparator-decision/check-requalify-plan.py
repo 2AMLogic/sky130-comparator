@@ -125,17 +125,14 @@ class RecordIndex:
                 )
 
     def successors(self, rid: str) -> list[str]:
-        return sorted(
-            s for s in self.succeeded_by.get(rid, [])
-            if (self.records_dir / f"{s}.md").is_file()
-        )
+        return sorted(self.succeeded_by.get(rid, []))
 
     def terminals(self, rid: str) -> tuple[list[str], list[str]]:
         """`(terminals, dead_edges)` following `Supersedes` forward from `rid`.
 
-        `terminals` are the records no further record supersedes; a
-        `Supersedes` edge naming a record with no file (or a cycle) is a
-        dead edge and is reported rather than silently dropped.
+        `terminals` are the records no further record supersedes; a cycle
+        in the forward walk is a dead edge and is reported rather than
+        silently dropped.
         """
         terminals: list[str] = []
         dead: list[str] = []
@@ -337,13 +334,12 @@ def main(argv: list[str] | None = None) -> int:
 
     pdk_commit = read_pdk_commit(Path(args.pdk_json))
     records_dir = Path(args.records_dir)
-    index = RecordIndex(records_dir)
 
     if args.print_terminals:
         if not pdk_commit:
             print(f"check-requalify-plan: cannot read PDK pin {args.pdk_json}", file=sys.stderr)
             return 1
-        problems, terminal_map = check_discharge(plan, index, pdk_commit)
+        problems, terminal_map = check_discharge(plan, RecordIndex(records_dir), pdk_commit)
         if problems:
             for p in problems:
                 print(f"check-requalify-plan: FAIL {p}", file=sys.stderr)
@@ -355,7 +351,6 @@ def main(argv: list[str] | None = None) -> int:
         plan, records_dir,
         allow_unresolved=args.allow_unresolved,
         pdk_commit=pdk_commit,
-        index=index,
     )
     if problems:
         for p in problems:
