@@ -649,26 +649,47 @@ These three figures are **measurements of another repo's block**, carried here
 so the target-spec table's Basis cells can link instead of restating campaign
 history (DR-009). They are context on what the same PDK / supply rail can do at
 an unoptimized sizing, **not** targets this repo inherited, **not** measurements
-of this block, and they appear in no evidence record here. The citations point
-at `sim/comparator-decision/records/` and `spec/decision-records/` in the
-sky130-sar-adc repository, per that repo's own layout.
+of this block, and they appear in no evidence record here. Each bullet names its
+source record (in `sim/comparator-decision/records/` or
+`spec/decision-records/` of the sky130-sar-adc repository, as of its `main` at
+`9e7c5177`) and states where that record has been superseded there.
 
 - **Offset (row 1 context)** — sky130-sar-adc's own embedded (non-standalone)
   comparator, at a first-pass `W = 4 µm` input-pair sizing with no
-  offset-budget target, linearized fixed-time pick-off offset mean **35.24 mV** /
-  stdev **97.08 mV** across N = 16 draws (`tt_mm`,
-  `sim/comparator-decision/records/` in that repo). That record's 4.2083 V/V
-  gain fit covered only 1–10 mV of input, while its largest draw extrapolated to
-  about 225 mV, so the larger inferred values are gain-extrapolated estimates,
-  not calibrated measurements — same-PDK prior art on mismatch magnitude at an
-  unoptimized sizing, indicative only.
-- **Input-referred noise (row 2 context)** — sky130-sar-adc's DR-004 measured
-  **0.7064 mV rms** differential (estimated) for its own embedded-comparator
-  sizing at `tt`, 27 °C — same-PDK, same-supply prior art, not a ported spec
-  value.
-- **Decision time (row 3 context)** — sky130-sar-adc's embedded comparator
-  measured **0.5325–1.3975 ns** across a 0.5–50 mV differential sweep
-  (`tt`, 27 °C) — same-PDK, same-rail prior art, not a ported number.
+  offset-budget target, linearized fixed-time pick-off offset stdev
+  **97.08 mV** (mean 35.24 mV) across N = 16 draws (`tt_mm`; source record
+  `20260821-071918-433a294` under `sim/comparator-decision/records/` in that
+  repo). That record's 4.2083 V/V gain fit covered only 1–10 mV of input, while
+  its largest draw extrapolated to about 225 mV, so the larger inferred values
+  are gain-extrapolated estimates, not calibrated measurements — same-PDK prior
+  art on mismatch magnitude at an unoptimized sizing, indicative only.
+  **Supersession chain:** the σ stands as the random-term characterization —
+  sky130-sar-adc's `DR-020-comparator-offset-and-dead-band-spec-rows.md` states
+  it does not supersede this record. The **mean is not a systematic-offset
+  figure**: DR-020 computes `35.2441 ± 24.2706 mV` (stderr `97.0825/√16`),
+  `1.45` standard errors from zero, "not a detection of a systematic offset",
+  and bounds `|systematic offset| < 0.028 mV` from its decision-referred
+  campaign. Read the 35.24 mV mean only as a sample statistic.
+- **Input-referred noise (row 2 context)** — sky130-sar-adc's
+  `DR-004-comparator-topology-and-noise-budget.md`, pre-Amendment-A body: **0.7064
+  mV rms** differential (estimated), `tt`, 27 °C, record
+  `20260821-072003-433a294`. **Superseded in its owning repo:** record
+  `20260906-064530-eedd532` supersedes it with **0.6808 mV rms** differential
+  (`tt`/27 °C), and DR-004's header says to read Amendment A before acting on
+  the body, which describes a 9-device variant that no longer exists. The
+  post-amendment figure is the one to cite as prior art; 0.7064 mV rms is kept
+  only to explain the history. Same-PDK, same-supply context, not a ported
+  spec value.
+- **Decision time (row 3 context)** — sky130-sar-adc's pre-Amendment-A `regen`
+  sweep (record `20260821-065653-433a294`, `tt`, 27 °C) measured
+  **0.5325–1.3975 ns** across a 0.5–50 mV differential sweep. **Superseded in
+  its owning repo:** DR-004 records the `regen` re-run against the amended
+  11-device netlist, and its PVT-complete replacement
+  (`20260906-074451-7724af3`) reports binding corner `tt_27c_1.62v` at
+  `Vindiff = +0.5 mV` with decision delay **4.3575 ns** — about 3.1× the
+  1.3975 ns written for the same 0.5 mV point in the superseded sweep. Cite the
+  4.3575 ns binding-corner figure as the prior art; the 0.5325–1.3975 ns range
+  is retained as history only. Same-PDK, same-rail context, not a ported number.
 
 ---
 

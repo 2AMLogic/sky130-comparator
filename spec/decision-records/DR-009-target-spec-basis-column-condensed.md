@@ -33,9 +33,10 @@
 ## Context
 
 The four graded rows' **Basis** cells in the top-level `README.md`'s
-target-spec table had grown into a per-campaign narrative log: lines 126–129
-measured 9269, 11867, 6977 and 7256 characters — ~35 KB, ~75% of the 46692-byte
-file. Every campaign appended its findings to these cells, and the cells twice
+target-spec table had grown into a per-campaign narrative log: lines 142–145
+measured 10654, 13566, 8080 and 8303 characters — ~40 KB, ~76% of the 53073-byte
+file (measured at this PR's merge base `9420632`, after the 2026-11-23 report
+rebuild, DR-012). Every campaign appended its findings to these cells, and the cells twice
 went stale and needed hand repair (#148, #130). As single-line ~10 KB table
 cells they are unreviewable in diffs and unreadable when rendered, and the
 content is a *copy*: every figure already lives in a decision record, an
@@ -110,8 +111,8 @@ decision record for this change.
 
 ## Consequences
 
-- **Diff-reviewable table**: the four rows shrink from ~35 KB of single-line
-  prose to four ≤ 1.6 KB cells (`README.md` 46692 → ~16 KB), so the next
+- **Diff-reviewable table**: the four rows shrink from ~40 KB of single-line
+  prose to four ≤ 1.6 KB cells (`README.md` 53073 → 16985 bytes), so the next
   disposition change is reviewable at the diff level.
 - **The stale-repair failure mode (#148/#130 class) loses its substrate**: a
   figure can no longer drift in two places, because the cells no longer carry
