@@ -20,16 +20,15 @@ from __future__ import annotations
 
 import hashlib
 import json
-import re
 import tempfile
 from pathlib import Path
 
 # The one seam back to the generator: the layer-table-derived ERC tuples
 # stay beside the layer table (their literals read it on import), and the
 # shape helpers this module's probes reuse live there too.
-from gen_comparator import (ERC_STACKUP, ERC_VIAS, KLT_PIN, L_DIFF,
-                            L_LICON, L_MET1_PIN, L_NWELL, L_TAP, NWELL_BOX,
-                            TAPS, run)
+from gen_comparator import (COMPOSE_TOP, ERC_STACKUP, ERC_VIAS, KLT_PIN,
+                            L_DIFF, L_LICON, L_MET1_PIN, L_NWELL, L_TAP,
+                            NWELL_BOX, TAPS, run)
 
 # --- T1 item 4 (LVS) request -------------------------------------------------
 # The reference side is the schematic's own derivation product -- what
@@ -38,7 +37,6 @@ from gen_comparator import (ERC_STACKUP, ERC_VIAS, KLT_PIN, L_DIFF,
 # the item-1 netlist ``manifests/design-evidence-tiers.md`` item 4 requires the
 # compare to run against.
 LVS_REFERENCE = "sim/comparator-decision/testbench/comparator_core.spice"
-LVS_TOP = "gen_compose_0"
 
 # sky130 spells its poly resistor two ways: the geometry-parameterised
 # primitive ``sky130_fd_pr__res_high_po`` (``l``/``w`` at the call site) and a
@@ -61,7 +59,7 @@ LVS_REQUEST = {
     "layout": {
         "file": "layout/comparator.gds",
         "deck": "sky130",
-        "top": LVS_TOP,
+        "top": COMPOSE_TOP,
     },
     "reference": {
         "netlist": LVS_REFERENCE,
@@ -310,7 +308,6 @@ LVS_PROBES = (
         "perturbation": "none -- the signoff request unchanged: wrapper "
                         "width_um 0.35 (the schematic) against the drawn "
                         "0.35um resistors, L and W forced into the compare",
-        "rewrite_resistors": None,
         "substitutions": (),
         "expected_status": "match",
         "covers": True,
@@ -321,7 +318,6 @@ LVS_PROBES = (
         "id": "res_width_ref_0p42",
         "perturbation": "reference wrapper width_um stated as 0.42um (the "
                         "OLD drawn width) against the drawn 0.35um",
-        "rewrite_resistors": None,
         "reference_width_um": 0.42,
         "substitutions": (),
         "expected_status": "mismatch",
@@ -335,7 +331,6 @@ LVS_PROBES = (
         "id": "res_width_10x",
         "perturbation": "reference wrapper width_um stated as 3.5um, 10x the "
                         "schematic device",
-        "rewrite_resistors": None,
         "reference_width_um": 3.5,
         "substitutions": (),
         "expected_status": "mismatch",
@@ -346,7 +341,6 @@ LVS_PROBES = (
     {
         "id": "res_length_2x",
         "perturbation": "R_LP length doubled, 22um -> 44um",
-        "rewrite_resistors": None,
         "substitutions": (("XR_LP OUTN1 VDD GND sky130_fd_pr__res_high_po_0p35 L=22",
                            "XR_LP OUTN1 VDD GND sky130_fd_pr__res_high_po_0p35 L=44"),),
         "expected_status": "mismatch",
@@ -359,7 +353,6 @@ LVS_PROBES = (
         "perturbation": "as res_width_10x (wrapper width_um 3.5um), but "
                         "options.compare_parameters removed -- the default "
                         "parameter scope",
-        "rewrite_resistors": None,
         "reference_width_um": 3.5,
         "default_scope": True,
         "substitutions": (),
@@ -373,7 +366,6 @@ LVS_PROBES = (
     {
         "id": "mos_width",
         "perturbation": "M_PINN width 13um -> 12um",
-        "rewrite_resistors": None,
         "substitutions": (("VINN TAILP GND sky130_fd_pr__nfet_01v8 L=0.5 W=13",
                            "VINN TAILP GND sky130_fd_pr__nfet_01v8 L=0.5 W=12"),),
         "expected_status": "mismatch",
@@ -383,7 +375,6 @@ LVS_PROBES = (
     {
         "id": "mos_length",
         "perturbation": "M_PINN length 0.5um -> 0.6um",
-        "rewrite_resistors": None,
         "substitutions": (("VINN TAILP GND sky130_fd_pr__nfet_01v8 L=0.5 W=13",
                            "VINN TAILP GND sky130_fd_pr__nfet_01v8 L=0.6 W=13"),),
         "expected_status": "mismatch",
@@ -393,7 +384,6 @@ LVS_PROBES = (
     {
         "id": "connectivity",
         "perturbation": "M_RST_N drain moved from OUTN to OUTP",
-        "rewrite_resistors": None,
         "substitutions": (("XM_RST_N OUTN CLKT VDD VDD",
                            "XM_RST_N OUTP CLKT VDD VDD"),),
         "expected_status": "mismatch",
@@ -401,12 +391,6 @@ LVS_PROBES = (
         "reads": "connectivity IS compared",
     },
 )
-
-#: Matches one ``XR_<name> <n1> <n2> <n3> sky130_fd_pr__res_high_po_0p35 L=<l>``
-#: card head in the committed reference netlist.
-_RES_CARD_RE = re.compile(
-    rf"^(XR_\S+(?:\s+\S+){{3}}\s+){LVS_RESISTOR_WRAPPER}(\s+L=\S+)(.*)$",
-    re.MULTILINE)
 
 
 def _probe_reference(base: str, probe: dict) -> str:
@@ -417,14 +401,6 @@ def _probe_reference(base: str, probe: dict) -> str:
     baseline and quietly assert nothing.
     """
     text = base
-    width = probe["rewrite_resistors"]
-    if width is not None:
-        text, n = _RES_CARD_RE.subn(
-            rf"\g<1>sky130_fd_pr__res_high_po\g<2> w={width}\g<3>", text)
-        if n != 3:
-            raise RuntimeError(
-                f"LVS probe {probe['id']}: expected to rewrite 3 resistor "
-                f"cards, rewrote {n} -- the reference netlist moved")
     for old, new in probe["substitutions"]:
         if old not in text:
             raise RuntimeError(
@@ -493,20 +469,28 @@ def _supply_pairing(envelope: dict) -> dict:
     }
 
 
-def emit_lvs_coverage_probe(klt: str, repo_root: Path, signoff: dict) -> None:
+def emit_lvs_coverage_probe(klt: str, repo_root: Path, signoff: dict,
+                            out_dir: Path | None = None) -> None:
     """Measure what the signoff LVS `match` does and does not cover.
 
     A `klt lvs` envelope states its verdict, not its reach.  Two things about
     this design's reach have to be stated with any claim and neither is
-    readable off the envelope: that the compare can fail at all, and that the
-    block's known drawn-versus-schematic resistor width delta (0.42um drawn
-    vs the schematic's ``res_high_po_0p35``) sits in a blind spot of it.
+    readable off the envelope: that the compare can fail at all, and that
+    the resistor L/W compare the request forces
+    (``options.compare_parameters``) reaches a width or length disagreement
+    against the drawn 0.35um resistors -- which klt's default parameter
+    scope misses.
     Both are measured here -- one compare per row of ``LVS_PROBES``, each
     against a perturbed **scratch** copy of the reference netlist; the
     committed ``sim/.../comparator_core.spice`` is never written to.
 
     Writes ``layout/lvs-coverage-probe.json``, and raises if any row's
     observed verdict differs from the one it asserts.
+
+    ``out_dir`` redirects the artifact *write* (not the ``klt`` runs, which
+    stay repo-rooted against the committed GDS) -- the ``gen_comparator.py
+    --check`` currency path emits into a temp dir and byte-compares
+    (issue #311).
     """
     base = (repo_root / LVS_REFERENCE).read_text()
     rows = []
@@ -517,18 +501,11 @@ def emit_lvs_coverage_probe(klt: str, repo_root: Path, signoff: dict) -> None:
             scratch.write_text(_probe_reference(base, probe))
             request = json.loads(json.dumps(LVS_REQUEST))
             request["reference"]["netlist"] = str(scratch)
-            if probe["rewrite_resistors"] is not None:
-                # The cards now name the curated generic device, so the
-                # fixed-width wrapper mapping no longer applies.
-                request["reference"]["device_map"] = {}
             if probe.get("reference_width_um") is not None:
                 request["reference"]["device_map"][LVS_RESISTOR_WRAPPER][
                     "width_um"] = probe["reference_width_um"]
             if probe.get("default_scope"):
                 request["options"].pop("compare_parameters", None)
-            elif probe.get("compare_parameters") is not None:
-                request["options"]["compare_parameters"] = \
-                    probe["compare_parameters"]
             envelope, _rc = _run_lvs(klt, request, repo_root)
             observed = envelope.get("status")
             rows.append({
@@ -575,7 +552,8 @@ def emit_lvs_coverage_probe(klt: str, repo_root: Path, signoff: dict) -> None:
         "probes": rows,
         "pass": ok,
     }
-    (repo_root / "layout" / "lvs-coverage-probe.json").write_text(
+    (repo_root / "layout" if out_dir is None else Path(out_dir)
+     ).joinpath("lvs-coverage-probe.json").write_text(
         json.dumps(evidence, indent=2) + "\n")
     if not ok:
         raise RuntimeError(
@@ -583,7 +561,8 @@ def emit_lvs_coverage_probe(klt: str, repo_root: Path, signoff: dict) -> None:
             "the verdict it asserts; see layout/lvs-coverage-probe.json")
 
 
-def emit_lvs_evidence(klt: str, repo_root: Path) -> dict:
+def emit_lvs_evidence(klt: str, repo_root: Path,
+                      out_dir: Path | None = None) -> dict:
     """Run the signoff LVS over the *emitted* GDS and commit it.
 
     Mirrors :func:`emit_drc_evidence`: run from the repo root against
@@ -615,12 +594,18 @@ def emit_lvs_evidence(klt: str, repo_root: Path) -> dict:
     fail at all is no longer asserted here -- ``emit_lvs_coverage_probe``'s
     ``mos_*``/``connectivity`` rows are the same assertion, generalised, and
     run immediately after.
+
+    ``out_dir`` redirects the two artifact *writes* (not the ``klt`` run,
+    which stays repo-rooted so the envelope echoes repo-relative paths) --
+    the ``gen_comparator.py --check`` currency path emits into a temp dir
+    and byte-compares (issue #311).
     """
-    (repo_root / "layout" / "lvs-request.json").write_text(
+    target = repo_root / "layout" if out_dir is None else Path(out_dir)
+    (target / "lvs-request.json").write_text(
         json.dumps(LVS_REQUEST, indent=2) + "\n")
 
     envelope, rc = _run_lvs(klt, LVS_REQUEST, repo_root)
-    (repo_root / "layout" / "lvs-report.json").write_text(
+    (target / "lvs-report.json").write_text(
         json.dumps(envelope, indent=2) + "\n")
 
     status = envelope.get("status")
@@ -686,7 +671,8 @@ def _erc_rules(envelope: dict) -> list[str]:
     return sorted({str(f.get("rule")) for f in envelope.get("erc_findings") or []})
 
 
-def emit_erc_evidence(klt: str, repo_root: Path, bbox: dict) -> dict:
+def emit_erc_evidence(klt: str, repo_root: Path, bbox: dict,
+                      out_dir: Path | None = None) -> dict:
     """Write the ERC supply spec and run it over the *emitted* GDS.
 
     T1 item 11 ("Power delivery (structural)") is the **structural** supply
@@ -720,14 +706,29 @@ def emit_erc_evidence(klt: str, repo_root: Path, bbox: dict) -> dict:
        ``erc_coverage.checked``, so "the check ran" is read off the envelope
        rather than inferred from the absence of a finding;
     4. the envelope's own ``provenance.spec.content_hash`` must equal the
-       sha256 of the committed spec file.  ``klt signoff``'s item-11 path
-       re-reads that spec document from disk to find the declared supply nets
-       and does **not** verify it against this hash (klt 0.6.0), so an edited
-       spec would otherwise silently change what a citation is graded on.
+       sha256 of the spec file this run just wrote: the envelope and the
+       spec are one run's two halves, and a mismatch means ``klt erc``
+       graded a different document than the one sitting beside the envelope.
+       (Through klt 0.6.0 nothing upstream caught such a split -- ``klt
+       signoff``'s item-11 path re-read the spec without verifying it
+       against this hash, klayout-tools#2496.  At the 0.8.0 pin item 11
+       checks the spec digest and grades drift ``stale_evidence``; the
+       guard stands on the generation-time invariant either way.)
+
+    ``out_dir`` redirects the two artifact *writes* (the ``klt`` runs stay
+    repo-rooted against the committed GDS) -- the ``gen_comparator.py
+    --check`` currency path emits into a temp dir and byte-compares the
+    probe built on top of this envelope (issue #311).
     """
     spec = build_erc_spec(bbox)
     spec_text = json.dumps(spec, indent=2) + "\n"
-    (repo_root / ERC_SPEC_PATH).write_text(spec_text)
+    target = repo_root / "layout" if out_dir is None else Path(out_dir)
+    spec_file = target / "erc-spec.json"
+    spec_file.write_text(spec_text)
+    # Repo-relative in the emit path so the committed envelope echoes
+    # "layout/erc-spec.json"; the --check temp path is echoed instead but
+    # only its content hash reaches the compared probe bytes (issue #311).
+    spec_arg = ERC_SPEC_PATH if out_dir is None else str(spec_file)
 
     taps = json.loads(
         run([klt, "layers", "layout/comparator.gds", "--format", "json"],
@@ -741,8 +742,9 @@ def emit_erc_evidence(klt: str, repo_root: Path, bbox: dict) -> dict:
             "structures in TAPS -- 'tap_is_dedicated: true' would no longer be "
             "a measured fact, so refusing to commit it")
 
-    envelope, rc = _run_erc(klt, "layout/comparator.gds", ERC_SPEC_PATH, repo_root)
-    (repo_root / ERC_REPORT_PATH).write_text(json.dumps(envelope, indent=2) + "\n")
+    envelope, rc = _run_erc(klt, "layout/comparator.gds", spec_arg, repo_root)
+    (target / "erc-report.json").write_text(
+        json.dumps(envelope, indent=2) + "\n")
 
     coverage = envelope.get("erc_coverage") or {}
     checked = set(coverage.get("checked") or [])
@@ -783,9 +785,10 @@ def emit_erc_evidence(klt: str, repo_root: Path, bbox: dict) -> dict:
         "content_hash")
     if recorded != spec_hash:
         raise RuntimeError(
-            f"the committed spec hashes to {spec_hash} but the envelope records "
-            f"{recorded} -- klt signoff re-reads layout/erc-spec.json without "
-            "checking that hash, so the two must not be allowed to diverge")
+            f"the spec this run wrote hashes to {spec_hash} but the envelope "
+            f"records {recorded} -- klt erc graded a different document than "
+            "the one on disk, so the run's two halves must not be committed "
+            "as a pair")
     return envelope
 
 
@@ -1050,12 +1053,13 @@ def _erc_grade_if_cited(klt: str, repo_root: Path, tmp: Path,
             "grader says for the citation the committed manifest carries (or "
             "would carry), so the item-11 verdict is a re-runnable "
             "measurement. The reasoning is in layout/README.md -> 'Why item "
-            "11 is cited'."),
+            "11 is cited'. The T1 met-count of record lives in "
+            "manifests/t1-signoff-report.json, gated by "
+            "scripts/check-t1-signoff.py gate, and is deliberately NOT "
+            "restated here."),
         "cited_parts": list(ERC_ITEM_11_PARTS),
         "item_11_status": row.get("status"),
         "item_11_reason": row.get("reason"),
-        "t1_met_count_if_cited": report.get("t1_met_count"),
-        "t1_item_count": report.get("t1_item_count"),
         "supply_nets_graded": power.get("supply_nets"),
         "power_connectivity_status": power.get("power_connectivity_status"),
         "ties_checked_by_well_assertion": power.get(
@@ -1075,7 +1079,7 @@ def _erc_grade_if_cited(klt: str, repo_root: Path, tmp: Path,
 
 
 def emit_erc_coverage_probe(klt: str, repo_root: Path, bbox: dict,
-                            signoff: dict) -> None:
+                            signoff: dict, out_dir: Path | None = None) -> None:
     """Measure whether the committed ERC supply check can fail.
 
     ``layout/erc-report.json`` states ``erc_status: "clean"`` with an empty
@@ -1091,6 +1095,11 @@ def emit_erc_coverage_probe(klt: str, repo_root: Path, bbox: dict,
     GDS.  Neither committed artifact is written to.  Writes
     ``layout/erc-coverage-probe.json`` and raises if any row's observed
     findings or coverage classification differ from the ones it asserts.
+
+    ``out_dir`` redirects the artifact *write* (not the ``klt`` runs, which
+    stay repo-rooted against the committed GDS) -- the
+    ``gen_comparator.py --check`` currency path emits into a temp dir and
+    byte-compares (issue #311).
     """
     base = build_erc_spec(bbox)
     rows = []
@@ -1135,9 +1144,8 @@ def emit_erc_coverage_probe(klt: str, repo_root: Path, bbox: dict,
             klt, repo_root, tmp,
             ((signoff.get("provenance") or {}).get("input") or {})
             .get("content_hash"))
-        print(f"    item 11 citation grades {grade['item_11_status']} "
-              f"({grade['t1_met_count_if_cited']}/{grade['t1_item_count']} T1 "
-              "items), see layout/README.md")
+        print(f"    item 11 citation grades {grade['item_11_status']}, see "
+              "layout/README.md")
     ok = all(row["pass"] for row in rows)
     evidence = {
         "tool": {"klt_pin": KLT_PIN,
@@ -1166,7 +1174,9 @@ def emit_erc_coverage_probe(klt: str, repo_root: Path, bbox: dict,
         "signoff_if_cited": grade,
         "pass": ok,
     }
-    (repo_root / ERC_PROBE_PATH).write_text(json.dumps(evidence, indent=2) + "\n")
+    probe_path = ((repo_root / ERC_PROBE_PATH) if out_dir is None
+                  else Path(out_dir) / "erc-coverage-probe.json")
+    probe_path.write_text(json.dumps(evidence, indent=2) + "\n")
     if not ok:
         raise RuntimeError(
             "ERC coverage probe FAILED -- a negative control did not produce "
