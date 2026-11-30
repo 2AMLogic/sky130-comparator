@@ -69,6 +69,11 @@ DELIBERATE_MISMATCHES = {
         "library comparison (#228) -- the two sky130A model libraries are "
         "not interchangeable (+5.12 % on decision time at ss/-40 C), and "
         "this leg is the run that measured it.",
+    "sim/comparator-decision/klt-pilot/kickback-request-loaded-ngspice47.json":
+        "deliberate A/B control (#283): the ngspice-47 re-run of the "
+        "ngspice-library schematic kickback request, holding models.lib at "
+        "libs.tech/ngspice so the library effect and the ngspice-46 -> 47 "
+        "solver effect are separable single-variable terms.",
     "sim/comparator-decision/klt-pilot/kickback-request-ideal.json":
         "grandfathered (#244): ran against libs.tech/ngspice before the "
         "mismatch was found; the run really happened that way and "
