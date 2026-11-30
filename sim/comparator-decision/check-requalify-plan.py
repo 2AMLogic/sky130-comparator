@@ -333,12 +333,12 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     pdk_commit = read_pdk_commit(Path(args.pdk_json))
+    if not pdk_commit:
+        print(f"check-requalify-plan: cannot read PDK pin {args.pdk_json}", file=sys.stderr)
+        return 1
     records_dir = Path(args.records_dir)
 
     if args.print_terminals:
-        if not pdk_commit:
-            print(f"check-requalify-plan: cannot read PDK pin {args.pdk_json}", file=sys.stderr)
-            return 1
         problems, terminal_map = check_discharge(plan, RecordIndex(records_dir), pdk_commit)
         if problems:
             for p in problems:
@@ -356,10 +356,9 @@ def main(argv: list[str] | None = None) -> int:
         for p in problems:
             print(f"check-requalify-plan: FAIL {p}", file=sys.stderr)
         return 1
-    pin = pdk_commit or "<unreadable>"
     print(
         f"check-requalify-plan: OK {len(plan['entries'])} entries, all records "
-        f"exist, no duplicates, every entry discharged at PDK {pin}"
+        f"exist, no duplicates, every entry discharged at PDK {pdk_commit}"
     )
     return 0
 
