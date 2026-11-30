@@ -10,6 +10,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a h
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009
 - **#377**: fix: match waived paths as whole tokens and ratified statuses exactly
 - **#386**: docs: submit DR-010 pilot-note removals for two-key ratification
+- **#443**: chore: resync installed Loom surfaces
 
 ## Very Important
 
@@ -28,6 +29,7 @@ _None._
 Human-approved issues ready for implementation (`loom:issue`).
 
 - **#177**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
+- **#447**: Simplify scripts/t1-items56-envelope.py: stage minimal selftest tree and drop global/request boilerplate
 
 ## In Progress
 
@@ -37,6 +39,7 @@ Issues currently being built (`loom:building`).
 - **#282**: No gate compares a klt sim request's models.lib against sim/pdk.json's ngspice_lib
 - **#303**: Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable
 - **#373**: Tighten the append-only waiver matches and ratify DR-011
+- **#445**: Remove dead LVS probe rewrite plumbing and deduplicate layout pin/config checks
 
 ## PRs Awaiting Review
 
@@ -51,6 +54,8 @@ PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009
 - **#377**: fix: match waived paths as whole tokens and ratified statuses exactly
 - **#386**: docs: submit DR-010 pilot-note removals for two-key ratification
+- **#443**: chore: resync installed Loom surfaces
+- **#446**: refactor: drop dead LVS resistor-rewrite probe plumbing and dedupe layout pin checks
 
 ## Proposed
 
@@ -81,13 +86,13 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 3 |
+| Operator merge-risk holds | 4 |
 | Very important | 0 |
 | Important | 1 |
-| Ready (`loom:issue`) | 1 |
-| In Progress (`loom:building`) | 4 |
+| Ready (`loom:issue`) | 2 |
+| In Progress (`loom:building`) | 5 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 3 |
+| Approved PRs awaiting merge | 5 |
 | Curated | 10 |
 | Architect / Hermit proposals | 3 |
 | Active epics | 0 |
