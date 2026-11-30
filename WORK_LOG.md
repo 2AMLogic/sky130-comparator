@@ -10,6 +10,13 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-11-30
 
+- **PR #386**: docs: submit DR-010 pilot-note removals for two-key ratification
+- **PR #377**: fix: match waived paths as whole tokens and ratified statuses exactly
+- **PR #299**: ci: gate klt sim requests' models.lib against sim/pdk.json's ngspice_lib
+- **Issue #458** (closed): docs(sim): update DELIBERATE_MISMATCHES count in sim/comparator-decision/README.md from five to six
+- **Issue #385** (closed): Ratify DR-010 independently before the pilot-note migration
+- **Issue #373** (closed): Tighten the append-only waiver matches and ratify DR-011
+- **Issue #282** (closed): No gate compares a klt sim request's models.lib against sim/pdk.json's ngspice_lib
 - **PR #453**: fix: fail closed when check-requalify-plan --pdk-json is unreadable
 - **PR #446**: refactor: drop dead LVS resistor-rewrite probe plumbing and dedupe layout pin checks
 - **PR #443**: chore: resync installed Loom surfaces
