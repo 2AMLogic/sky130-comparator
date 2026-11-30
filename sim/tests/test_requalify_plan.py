@@ -13,8 +13,10 @@ Hermetic: the sabotaged copies live in a temp dir; no ngspice, no PDK."""
 
 from __future__ import annotations
 
+import contextlib
 import copy
 import importlib.util
+import io
 import json
 import sys
 import tempfile
@@ -141,6 +143,45 @@ class TestRequalifyPlanCheck(unittest.TestCase):
                         rc = self.check.main([*argv, *extra])
                     self.assertEqual(rc, 1)
                     index.assert_not_called()
+
+    def test_cli_unreadable_pdk_json_fails_closed(self):
+        # An explicit --pdk-json that cannot be read must not fall back to the
+        # committed sim/pdk.json pin and report a green OK against a pin the
+        # operator did not ask for (#452). --print-terminals already failed
+        # closed on the same input; both modes must share the guard.
+        with tempfile.TemporaryDirectory() as td:
+            malformed = Path(td) / "malformed.json"
+            malformed.write_text("{not json")
+            no_pin = Path(td) / "no-pin.json"
+            no_pin.write_text(json.dumps({"other": "x"}))
+            unreadable = (("missing", "/nonexistent/pdk.json"),
+                          ("malformed", str(malformed)),
+                          ("no-pin", str(no_pin)))
+            for label, path in unreadable:
+                for extra in ([], ["--print-terminals"]):
+                    with self.subTest(pin=label, argv=extra):
+                        out, err = io.StringIO(), io.StringIO()
+                        with contextlib.redirect_stdout(out), \
+                                contextlib.redirect_stderr(err):
+                            rc = self.check.main(extra + ["--pdk-json", path])
+                        self.assertEqual(rc, 1)
+                        self.assertIn(
+                            f"check-requalify-plan: cannot read PDK pin {path}",
+                            err.getvalue())
+                        self.assertNotIn("OK", out.getvalue())
+
+    def test_cli_default_invocation_passes(self):
+        # No --pdk-json: the committed sim/pdk.json pin is used and named.
+        pin = self.check.read_pdk_commit(self.check.PDK_JSON)
+        self.assertTrue(pin)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            rc = self.check.main([])
+        self.assertEqual(rc, 0)
+        self.assertIn(
+            f"check-requalify-plan: OK {len(self.committed['entries'])} entries",
+            out.getvalue())
+        self.assertIn(f"discharged at PDK {pin}", out.getvalue())
 
     # ---- issue #361: plan discharge ----------------------------------------------
 
