@@ -6,6 +6,27 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - [2026-09](work_log/WORK_LOG_2026-09.md)
 
+## Entries
+
+### 2026-11-30
+
+- **PR #453**: fix: fail closed when check-requalify-plan --pdk-json is unreadable
+- **PR #446**: refactor: drop dead LVS resistor-rewrite probe plumbing and dedupe layout pin checks
+- **PR #443**: chore: resync installed Loom surfaces
+- **Issue #452** (closed): check-requalify-plan.py: an unreadable --pdk-json silently discharges against the committed pin in check mode
+- **Issue #445** (closed): Remove dead LVS probe rewrite plumbing and deduplicate layout pin/config checks
+
+### 2026-11-29
+
+- **PR #451**: refactor(sim): dedupe comparator test harnesses and lazy-load RecordIndex
+- **Issue #454** (closed): create-pr.sh exits 126 on this worker: config-resolver.sh passes the 208 KB defaults.json as one jq argv string
+- **Issue #450** (closed): Deduplicate comparator test doubles/CLI harnesses and lazy-load RecordIndex in check-requalify-plan.py
+
+### 2026-11-28
+
+- **PR #449**: refactor: stage a minimal selftest tree in t1-items56-envelope
+- **Issue #447** (closed): Simplify scripts/t1-items56-envelope.py: stage minimal selftest tree and drop global/request boilerplate
+
 ### 2026-11-24
 
 - **PR #439**: feat(t1): cite item 7 from a klt pex --measure-command envelope over the graded corners
