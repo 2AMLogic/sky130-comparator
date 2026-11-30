@@ -655,10 +655,13 @@ sky130-sar-adc repository, per that repo's own layout.
 
 - **Offset (row 1 context)** — sky130-sar-adc's own embedded (non-standalone)
   comparator, at a first-pass `W = 4 µm` input-pair sizing with no
-  offset-budget target, measured input-referred offset mean **35.24 mV** /
+  offset-budget target, linearized fixed-time pick-off offset mean **35.24 mV** /
   stdev **97.08 mV** across N = 16 draws (`tt_mm`,
-  `sim/comparator-decision/records/` in that repo) — same-PDK prior art on
-  mismatch magnitude at an unoptimized sizing.
+  `sim/comparator-decision/records/` in that repo). That record's 4.2083 V/V
+  gain fit covered only 1–10 mV of input, while its largest draw extrapolated to
+  about 225 mV, so the larger inferred values are gain-extrapolated estimates,
+  not calibrated measurements — same-PDK prior art on mismatch magnitude at an
+  unoptimized sizing, indicative only.
 - **Input-referred noise (row 2 context)** — sky130-sar-adc's DR-004 measured
   **0.7064 mV rms** differential (estimated) for its own embedded-comparator
   sizing at `tt`, 27 °C — same-PDK, same-supply prior art, not a ported spec
