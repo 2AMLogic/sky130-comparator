@@ -158,12 +158,17 @@ from pathlib import Path
 
 # The pin's one source of truth is the generator (issue #245); these aliases
 # keep the assertion-side names this module's prose and error messages use.
+# The compose top cell, the PDK variant and the off-pin diagnostic come from
+# it as well.
 # The path insert makes the import work under any loader -- this module is
 # also exec'd by file path (sim/tests/test_extract_pex.py), which does not
 # put layout/ on sys.path the way `python3 layout/extract_pex.py` does.
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gen_comparator import COMPOSE_TOP
 from gen_comparator import KLAYOUT_VERSION as PINNED_KLAYOUT_VERSION
 from gen_comparator import KLT_VERSION as PINNED_KLT_VERSION
+from gen_comparator import PDK_VARIANT
+from gen_comparator import provenance_pin_error
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 LAYOUT_DIR = REPO_ROOT / "layout"
@@ -181,8 +186,6 @@ PEX_PREAMP_FRAGMENT = LAYOUT_DIR / "comparator.pex-preamp.spice"
 PEX_LATCH_FRAGMENT = LAYOUT_DIR / "comparator.pex-latch.spice"
 
 DECK = "sky130"
-TOP_CELL = "gen_compose_0"
-PDK_VARIANT = "sky130A"
 
 # The toolchain this repo pins for every committed layout envelope --
 # `docs/environment-setup.md` "Signoff tooling (klt)", and every
@@ -606,17 +609,10 @@ def _assert_pinned(report: dict, where: str) -> None:
     module docstring), so an off-pin envelope is not a cosmetic provenance
     difference -- it is a different measurement.
     """
-    provenance = report.get("provenance") or {}
-    klt_version = provenance.get("klt_version")
-    klayout_version = provenance.get("klayout_version")
-    if (klt_version, klayout_version) != (
-        PINNED_KLT_VERSION, PINNED_KLAYOUT_VERSION
-    ):
+    problem = provenance_pin_error(report)
+    if problem is not None:
         _fail(
-            f"{where} records klt {klt_version!r} on klayout "
-            f"{klayout_version!r}, but this repo pins klt "
-            f"{PINNED_KLT_VERSION!r} on klayout {PINNED_KLAYOUT_VERSION!r} "
-            "(docs/environment-setup.md, .github/workflows/t1-signoff.yml). "
+            f"{where} {problem}. "
             "Extracted resistances differ by up to 2.3x per net between "
             f"builds, so this would be a different measurement.\n{PIN_HINT}"
         )
@@ -629,7 +625,7 @@ def run_extraction(out_spice: Path, out_json: Path) -> None:
         "klt", "extract", str(GDS),
         "--parasitics",
         "--deck", DECK,
-        "--top", TOP_CELL,
+        "--top", COMPOSE_TOP,
         "--pdk", PDK_VARIANT,
         "-o", str(out_spice),
         "--format", "json",

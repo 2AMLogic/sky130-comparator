@@ -27,7 +27,9 @@ properties the post-layout evidence depends on:
 
 from __future__ import annotations
 
+import contextlib
 import importlib.util
+import io
 import sys
 import unittest
 from pathlib import Path
@@ -304,6 +306,50 @@ class TestGuards(unittest.TestCase):
         _dut, _preamp, _latch, warnings = pex.rewrite(mutated)
         self.assertTrue(any("pairs with no single schematic device" in w
                             for w in warnings), warnings)
+
+
+class TestAssertPinned(unittest.TestCase):
+    """The toolchain-pin refusal every extraction envelope passes through."""
+
+    @staticmethod
+    def _report(klt: str, klayout: str) -> dict:
+        return {"provenance": {"klt_version": klt, "klayout_version": klayout}}
+
+    def _refusal(self, report: dict) -> str:
+        """What ``_fail`` prints for an off-pin report, exiting 1."""
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            with self.assertRaises(SystemExit) as caught:
+                pex._assert_pinned(report, "extraction envelope")
+        self.assertEqual(caught.exception.code, 1)
+        return err.getvalue()
+
+    def test_on_pin_provenance_passes(self):
+        pex._assert_pinned(
+            self._report(pex.PINNED_KLT_VERSION, pex.PINNED_KLAYOUT_VERSION),
+            "extraction envelope")
+
+    def test_off_pin_klt_is_refused(self):
+        msg = self._refusal(
+            self._report("0.7.0", pex.PINNED_KLAYOUT_VERSION))
+        self.assertIn("extraction envelope records klt '0.7.0'", msg)
+
+    def test_off_pin_klayout_is_refused(self):
+        msg = self._refusal(
+            self._report(pex.PINNED_KLT_VERSION, "0.30.11"))
+        self.assertIn("on klayout '0.30.11'", msg)
+
+    def test_missing_provenance_is_refused(self):
+        msg = self._refusal({})
+        self.assertIn("records klt None on klayout None", msg)
+
+    def test_refusal_names_the_pin_and_why_it_matters(self):
+        msg = self._refusal(self._report("0.7.0", "0.30.11"))
+        self.assertIn(
+            f"but this repo pins klt {pex.PINNED_KLT_VERSION!r} on klayout "
+            f"{pex.PINNED_KLAYOUT_VERSION!r}", msg)
+        self.assertIn("different measurement", msg)
+        self.assertIn(pex.PIN_HINT, msg)
 
 
 if __name__ == "__main__":
