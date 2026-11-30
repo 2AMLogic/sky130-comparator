@@ -87,7 +87,7 @@ a decision record) and are **not** appended to the table's cells.
 ## Alternatives considered
 
 - **Keep the Basis cells self-contained** (carrying the history inline) — the
-  status quo that produced the 35 KB cells, the two stale-repair passes, and
+  status quo that produced the ~40 KB cells, the two stale-repair passes, and
   the unreviewable diffs. Declined by the operator ruling (option (a) chosen
   over this).
 - **Move the whole target-spec table into `spec/`** and leave a pointer in
