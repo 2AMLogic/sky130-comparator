@@ -65,6 +65,7 @@ import contextlib
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -84,6 +85,15 @@ STATUS_RE = re.compile(r"^- \*\*Status\*\*:[ \t]*(.*)$", re.M)
 # The token, optionally wrapped in matching `*` emphasis, then a delimiter.
 RATIFIED_RE = re.compile(r"(?:(\*{1,3})ratified\1|ratified)(?: |\(|\r?$)")
 STATUS_NAMES = {"M": "modified", "D": "removed", "T": "file-type changed"}
+NO_EVENT_BASE = {
+    "workflow_dispatch":
+        "manual dispatch has no event base: re-run with an explicit "
+        "base commit input; refusing to claim append-only was verified",
+    "merge_group":
+        "merge_group has no event base (github.event.merge_group."
+        "base_sha empty?): re-run with an explicit base commit; "
+        "refusing to claim append-only was verified",
+}
 
 
 def git(repo, *args):
@@ -130,21 +140,9 @@ def resolve_base(repo, event, base_ref=None, before=None, base=None,
                 f"push 'before' commit {before} is not available (force-push "
                 "or shallow checkout?); append-only cannot be verified")
         return base_sha, head_sha
-    if event == "workflow_dispatch":
+    if event in NO_EVENT_BASE:
         if not base:
-            raise ValueError(
-                "manual dispatch has no event base: re-run with an explicit "
-                "base commit input; refusing to claim append-only was verified")
-        base_sha = resolve_commit(repo, base)
-        if base_sha is None:
-            raise ValueError(f"base commit {base!r} is not available")
-        return base_sha, head_sha
-    if event == "merge_group":
-        if not base:
-            raise ValueError(
-                "merge_group has no event base (github.event.merge_group."
-                "base_sha empty?): re-run with an explicit base commit; "
-                "refusing to claim append-only was verified")
+            raise ValueError(NO_EVENT_BASE[event])
         base_sha = resolve_commit(repo, base)
         if base_sha is None:
             raise ValueError(f"base commit {base!r} is not available")
@@ -211,19 +209,14 @@ def load_waivers(repo, head_sha):
     return waivers
 
 
-def record_ratified_at(repo, base_sha, record, path=None):
-    """Return (ratified, reason) for `record` read at `base_sha`.
+def record_text_ratified(text, record, path=None):
+    """Return (ratified, reason) for decision record text read at the base.
 
-    With `path`, the record must additionally name the path at the base as
-    a literal whole token (DR-011 condition 4): the path not preceded or
-    followed by another path character, so a longer path that merely
-    contains it does not count. Same single read as the Status check, so a
-    PR cannot edit the record to name its own path.
+    With `path`, the record must additionally name the path as a literal
+    whole token (DR-011 condition 4): not preceded or followed by another
+    path character, so a longer path that merely contains it does not
+    count. Pure text, so the selftest exercises it without a git fixture.
     """
-    rc, out = git(repo, "show", f"{base_sha}:{record}")
-    if rc != 0:
-        return False, f"record {record} is missing at the base"
-    text = out.decode("utf-8", "replace")
     m = STATUS_RE.search(text)
     status = m.group(1).lower() if m else ""
     if not RATIFIED_RE.match(status):
@@ -233,6 +226,18 @@ def record_ratified_at(repo, base_sha, record, path=None):
             rf"(?<![A-Za-z0-9._/-]){re.escape(path)}(?![A-Za-z0-9._/-])", text):
         return False, f"record {record} does not name {path} at the base"
     return True, ""
+
+
+def record_ratified_at(repo, base_sha, record, path=None):
+    """Return (ratified, reason) for `record` read at `base_sha`.
+
+    One read for both checks, so a PR cannot ratify its own waiver or name
+    its own path by editing the record at head.
+    """
+    rc, out = git(repo, "show", f"{base_sha}:{record}")
+    if rc != 0:
+        return False, f"record {record} is missing at the base"
+    return record_text_ratified(out.decode("utf-8", "replace"), record, path)
 
 
 def waiver_verdict(repo, base_sha, path, entries):
@@ -334,32 +339,19 @@ REPORT = "sim/characterization-report.md"
 ENV = "sim/characterization-envelope.json"
 
 
-def _fixture():
+def _template():
+    """Build the base fixture once; return (tmp, repo, base_sha).
+
+    `main` holds the eight fixture files at `base_sha`; every case copies
+    this repo instead of running `git init` and a commit of its own.
+    """
     tmp = tempfile.TemporaryDirectory()
     repo = Path(tmp.name)
     _g(repo, "init", "-q", "-b", "main")
     for p in (REC, LOG, MC, NET, WS, REPORT, ENV, "sim/exp/testbench/tb.json"):
         _write(repo, p, "v1\n")
     base = _commit(repo, "base")
-    _g(repo, "checkout", "-q", "-b", "feature")
     return tmp, repo, base
-
-
-def _run(mutate, event="pull_request", **kw):
-    """Build fixture, apply mutate(repo), return list of failure messages."""
-    tmp, repo, base = _fixture()
-    with tmp:
-        mutate(repo)
-        _commit(repo, "change")
-        reset()
-        if event == "pull_request":
-            kw.setdefault("base_ref", "main")
-        elif event == "push":
-            kw.setdefault("before", base)
-        check(repo, event, **kw)
-        msgs = list(FAILURES)
-        reset()
-        return msgs
 
 
 def _rm(repo, rel):
@@ -367,12 +359,35 @@ def _rm(repo, rel):
 
 
 def run_selftest(_args):
+    tmp, template, base = _template()
     cases = []
 
+    def copy_template(dest):
+        return shutil.copytree(template, Path(dest) / "repo")
+
     def expect(name, msgs, paths=(), clean=False):
-        good = (not msgs) if clean else (
-            bool(msgs) and all(any(p in " ".join(msgs) for p in [x]) for x in paths))
+        blob = " ".join(msgs)
+        good = (not msgs if clean
+                else bool(msgs) and all(x in blob for x in paths))
         cases.append((name, good))
+
+    def _run(mutate, event="pull_request", **kw):
+        """Branch `feature` off the fixture, apply mutate(repo), commit, and
+        return the gate's failure messages."""
+        with tempfile.TemporaryDirectory() as d:
+            repo = copy_template(d)
+            _g(repo, "checkout", "-q", "-b", "feature")
+            mutate(repo)
+            _commit(repo, "change")
+            reset()
+            if event == "pull_request":
+                kw.setdefault("base_ref", "main")
+            elif event == "push":
+                kw.setdefault("before", base)
+            check(repo, event, **kw)
+            msgs = list(FAILURES)
+            reset()
+            return msgs
 
     expect("adding a new record passes",
            _run(lambda r: _write(r, "sim/exp/records/new.md", "n\n")), clean=True)
@@ -461,29 +476,22 @@ def run_selftest(_args):
     # --- waiver manifest (issue #326, DR-011) ---
     DRP = "spec/decision-records/DR-010-x.md"
     DRQ = "spec/decision-records/DR-011-y.md"
+    RATIFIED = "**ratified** -- ruled"
 
-    def waiver_fixture(status="**ratified** -- ruled", named=(REC, WS)):
-        """Fixture variant: DR committed at base; returns (tmp, repo, base).
+    def dr_body(status, named=(REC,)):
+        return (f"# DR\n\n- **Status**: {status}\n\nWaived paths:\n"
+                + "".join(f"- {p}\n" for p in named))
 
-        `named` paths are listed verbatim in the record body (DR-011
-        condition 4); `named=()` writes a record silent on every path.
-        """
-        tmp, repo, base = _fixture()
-        if status is not None:
-            lines = "".join(f"- {p}\n" for p in named)
-            _write(repo, DRP,
-                   f"# DR\n\n- **Status**: {status}\n\nWaived paths:\n{lines}")
-        _g(repo, "checkout", "-q", "main")
-        _commit(repo, "dr at base")
-        _g(repo, "checkout", "-q", "feature")
-        _g(repo, "merge", "-q", "--ff-only", "main")
-        return tmp, repo, resolve_commit(repo, "main")
-
-    def wrun(mutate, manifest=None, **fx):
-        tmp, repo, base = waiver_fixture(**fx)
-        with tmp:
+    def wrun(mutate, manifest=None, status=RATIFIED, named=(REC, WS)):
+        """Waiver case: the record is committed on `main` before `feature`
+        branches off it, so it sits at the base; returns (failures, oks)."""
+        with tempfile.TemporaryDirectory() as d:
+            repo = copy_template(d)
+            _write(repo, DRP, dr_body(status, named))
+            base_sha = _commit(repo, "dr at base")
+            _g(repo, "checkout", "-q", "-b", "feature")
             if manifest is not None:
-                m = manifest(base) if callable(manifest) else manifest
+                m = manifest(base_sha) if callable(manifest) else manifest
                 _write(repo, WAIVER_MANIFEST,
                        m if isinstance(m, str) else json.dumps(m))
             mutate(repo)
@@ -505,6 +513,17 @@ def run_selftest(_args):
     def waived_ok(msgs_oks, path):
         msgs, oks = msgs_oks
         return not msgs and any("waived" in o and path in o for o in oks)
+
+    def text_verdict(status=RATIFIED, named=(REC,)):
+        """record_text_ratified() over synthetic record text: no git."""
+        return record_text_ratified(dr_body(status, named), DRP, REC)
+
+    def text_ok(status=RATIFIED, named=(REC,)):
+        return text_verdict(status, named) == (True, "")
+
+    def text_rejects(status=RATIFIED, named=(REC,), *, why):
+        good, reason = text_verdict(status, named)
+        return not good and why in reason
 
     cases.append(("waiver: listed removal with ratified record passes and is "
                   "printed",
@@ -528,35 +547,27 @@ def run_selftest(_args):
                       "a parenthetical"),
                      ("**ratified** -- ruled", "a double-dash continuation")):
         cases.append((f"waiver: Status 'ratified' followed by {tail} "
-                      "passes",
-                      waived_ok(wrun(lambda r: _rm(r, REC), entry,
-                                     status=st), REC)))
+                      "passes", text_ok(st)))
     for tag, st in (("a tab", "**ratified**\t-- ruled"),
                     ("a nonbreaking space", "**ratified**\u00a0-- ruled")):
-        expect(f"waiver: Status 'ratified' followed by {tag} fails",
-               wrun(lambda r: _rm(r, REC), entry, status=st)[0],
-               [REC, "not ratified"])
+        cases.append((f"waiver: Status 'ratified' followed by {tag} fails",
+                      text_rejects(st, why="not ratified")))
     for tag, st in (("a mid-token asterisk", "rati*fied"),
                     ("a trailing tab", "ratified\t"),
-                    ("a trailing nonbreaking space", "ratified "),
+                    ("a trailing nonbreaking space", "ratified\u00a0"),
                     ("mismatched emphasis", "**ratified*")):
-        expect(f"waiver: Status with {tag} fails",
-               wrun(lambda r: _rm(r, REC), entry, status=st)[0],
-               [REC, "not ratified"])
+        cases.append((f"waiver: Status with {tag} fails",
+                      text_rejects(st, why="not ratified")))
     for tag, st in (("plain token", "ratified"),
                     ("bold token", "**ratified**"),
                     ("italic token", "*ratified*")):
-        cases.append((f"waiver: Status as {tag} passes",
-                      waived_ok(wrun(lambda r: _rm(r, REC), entry,
-                                     status=st), REC)))
-    expect("waiver: empty Status line followed by prose fails",
-           wrun(lambda r: _rm(r, REC), entry,
-                status="\n\nRatified records are listed below.")[0],
-           [REC, "not ratified"])
-    expect("waiver: Status 'ratified-then-withdrawn' fails",
-           wrun(lambda r: _rm(r, REC), entry,
-                status="**ratified-then-withdrawn**")[0],
-           [REC, "not ratified"])
+        cases.append((f"waiver: Status as {tag} passes", text_ok(st)))
+    cases.append(("waiver: empty Status line followed by prose fails",
+                  text_rejects("\n\nRatified records are listed below.",
+                               why="not ratified")))
+    cases.append(("waiver: Status 'ratified-then-withdrawn' fails",
+                  text_rejects("**ratified-then-withdrawn**",
+                               why="not ratified")))
 
     def self_ratify(r):
         _write(r, DRP, "# DR\n\n- **Status**: ratified\n")
@@ -577,38 +588,25 @@ def run_selftest(_args):
            "only at head)",
            wrun(name_at_head, entry, named=())[0], [REC, "does not name"])
 
-    expect("waiver: record naming the path in backticks waives it "
-           "(whole token)",
-           [] if waived_ok(wrun(lambda r: _rm(r, REC), entry,
-                                named=(f"`{REC}`",)), REC)
-           else ["x"], clean=True)
-    expect("waiver: record naming the path followed by punctuation waives "
-           "it (whole token)",
-           [] if waived_ok(wrun(lambda r: _rm(r, REC), entry,
-                                named=(f"{REC},",)), REC)
-           else ["x"], clean=True)
-    expect("waiver: named path with the waived path as a mere prefix "
-           "(a.md.bak) does not waive it (whole-token match)",
-           wrun(lambda r: _rm(r, REC), entry, named=(REC + ".bak",))[0],
-           [REC, "does not name"])
-    expect("waiver: path adjacent to non-ASCII text still waives "
-           "(ASCII boundary class)",
-           [] if waived_ok(wrun(lambda r: _rm(r, REC), entry,
-                                named=(f"{REC}\u3092\u53c2\u7167",)), REC)
-           else ["x"], clean=True)
-    expect("waiver: path preceded by non-ASCII text still waives "
-           "(ASCII boundary class)",
-           [] if waived_ok(wrun(lambda r: _rm(r, REC), entry,
-                                named=(f"\u53c2\u7167{REC}",)), REC)
-           else ["x"], clean=True)
-    expect("waiver: the path as a sub-path of a longer named directory "
-           "path does not waive it",
-           wrun(lambda r: _rm(r, REC), entry,
-                named=("dir/" + REC,))[0], [REC, "does not name"])
-    expect("waiver: the path followed by a period (a path character) does "
-           "not waive it",
-           wrun(lambda r: _rm(r, REC), entry, named=(f"{REC}.",))[0],
-           [REC, "does not name"])
+    cases.append(("waiver: record naming the path in backticks waives it "
+                  "(whole token)", text_ok(named=(f"`{REC}`",))))
+    cases.append(("waiver: record naming the path followed by punctuation "
+                  "waives it (whole token)", text_ok(named=(f"{REC},",))))
+    cases.append(("waiver: named path with the waived path as a mere prefix "
+                  "(a.md.bak) does not waive it (whole-token match)",
+                  text_rejects(named=(REC + ".bak",), why="does not name")))
+    cases.append(("waiver: path adjacent to non-ASCII text still waives "
+                  "(ASCII boundary class)",
+                  text_ok(named=(f"{REC}\u3092\u53c2\u7167",))))
+    cases.append(("waiver: path preceded by non-ASCII text still waives "
+                  "(ASCII boundary class)",
+                  text_ok(named=(f"\u53c2\u7167{REC}",))))
+    cases.append(("waiver: the path as a sub-path of a longer named directory "
+                  "path does not waive it",
+                  text_rejects(named=("dir/" + REC,), why="does not name")))
+    cases.append(("waiver: the path followed by a period (a path character) "
+                  "does not waive it",
+                  text_rejects(named=(f"{REC}.",), why="does not name")))
 
     msgs, oks = wrun(lambda r: (_rm(r, REC), _rm(r, LOG)),
                      lambda b: entry(b, paths=(REC, LOG)),
@@ -649,11 +647,11 @@ def run_selftest(_args):
            wrun(lambda r: _rm(r, REC),
                 lambda b: entry(b, paths=("sim/exp/records/*.md",)))[0],
            ["exact protected path"])
-    expect("waiver: path with spaces can be waived",
-           [] if waived_ok(wrun(lambda r: _rm(r, WS),
-                                lambda b: entry(b, paths=(WS,))), WS)
-           else ["x"], clean=True)
+    cases.append(("waiver: path with spaces can be waived",
+                  waived_ok(wrun(lambda r: _rm(r, WS),
+                                 lambda b: entry(b, paths=(WS,))), WS)))
 
+    tmp.cleanup()
     return report_cases(cases)
 
 
