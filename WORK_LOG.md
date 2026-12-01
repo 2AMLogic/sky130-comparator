@@ -8,6 +8,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-01
+
+- **PR #464**: refactor: pure record-text check + shared git fixture in append-only selftest
+- **Issue #463** (closed): Simplify scripts/check-sim-append-only.py selftest: extract pure record-text check, reuse base git fixture, drop selftest boilerplate
+
 ### 2026-11-30
 
 - **PR #386**: docs: submit DR-010 pilot-note removals for two-key ratification
