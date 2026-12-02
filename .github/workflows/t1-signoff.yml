@@ -350,7 +350,7 @@ jobs:
         run: python3 layout/gen_comparator.py --selftest
 
       - name: Regenerate the layout and byte-compare GDS + evidence artifacts
-        run: PDK_ROOT="$HOME/.volare" python3 layout/gen_comparator.py --check
+        run: PDK_ROOT="$HOME/.ciel" python3 layout/gen_comparator.py --check
 
   # Harness acceptance test in CI (issue #149). sim/selftest.sh stage 4
   # (--sabotage-corners) is the only check that the corner runner really
