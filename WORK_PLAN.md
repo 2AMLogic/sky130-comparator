@@ -3,6 +3,7 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
+_Generated: 2026-12-02T06:22:00Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -10,7 +11,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 *(held: champion ratification hold)*
 - **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring *(held: champion ratification hold)*
-- **#465**: chore(loom): resync installed Loom to v0.20.65 *(held: champion merge-risk hold)*
+- **#468**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -57,7 +58,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 — closes #253 *(held: champion ratification hold)*
 - **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring — closes #380 *(held: champion ratification hold)*
-- **#465**: chore(loom): resync installed Loom to v0.20.65 *(held: champion merge-risk hold)*
+- **#468**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
 
 ## Proposed
 
