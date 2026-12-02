@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-02
 
+- **PR #483**: refactor: share simulation harness test fixtures and toolchain mocks
+- **Issue #481** (closed): Simplify sim/tests/test_harness.py: replace 12 inline fake classes, manual global patching, and duplicated fixture boilerplate
 - **PR #477**: docs(sim): move noise-tran, offset, power docs under Sub-commands
 - **Issue #455** (closed): Condense sim/comparator-decision/README.md: ~1,000 lines (~65 KB) of superseded campaign diary and buried CLI docs
 - **PR #472**: fix(t1): point the layout --check step's PDK_ROOT at ~/.ciel; re-attest item 10
