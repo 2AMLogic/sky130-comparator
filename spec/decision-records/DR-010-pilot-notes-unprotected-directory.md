@@ -1,6 +1,6 @@
 # DR-010: Store pilot notes in `sim/<experiment>/pilots/`
 
-- **Status**: proposed
+- **Status**: ratified
 - **Date**: 2026-11-17 (operator ruling on the directory convention)
 - **Decided by**: rjwalters chose option (a) on issue #303 and required separate ratification for the protected-path removals. Issue #326 specifies how the gate applies that decision.
 
