@@ -8,6 +8,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-02
+
+- **PR #472**: fix(t1): point the layout --check step's PDK_ROOT at ~/.ciel; re-attest item 10
+- **Issue #177** (closed): Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
+
 ### 2026-12-01
 
 - **PR #464**: refactor: pure record-text check + shared git fixture in append-only selftest
