@@ -10,7 +10,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 *(held: champion ratification hold)*
 - **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring *(held: champion ratification hold)*
-- **#468**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
+- **#470**: docs: record DR-010 ratification in the status field used by signoff *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -22,13 +22,13 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-- **#177**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3 *(held)*
+- **#177**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 
 ## Ready
 
 Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
 
-_None._
+- **#177**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3
 
 ## Issues with Open PRs (Not Dispatchable)
 
@@ -48,7 +48,7 @@ Issues currently being built (`loom:building`).
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#471**: chore(loom): resync installed Loom to v0.20.70
 
 ## Approved (Awaiting Merge)
 
@@ -57,7 +57,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 — closes #253 *(held: champion ratification hold)*
 - **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring — closes #380 *(held: champion ratification hold)*
-- **#468**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
+- **#470**: docs: record DR-010 ratification in the status field used by signoff — closes #303 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -66,12 +66,13 @@ Issues carrying `loom:curated`.
 - **#3**: Track the gap to T1 sim-validated / bronze (klayout-tools design-evidence ladder) *(curated)* *(held)*
 - **#146**: Auditor Capability Request: worker toolchain ngspice-46 / xschem 3.4.7 to match sim/toolchain.json *(curated)* *(held)*
 - **#154**: Measure larger-sample post-layout offset with resumable serial campaigns *(curated)* *(held)*
-- **#177**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3 *(curated)* *(held)*
+- **#177**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3 *(curated)*
 - **#229**: klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist *(curated)* *(held)*
 - **#280**: Attestation envelopes still go stale via merge-order races: nothing requires a PR's base to be current before merge *(curated)* *(held)*
 - **#303**: Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable *(curated)*
 - **#380**: DR-011 does not document the Status-token emphasis allowance the gate implements *(curated)*
 - **#412**: Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor) *(curated)* *(held)*
+- **#455**: Condense sim/comparator-decision/README.md: ~1,000 lines (~65 KB) of superseded campaign diary and buried CLI docs *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -91,12 +92,12 @@ _None._
 | Operator merge-risk holds | 4 |
 | Very important | 0 |
 | Important | 1 |
-| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 1 |
 | In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 4 |
-| PRs awaiting review | 0 |
+| PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 4 |
-| Curated | 9 |
+| Curated | 10 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
