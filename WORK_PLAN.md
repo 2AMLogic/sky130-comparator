@@ -5,26 +5,34 @@ Live roadmap generated from GitHub label state by the Loom Guide role.
 <!-- guide:plan-body:start -->
 ## Operator Attention: Merge-Risk-Hold Pileup
 
-Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — only a human merge decision is missing.
+Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009
+- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 *(held: champion ratification hold)*
+- **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
+- **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring *(held: champion ratification hold)*
+- **#465**: chore(loom): resync installed Loom to v0.20.65 *(held: champion merge-risk hold)*
 
 ## Very Important
 
 `loom:very-important` (one counts per workspace); every stage takes these first.
 
-- **#127**: Establish a verified execution route for comparator campaign #125 *(held)*
+_None._
 
 ## Important
 
 `loom:important`; taken before unlabelled work.
 
 - **#177**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3 *(held)*
-- **#179**: Re-qualify reference records and regenerate evidence under open_pdks f6eeac7 (177 part 2) *(held)*
 
 ## Ready
 
-Human-approved issues ready for implementation (`loom:issue`).
+Human-approved issues (`loom:issue`) ready for implementation — excluding held (`loom:blocked`/`loom:operator`/`loom:frozen`), `loom:building`, and issues with an open linked PR (native admission `OPEN_PR`; listed under Issues with Open PRs).
+
+_None._
+
+## Issues with Open PRs (Not Dispatchable)
+
+`loom:issue` issues an open linked PR already holds — native admission would refuse them (`OPEN_PR`); listed with the PR and its stage, not counted above.
 
 _None._
 
@@ -33,7 +41,8 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#253**: Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records
-- **#282**: No gate compares a klt sim request's models.lib against sim/pdk.json's ngspice_lib
+- **#303**: Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable
+- **#380**: DR-011 does not document the Status-token emphasis allowance the gate implements
 
 ## PRs Awaiting Review
 
@@ -43,27 +52,33 @@ _None._
 
 ## Approved (Awaiting Merge)
 
-PRs that passed review and are queued for Champion auto-merge (`loom:pr`).
+PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009
+- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 — closes #253 *(held: champion ratification hold)*
+- **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
+- **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring — closes #380 *(held: champion ratification hold)*
+- **#465**: chore(loom): resync installed Loom to v0.20.65 *(held: champion merge-risk hold)*
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
 - **#3**: Track the gap to T1 sim-validated / bronze (klayout-tools design-evidence ladder) *(curated)* *(held)*
-- **#127**: Establish a verified execution route for comparator campaign #125 *(curated)* *(held)*
 - **#146**: Auditor Capability Request: worker toolchain ngspice-46 / xschem 3.4.7 to match sim/toolchain.json *(curated)* *(held)*
+- **#154**: Measure larger-sample post-layout offset with resumable serial campaigns *(curated)* *(held)*
+- **#177**: Re-pin open_pdks to f6eeac7 (ciel) — fleet retires volare c6d73a3 *(curated)* *(held)*
 - **#229**: klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist *(curated)* *(held)*
-- **#282**: No gate compares a klt sim request's models.lib against sim/pdk.json's ngspice_lib *(curated)*
+- **#280**: Attestation envelopes still go stale via merge-order races: nothing requires a PR's base to be current before merge *(curated)* *(held)*
+- **#303**: Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable *(curated)*
+- **#380**: DR-011 does not document the Status-token emphasis allowance the gate implements *(curated)*
+- **#412**: Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor) *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#134**: Measure comparator supply energy and average power at stated clock conditions *(architect)* *(held)*
-- **#154**: Measure larger-sample post-layout offset with resumable serial campaigns *(architect)* *(held)*
-- **#234**: characterization-envelope.py's 'no provenance block' design rests on a klt 0.6.0 gap the pinned klt 0.8.0 no longer has *(hermit)* *(held)*
-- **#241**: Retire the stale ERC-spec pinning rationale: the pinned klt 0.8.0 verifies provenance.spec.content_hash and ships klt erc --check *(hermit)* *(held)*
 - **#253**: Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records *(hermit)*
+- **#375**: Remove run.py compatibility re-exports in comparator-decision (test-only shim from #224) *(hermit)* *(held)*
+- **#432**: Remove or correct the generic Monte Carlo runner (only mc-smoke uses it; docstring contradicts spec) *(hermit)* *(held)*
+- **#455**: Condense sim/comparator-decision/README.md: ~1,000 lines (~65 KB) of superseded campaign diary and buried CLI docs *(hermit)* *(held)*
 
 ## Epics
 
@@ -73,14 +88,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
-| Very important | 1 |
-| Important | 2 |
-| Ready (`loom:issue`) | 0 |
-| In Progress (`loom:building`) | 2 |
+| Operator merge-risk holds | 4 |
+| Very important | 0 |
+| Important | 1 |
+| Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
+| In Progress (`loom:building`) | 3 |
+| Held, no other bucket | 4 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 1 |
-| Curated | 5 |
-| Architect / Hermit proposals | 5 |
+| Approved PRs awaiting merge | 4 |
+| Curated | 9 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

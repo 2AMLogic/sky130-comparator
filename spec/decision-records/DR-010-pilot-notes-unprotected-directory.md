@@ -1,84 +1,64 @@
-# DR-010: Pilot notes live in an unprotected `pilots/` directory, not under `records/`
+# DR-010: Store pilot notes in `sim/<experiment>/pilots/`
 
-- **Status**: proposed (this record itself follows the usual ratification
-  path — two reviews, then the operator; the PR that lands the move does not
-  self-ratify it)
-- **Date**: 2026-11-17
-- **Decided by**: operator ruling (rjwalters, 2026-11-17, attended
-  `/fleet:decide` round 20261116-r15, q100), scoped for implementation in
-  issue #303
+- **Status**: proposed
+- **Date**: 2026-11-17 (operator ruling on the directory convention)
+- **Decided by**: rjwalters chose option (a) on issue #303 and required separate ratification for the protected-path removals. Issue #326 specifies how the gate applies that decision.
 
 ## Context
 
-`sim/comparator-decision/records/` held prose "pilot note" documents (the
-`klt-pilot-*.md` route investigations of issues #211/#219/#220/#221/#244/#283)
-alongside harness-written graded records. Each note declares itself **not** a
-record — no `Record ID`, no graded corner set — but sitting under `records/`
-put it inside the append-only gate's protected scope
-(`scripts/check-sim-append-only.py`: `records|corners|mc-draws|netlist-snapshots`),
-so the notes inherited full record immutability while carrying none of a
-record's structure.
-
-The consequence (issue #303): every correction remedy the ratified convention
-prescribes is unexecutable on a pilot note. In-place correction is blocked by
-the gate (demonstrated by PR #302's failed `signoff`); appending an erratum
-alongside is a modification like any other, also blocked; minting a
-superseding record needs a `Supersedes` citation of the prior `<record-id>`
-(`sim/README.md`), which a pilot note does not have by declaration. A
-documentary error in a pilot note was permanently uncorrectable — #286 (a
-false cross-reference in the noise pilot note) was the live instance.
+The comparator pilot notes describe route investigations. They carry no
+`Record ID`, yet their location under `records/` makes them immutable. When
+issue #286 identified a mistaken comparison in the noise note, the authors
+had to publish a separate erratum. The usual `Supersedes` field requires a
+record ID and cannot identify a pilot note.
 
 ## Decision
 
-1. `records/` holds graded evidence only. Prose pilot notes are commentary,
-   not records, and live in a separate, unprotected
-   `sim/<experiment>/pilots/` directory.
-2. The seven notes then under `sim/comparator-decision/records/` move to
-   `sim/comparator-decision/pilots/` with `git mv` (history follows the
-   files), and every reference to their old paths is updated.
-3. New pilot notes are written under `pilots/` from now on; documentary
-   corrections to them are ordinary in-place edits.
-4. `scripts/check-sim-append-only.py` and its protected-scope regex are
-   **unchanged**: `pilots/` never matched the protected pattern, so no gate
-   change is needed or made. The removals at the old `records/` paths are
-   sanctioned by this record through its ratification, not by relaxing the
-   gate.
+Reserve `sim/<experiment>/records/` for graded evidence. Write new pilot
+notes under `sim/<experiment>/pilots/`, where authors can correct commentary
+in place.
+
+Ratification would authorize removal of the following seven original paths at
+the blob versions in `c5b25de973cec5b421647e243e88735f68bd7381`.
+Move these six notes with `git mv` to `sim/comparator-decision/pilots/`,
+retain their filenames, and update references to their old locations.
+
+- `sim/comparator-decision/records/klt-pilot-kickback-20261106.md`
+- `sim/comparator-decision/records/klt-pilot-kickback-pex-20261114.md`
+- `sim/comparator-decision/records/klt-pilot-library-effect-20261115.md`
+- `sim/comparator-decision/records/klt-pilot-library-effect-schematic-ngspice47-20261116.md`
+- `sim/comparator-decision/records/klt-pilot-noise-20261115.md`
+- `sim/comparator-decision/records/klt-pilot-regen-20261114.md`
+
+Fold the corrected comparison clause from the seventh file into the moved
+noise note, then remove the redundant erratum.
+
+- `sim/comparator-decision/records/klt-pilot-noise-20261115-erratum.md`
 
 ## Alternatives considered
 
-- **Give pilot notes their own supersession ID (option b)** — makes "mint a
-  new note" a clean operation but keeps prose commentary inside the
-  evidence-protected namespace, permanently freezing every typo. Declined by
-  the operator.
-- **Correct-by-addition, cite by filename (option c)** — cheapest (a README
-  paragraph only), and what PR #302's review recommended as the immediate
-  route, but it ratifies unbounded note sprawl as the correction mechanism.
-  Declined by the operator.
+- **Give pilot notes supersession IDs (option b).** Every documentary
+  correction would require a new note in the graded-evidence directory.
+- **Add sibling corrections citing filenames (option c).** Readers would
+  need to find and reconcile errata to determine which wording applies.
 
 ## Spec lines affected
 
-- `sim/README.md` — "Directory / naming convention" (adds `pilots/`) and
-  "Append-only rule" (states `records/` holds graded evidence only; `pilots/`
-  is outside protected scope). Documentation of the convention, not a change
-  to any gate mechanism.
-- No target-spec table row is affected: no measured value, graded corner set,
-  or provenance statement changes. The documentary corrections folded into
-  the moved notes (issue #286's comparison clause) alter prose only.
+PR #325 will update the “Directory / naming convention” and “Append-only rule”
+sections of `sim/README.md` to describe the new location and the scope of `records/`.
+The change concerns document storage and the wording of the comparison in
+issue #286. The measured values and target-spec rows retain their existing
+dispositions.
 
 ## Consequences
 
-- Documentary errors in pilot notes become correctable in place, as ordinary
-  prose (unblocks corrections of the #286 class; #286 itself is already
-  closed).
-- The gate reports the seven expected `D` removals under
-  `sim/comparator-decision/records/` while this record is `proposed`; the PR
-  carrying the move passes CI only through this record's ratification path —
-  reviewers and the operator should read those `D` entries as sanctioned by
-  this decision, not as evidence tampering.
-- Pilot notes lose the accidental discoverability of living next to the
-  records they discuss; `pilots/` beside `records/` in the same experiment
-  directory preserves most of that, and the README cross-references carry
-  the rest.
-- Any future tooling that enumerates `records/` as evidence input stops
-  seeing commentary in its list — the intended effect, but a behaviour change
-  for anything that was (incorrectly) treating pilot notes as evidence.
+After the independent EE and market key reviews, the operator can authorize
+changing the Status field to `ratified`. DR-010 is ratified on merge only
+with the operator’s approval of the reviewed revision bearing that status.
+If the proposed text lands on `main`, the gate still rejects all seven waivers.
+
+PR #325 can use this decision once the ratified record is in its comparison
+base. Its entry in `manifests/append-only-waivers.json` must cite DR-010,
+list each original path above, and pin the original blobs with the full
+commit SHA above. The gate then verifies and reports each removal under
+the waiver mechanism described in DR-011.

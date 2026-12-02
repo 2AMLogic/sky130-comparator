@@ -4,6 +4,7 @@
     python3 scripts/check-sim-append-only.py gate --event pull_request --base-ref origin/main
     python3 scripts/check-sim-append-only.py gate --event push --before <sha> [--head <sha>]
     python3 scripts/check-sim-append-only.py gate --event workflow_dispatch [--base <sha>]
+    python3 scripts/check-sim-append-only.py gate --event merge_group --base <sha> [--head <sha>]
     python3 scripts/check-sim-append-only.py selftest
 
 sim/README.md forbids editing or deleting committed evidence, even for typo
@@ -32,8 +33,25 @@ FAILURE, never a pass):
   push               `--before` (event.before) vs head (event.after)
   workflow_dispatch  no event base exists: `--base <sha>` is required,
                      otherwise the gate fails rather than claim verification
+  merge_group        the merge queue's trial merge: `--base <sha>` (the
+                     event's merge_group.base_sha) vs head (--head); like
+                     workflow_dispatch, an absent or unavailable base fails
   all-zero --before  (branch creation / first commit) has no base: fails
 The checkout must supply history (actions/checkout `fetch-depth: 0`).
+
+Waivers (issue #326, DR-011): a protected path whose only change is a REMOVAL
+(D) may be waived by an entry in manifests/append-only-waivers.json
+(`{"waivers": [{"decision_record", "paths", "base_sha"}]}`, exact paths, no
+globs). The manifest is read from head (a PR adds its own entry), but the
+cited record is read at the comparison BASE, so a PR cannot ratify its own
+waiver or add the path to the record in the same diff: the record's `Status`
+must read `ratified` followed by a space, `(` or end of line at the base
+(so `ratified-then-withdrawn` fails) AND it must contain the waived path
+there as a literal whole token -- not preceded or followed by a path
+character `[A-Za-z0-9._/-]`, so a longer path such as `.../a.md.bak` does
+not waive `.../a.md` (condition 4, issue #348); the path's blob at the base
+must equal its blob at the entry's `base_sha`. M and T are never waivable.
+A malformed manifest fails.
 
 To correct a recorded result, do not edit it: mint a NEW record under the
 same experiment and cite the old one in its `Supersedes` field (see
@@ -43,7 +61,11 @@ Stdlib + git only. Exit codes: 0 pass, 1 failure, 2 usage error.
 """
 
 import argparse
+import contextlib
+import io
+import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -57,7 +79,21 @@ from _gate_common import (FAILURES, dispatch, fail, ok,  # noqa: E402
 PROTECTED_RE = re.compile(
     r"^sim/[^/]+/(?:records|corners|mc-draws|netlist-snapshots)/.+")
 ZERO_SHA = "0" * 40
+WAIVER_MANIFEST = "manifests/append-only-waivers.json"
+DR_DIR = "spec/decision-records/"
+STATUS_RE = re.compile(r"^- \*\*Status\*\*:[ \t]*(.*)$", re.M)
+# The token, optionally wrapped in matching `*` emphasis, then a delimiter.
+RATIFIED_RE = re.compile(r"(?:(\*{1,3})ratified\1|ratified)(?: |\(|\r?$)")
 STATUS_NAMES = {"M": "modified", "D": "removed", "T": "file-type changed"}
+NO_EVENT_BASE = {
+    "workflow_dispatch":
+        "manual dispatch has no event base: re-run with an explicit "
+        "base commit input; refusing to claim append-only was verified",
+    "merge_group":
+        "merge_group has no event base (github.event.merge_group."
+        "base_sha empty?): re-run with an explicit base commit; "
+        "refusing to claim append-only was verified",
+}
 
 
 def git(repo, *args):
@@ -104,11 +140,9 @@ def resolve_base(repo, event, base_ref=None, before=None, base=None,
                 f"push 'before' commit {before} is not available (force-push "
                 "or shallow checkout?); append-only cannot be verified")
         return base_sha, head_sha
-    if event == "workflow_dispatch":
+    if event in NO_EVENT_BASE:
         if not base:
-            raise ValueError(
-                "manual dispatch has no event base: re-run with an explicit "
-                "base commit input; refusing to claim append-only was verified")
+            raise ValueError(NO_EVENT_BASE[event])
         base_sha = resolve_commit(repo, base)
         if base_sha is None:
             raise ValueError(f"base commit {base!r} is not available")
@@ -134,25 +168,139 @@ def violations(repo, base_sha, head_sha):
     return sorted(found)
 
 
+def load_waivers(repo, head_sha):
+    """Return {path: [(decision_record, base_sha)]} from the head manifest.
+
+    Absent manifest or empty list = no waivers. Malformed raises ValueError.
+    """
+    rc, out = git(repo, "show", f"{head_sha}:{WAIVER_MANIFEST}")
+    if rc != 0:
+        return {}
+    try:
+        doc = json.loads(out.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"{WAIVER_MANIFEST} is not valid JSON: {exc}") from None
+    entries = doc.get("waivers") if isinstance(doc, dict) else None
+    if not isinstance(entries, list):
+        raise ValueError(
+            f'{WAIVER_MANIFEST} must be an object with a "waivers" list')
+    waivers = {}
+    for n, ent in enumerate(entries):
+        where = f"{WAIVER_MANIFEST} waivers[{n}]"
+        if not isinstance(ent, dict):
+            raise ValueError(f"{where} is not an object")
+        rec, sha, paths = (ent.get("decision_record"), ent.get("base_sha"),
+                           ent.get("paths"))
+        if not (isinstance(rec, str) and rec.startswith(DR_DIR)
+                and ".." not in rec.split("/")):
+            raise ValueError(f"{where}: decision_record must be a path under "
+                             f"{DR_DIR}")
+        if not (isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{40}", sha)):
+            raise ValueError(f"{where}: base_sha must be a full 40-hex SHA")
+        if not (isinstance(paths, list) and paths
+                and all(isinstance(x, str) for x in paths)):
+            raise ValueError(f"{where}: paths must be a non-empty list of "
+                             "strings")
+        for path in paths:
+            if not PROTECTED_RE.match(path) or any(c in path for c in "*?[]"):
+                raise ValueError(f"{where}: {path!r} is not an exact "
+                                 "protected path (no globs)")
+            waivers.setdefault(path, []).append((rec, sha))
+    return waivers
+
+
+def record_text_ratified(text, record, path=None):
+    """Return (ratified, reason) for decision record text read at the base.
+
+    With `path`, the record must additionally name the path as a literal
+    whole token (DR-011 condition 4): not preceded or followed by another
+    path character, so a longer path that merely contains it does not
+    count. Pure text, so the selftest exercises it without a git fixture.
+    """
+    m = STATUS_RE.search(text)
+    status = m.group(1).lower() if m else ""
+    if not RATIFIED_RE.match(status):
+        return False, (f"record {record} is not ratified at the base "
+                       f"(Status: {status.strip() or 'absent'})")
+    if path is not None and not re.search(
+            rf"(?<![A-Za-z0-9._/-]){re.escape(path)}(?![A-Za-z0-9._/-])", text):
+        return False, f"record {record} does not name {path} at the base"
+    return True, ""
+
+
+def record_ratified_at(repo, base_sha, record, path=None):
+    """Return (ratified, reason) for `record` read at `base_sha`.
+
+    One read for both checks, so a PR cannot ratify its own waiver or name
+    its own path by editing the record at head.
+    """
+    rc, out = git(repo, "show", f"{base_sha}:{record}")
+    if rc != 0:
+        return False, f"record {record} is missing at the base"
+    return record_text_ratified(out.decode("utf-8", "replace"), record, path)
+
+
+def waiver_verdict(repo, base_sha, path, entries):
+    """Return (applied_record, None) or (None, reason) for a removed path."""
+    reasons = []
+    for rec, sha in entries:
+        good, why = record_ratified_at(repo, base_sha, rec, path)
+        if not good:
+            reasons.append(why)
+            continue
+        rc_b, blob_b = git(repo, "rev-parse", "--verify", "--quiet",
+                           f"{base_sha}:{path}")
+        rc_w, blob_w = git(repo, "rev-parse", "--verify", "--quiet",
+                           f"{sha}:{path}")
+        if rc_b == 0 and rc_w == 0 and blob_b == blob_w:
+            return rec, None
+        reasons.append(f"bytes at the base differ from base_sha {sha[:12]} "
+                       "(or the path is absent there)")
+    return None, "; ".join(reasons)
+
+
 def check(repo, event, **kw):
     """Run the comparison; record results via ok()/fail()."""
     try:
         base_sha, head_sha = resolve_base(repo, event, **kw)
+        found = violations(repo, base_sha, head_sha)
+        waivers = load_waivers(repo, head_sha)
     except ValueError as exc:
         fail(str(exc))
         return
-    found = violations(repo, base_sha, head_sha)
+    applied = []
+    unwaived = []
     for path, status in found:
-        fail(f"protected evidence {STATUS_NAMES[status]}: {path}")
-    if found:
+        if status == "D" and path in waivers:
+            rec, why = waiver_verdict(repo, base_sha, path, waivers[path])
+            if rec:
+                applied.append((path, rec))
+                continue
+            fail(f"protected evidence removed: {path} (waiver rejected: "
+                 f"{why})")
+            unwaived.append(path)
+            continue
+        fail(f"protected evidence {STATUS_NAMES[status]}: {path}"
+             + (" (listed in the waiver manifest, but only removals are "
+                "waivable)" if path in waivers else
+                " (no waiver entry)" if status == "D" else ""))
+        unwaived.append(path)
+    if unwaived:
         print("gate: sim/ evidence is append-only (sim/README.md). Do not "
               "edit, delete or rename committed records, corner logs, "
               "mc-draws or netlist snapshots; add a NEW record under the "
               "same experiment and cite the old one in its `Supersedes` "
               "field. Re-pinning the characterization envelope does not "
-              "make such an edit acceptable.")
+              "make such an edit acceptable. A removal ruled on by a "
+              f"ratified decision record may be waived in {WAIVER_MANIFEST} "
+              "(DR-011).")
     else:
-        ok(f"no protected sim/ evidence changed ({base_sha[:12]}..{head_sha[:12]})")
+        span = f"{base_sha[:12]}..{head_sha[:12]}"
+        if applied:
+            ok(f"protected sim/ evidence unchanged except waived removals "
+               f"({span}): " + "; ".join(f"{p} (per {r})" for p, r in applied))
+        else:
+            ok(f"no protected sim/ evidence changed ({span})")
 
 
 def run_gate(args):
@@ -191,32 +339,19 @@ REPORT = "sim/characterization-report.md"
 ENV = "sim/characterization-envelope.json"
 
 
-def _fixture():
+def _template():
+    """Build the base fixture once; return (tmp, repo, base_sha).
+
+    `main` holds the eight fixture files at `base_sha`; every case copies
+    this repo instead of running `git init` and a commit of its own.
+    """
     tmp = tempfile.TemporaryDirectory()
     repo = Path(tmp.name)
     _g(repo, "init", "-q", "-b", "main")
     for p in (REC, LOG, MC, NET, WS, REPORT, ENV, "sim/exp/testbench/tb.json"):
         _write(repo, p, "v1\n")
     base = _commit(repo, "base")
-    _g(repo, "checkout", "-q", "-b", "feature")
     return tmp, repo, base
-
-
-def _run(mutate, event="pull_request", **kw):
-    """Build fixture, apply mutate(repo), return list of failure messages."""
-    tmp, repo, base = _fixture()
-    with tmp:
-        mutate(repo)
-        _commit(repo, "change")
-        reset()
-        if event == "pull_request":
-            kw.setdefault("base_ref", "main")
-        elif event == "push":
-            kw.setdefault("before", base)
-        check(repo, event, **kw)
-        msgs = list(FAILURES)
-        reset()
-        return msgs
 
 
 def _rm(repo, rel):
@@ -224,12 +359,35 @@ def _rm(repo, rel):
 
 
 def run_selftest(_args):
+    tmp, template, base = _template()
     cases = []
 
+    def copy_template(dest):
+        return shutil.copytree(template, Path(dest) / "repo")
+
     def expect(name, msgs, paths=(), clean=False):
-        good = (not msgs) if clean else (
-            bool(msgs) and all(any(p in " ".join(msgs) for p in [x]) for x in paths))
+        blob = " ".join(msgs)
+        good = (not msgs if clean
+                else bool(msgs) and all(x in blob for x in paths))
         cases.append((name, good))
+
+    def _run(mutate, event="pull_request", **kw):
+        """Branch `feature` off the fixture, apply mutate(repo), commit, and
+        return the gate's failure messages."""
+        with tempfile.TemporaryDirectory() as d:
+            repo = copy_template(d)
+            _g(repo, "checkout", "-q", "-b", "feature")
+            mutate(repo)
+            _commit(repo, "change")
+            reset()
+            if event == "pull_request":
+                kw.setdefault("base_ref", "main")
+            elif event == "push":
+                kw.setdefault("before", base)
+            check(repo, event, **kw)
+            msgs = list(FAILURES)
+            reset()
+            return msgs
 
     expect("adding a new record passes",
            _run(lambda r: _write(r, "sim/exp/records/new.md", "n\n")), clean=True)
@@ -295,6 +453,18 @@ def run_selftest(_args):
     expect("manual dispatch with explicit base catches an edit",
            _run(lambda r: _write(r, REC, "x\n"), event="workflow_dispatch",
                 base="main"), [REC])
+    m = _run(lambda r: None, event="merge_group")
+    cases.append(("merge_group without a base fails explicitly",
+                  msg_has(m, "merge_group")))
+    m = _run(lambda r: None, event="merge_group", base="origin/nonesuch")
+    cases.append(("merge_group with unavailable base fails explicitly",
+                  msg_has(m, "not available")))
+    expect("merge_group with explicit base compares and passes",
+           _run(lambda r: _write(r, "sim/exp/records/new.md", "n\n"),
+                event="merge_group", base="main"), clean=True)
+    expect("merge_group with explicit base catches an edit",
+           _run(lambda r: _write(r, REC, "x\n"), event="merge_group",
+                base="main"), [REC])
 
     def shallow_unrelated(r):
         _g(r, "checkout", "-q", "--orphan", "other")
@@ -303,6 +473,185 @@ def run_selftest(_args):
     cases.append(("pull_request with no merge-base fails explicitly",
                   msg_has(m, "no merge-base")))
 
+    # --- waiver manifest (issue #326, DR-011) ---
+    DRP = "spec/decision-records/DR-010-x.md"
+    DRQ = "spec/decision-records/DR-011-y.md"
+    RATIFIED = "**ratified** -- ruled"
+
+    def dr_body(status, named=(REC,)):
+        return (f"# DR\n\n- **Status**: {status}\n\nWaived paths:\n"
+                + "".join(f"- {p}\n" for p in named))
+
+    def wrun(mutate, manifest=None, status=RATIFIED, named=(REC, WS)):
+        """Waiver case: the record is committed on `main` before `feature`
+        branches off it, so it sits at the base; returns (failures, oks)."""
+        with tempfile.TemporaryDirectory() as d:
+            repo = copy_template(d)
+            _write(repo, DRP, dr_body(status, named))
+            base_sha = _commit(repo, "dr at base")
+            _g(repo, "checkout", "-q", "-b", "feature")
+            if manifest is not None:
+                m = manifest(base_sha) if callable(manifest) else manifest
+                _write(repo, WAIVER_MANIFEST,
+                       m if isinstance(m, str) else json.dumps(m))
+            mutate(repo)
+            _commit(repo, "change")
+            reset()
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf):
+                check(repo, "pull_request", base_ref="main")
+            out = (list(FAILURES),
+                   [x for x in buf.getvalue().splitlines()
+                    if x.startswith("gate: ok:")])
+            reset()
+            return out
+
+    def entry(base, paths=(REC,), rec=DRP):
+        return {"waivers": [{"decision_record": rec, "paths": list(paths),
+                             "base_sha": base}]}
+
+    def waived_ok(msgs_oks, path):
+        msgs, oks = msgs_oks
+        return not msgs and any("waived" in o and path in o for o in oks)
+
+    def text_verdict(status=RATIFIED, named=(REC,)):
+        """record_text_ratified() over synthetic record text: no git."""
+        return record_text_ratified(dr_body(status, named), DRP, REC)
+
+    def text_ok(status=RATIFIED, named=(REC,)):
+        return text_verdict(status, named) == (True, "")
+
+    def text_rejects(status=RATIFIED, named=(REC,), *, why):
+        good, reason = text_verdict(status, named)
+        return not good and why in reason
+
+    cases.append(("waiver: listed removal with ratified record passes and is "
+                  "printed",
+                  waived_ok(wrun(lambda r: _rm(r, REC), entry), REC)))
+    cases.append(("waiver: empty manifest behaves as today (removal fails)",
+                  bool(wrun(lambda r: _rm(r, REC),
+                            {"waivers": []})[0])))
+    cases.append(("waiver: absent manifest behaves as today (removal fails)",
+                  bool(wrun(lambda r: _rm(r, REC))[0])))
+    expect("waiver: unlisted removal fails and names it",
+           wrun(lambda r: _rm(r, LOG), entry)[0], [LOG])
+    expect("waiver: entry citing a proposed record fails",
+           wrun(lambda r: _rm(r, REC), entry, status="proposed")[0],
+           [REC, "not ratified"])
+    expect("waiver: entry citing a record absent at base fails",
+           wrun(lambda r: _rm(r, REC),
+                lambda b: entry(b, rec=DRQ))[0], [REC, "missing at the base"])
+
+    for st, tail in (("**ratified**", "end of line"),
+                     ("**ratified** (round 20261118-r16)",
+                      "a parenthetical"),
+                     ("**ratified** -- ruled", "a double-dash continuation")):
+        cases.append((f"waiver: Status 'ratified' followed by {tail} "
+                      "passes", text_ok(st)))
+    for tag, st in (("a tab", "**ratified**\t-- ruled"),
+                    ("a nonbreaking space", "**ratified**\u00a0-- ruled")):
+        cases.append((f"waiver: Status 'ratified' followed by {tag} fails",
+                      text_rejects(st, why="not ratified")))
+    for tag, st in (("a mid-token asterisk", "rati*fied"),
+                    ("a trailing tab", "ratified\t"),
+                    ("a trailing nonbreaking space", "ratified\u00a0"),
+                    ("mismatched emphasis", "**ratified*")):
+        cases.append((f"waiver: Status with {tag} fails",
+                      text_rejects(st, why="not ratified")))
+    for tag, st in (("plain token", "ratified"),
+                    ("bold token", "**ratified**"),
+                    ("italic token", "*ratified*")):
+        cases.append((f"waiver: Status as {tag} passes", text_ok(st)))
+    cases.append(("waiver: empty Status line followed by prose fails",
+                  text_rejects("\n\nRatified records are listed below.",
+                               why="not ratified")))
+    cases.append(("waiver: Status 'ratified-then-withdrawn' fails",
+                  text_rejects("**ratified-then-withdrawn**",
+                               why="not ratified")))
+
+    def self_ratify(r):
+        _write(r, DRP, "# DR\n\n- **Status**: ratified\n")
+        _rm(r, REC)
+    expect("waiver: a PR cannot ratify its own record (status read at base)",
+           wrun(self_ratify, entry, status="proposed")[0],
+           [REC, "not ratified"])
+
+    expect("waiver: record silent on the path fails (tautology closed)",
+           wrun(lambda r: _rm(r, REC), entry, named=())[0],
+           [REC, "does not name"])
+
+    def name_at_head(r):
+        _write(r, DRP, f"# DR\n\n- **Status**: ratified\n\nWaived paths:\n"
+                       f"- {REC}\n")
+        _rm(r, REC)
+    expect("waiver: a PR cannot add the path to its own record (names it "
+           "only at head)",
+           wrun(name_at_head, entry, named=())[0], [REC, "does not name"])
+
+    cases.append(("waiver: record naming the path in backticks waives it "
+                  "(whole token)", text_ok(named=(f"`{REC}`",))))
+    cases.append(("waiver: record naming the path followed by punctuation "
+                  "waives it (whole token)", text_ok(named=(f"{REC},",))))
+    cases.append(("waiver: named path with the waived path as a mere prefix "
+                  "(a.md.bak) does not waive it (whole-token match)",
+                  text_rejects(named=(REC + ".bak",), why="does not name")))
+    cases.append(("waiver: path adjacent to non-ASCII text still waives "
+                  "(ASCII boundary class)",
+                  text_ok(named=(f"{REC}\u3092\u53c2\u7167",))))
+    cases.append(("waiver: path preceded by non-ASCII text still waives "
+                  "(ASCII boundary class)",
+                  text_ok(named=(f"\u53c2\u7167{REC}",))))
+    cases.append(("waiver: the path as a sub-path of a longer named directory "
+                  "path does not waive it",
+                  text_rejects(named=("dir/" + REC,), why="does not name")))
+    cases.append(("waiver: the path followed by a period (a path character) "
+                  "does not waive it",
+                  text_rejects(named=(f"{REC}.",), why="does not name")))
+
+    msgs, oks = wrun(lambda r: (_rm(r, REC), _rm(r, LOG)),
+                     lambda b: entry(b, paths=(REC, LOG)),
+                     named=(REC, LOG))
+    cases.append(("waiver: multi-path entry, record names each path, all "
+                  "waived",
+                  not msgs and all("waived" in o and REC in o and LOG in o
+                                   for o in oks)))
+
+    def bytes_differ(r):
+        _write(r, REC, "v2\n")
+        edited = _commit(r, "edited")
+        _write(r, WAIVER_MANIFEST, json.dumps(entry(edited)))
+        _rm(r, REC)
+    expect("waiver: bytes differing from base_sha at a real commit fail",
+           wrun(bytes_differ)[0], [REC, "differ"])
+    expect("waiver: a modification of a listed path fails",
+           wrun(lambda r: _write(r, REC, "edited\n"), entry)[0],
+           [REC, "only removals"])
+
+    def retype_listed(r):
+        _rm(r, REC)
+        (Path(r) / REC).symlink_to("elsewhere")
+    expect("waiver: a type change of a listed path fails",
+           wrun(retype_listed, entry)[0], [REC, "only removals"])
+    msgs, oks = wrun(lambda r: (_rm(r, REC), _rm(r, LOG)), entry)
+    cases.append(("waiver: listed + unlisted removals fail only on the "
+                  "unlisted one",
+                  len(msgs) == 1 and LOG in msgs[0] and REC not in msgs[0]))
+    expect("waiver: malformed manifest JSON fails explicitly",
+           wrun(lambda r: _rm(r, REC), "{nope")[0], ["not valid JSON"])
+    expect("waiver: malformed manifest JSON fails with no protected-path "
+           "change",
+           wrun(lambda r: None, "{nope")[0], ["not valid JSON"])
+    expect("waiver: manifest without a waivers list fails explicitly",
+           wrun(lambda r: _rm(r, REC), {"x": 1})[0], ["waivers"])
+    expect("waiver: glob path in an entry fails explicitly",
+           wrun(lambda r: _rm(r, REC),
+                lambda b: entry(b, paths=("sim/exp/records/*.md",)))[0],
+           ["exact protected path"])
+    cases.append(("waiver: path with spaces can be waived",
+                  waived_ok(wrun(lambda r: _rm(r, WS),
+                                 lambda b: entry(b, paths=(WS,))), WS)))
+
+    tmp.cleanup()
     return report_cases(cases)
 
 
@@ -311,10 +660,12 @@ def main(argv=None):
     sub = parser.add_subparsers(dest="mode", required=True)
     g = sub.add_parser("gate", help="compare protected sim/ evidence to base")
     g.add_argument("--event", required=True,
-                   choices=["pull_request", "push", "workflow_dispatch"])
+                   choices=["pull_request", "push", "workflow_dispatch",
+                            "merge_group"])
     g.add_argument("--base-ref", help="PR target ref (merge-base is used)")
     g.add_argument("--before", help="push event's before commit")
-    g.add_argument("--base", help="explicit base commit (manual dispatch)")
+    g.add_argument("--base",
+                   help="explicit base commit (manual dispatch / merge group)")
     g.add_argument("--head", default="HEAD", help="head commit (default HEAD)")
     g.add_argument("--repo", default=".", help="repository path (default .)")
     return dispatch(parser, sub, argv, run_gate, run_selftest)

@@ -366,6 +366,19 @@ unavailable base also fails explicitly. To correct a result, mint a new record
 and cite the old one in `Supersedes`. Self-test:
 `python3 scripts/check-sim-append-only.py selftest`.
 
+**Waivers (issue #326, DR-011).** A *removal* (never a modification or type
+change) of a protected path may be waived by an exact-path entry in
+`manifests/append-only-waivers.json` (`decision_record`, `paths`, `base_sha`).
+It passes only if the cited record, **as read at the comparison base**, has a
+`Status` of `ratified` followed by a space, `(` or end of line AND contains
+the waived path as a literal whole token -- not preceded or followed by a
+path character, so a longer path such as `.../a.md.bak` does not count
+(condition 4, issue #348 -- so a PR can neither ratify its own waiver nor add
+the path to the record in the same diff, and a waiver can only cite a record
+that names the path as a whole token), and the path's bytes at the base equal those at
+`base_sha`; applied waivers are printed on the gate's `ok:` line.
+Anything else fails as above.
+
 ### The one derived artifact, and why the rule does not apply to it
 
 `sim/characterization-report.md` (issue #86) is the aggregated,
@@ -403,7 +416,7 @@ issue's acceptance criteria ask for:
 
 | Stage | What it proves | Needs PDK? |
 | --- | --- | --- |
-| 1/4 | `sim/harness/*` unit tests (`sim/tests/`) **plus the pin-freshness gates**: the characterization-envelope selftest + live re-hash and the item-10 attestation-envelope re-check (`klt` optional — its absence is a loud `SKIP`, or a failure under `--require-pdk`) — the same commands t1-signoff.yml runs, so pin drift fails locally instead of only in CI (issue #292) | no |
+| 1/4 | `sim/harness/*` unit tests (`sim/tests/`) **plus the pin-freshness gates**: the characterization-envelope selftest + live re-hash and the item-10 attestation-envelope re-check (run under the pinned klt — bare `klt` if it matches `KLT_VERSION`, else a throwaway `uvx --from klayout-tools==<pin> klt`; if neither is available, a loud `SKIP` naming both versions, or a failure under `--require-pdk`) — the same commands t1-signoff.yml runs, so pin drift fails locally instead of only in CI (issue #292) | no |
 | 2/4 | toolchain + PDK pin match `sim/toolchain.json` | — |
 | 3/4 | `harness-corner-smoke` PVT run and `mc-smoke` Monte Carlo run (incl. its negative control) both pass end to end | yes |
 | 4/4 | **negative control**: re-running `harness-corner-smoke` with `--sabotage-corners` (the process-corner `.lib` section forced to `tt`, everything else untouched) must **FAIL** its process-axis sensitivity floor | yes |
