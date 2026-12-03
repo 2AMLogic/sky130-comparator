@@ -302,7 +302,7 @@ ratification and quote the rows only as the design intent the sizing pass
 aimed at; it is those schematic-derived records the top-level README cites
 as part of the ratified rows' measured basis. Schematic-derived records
 from DR-002 onward -- the timestamped records, as distinct from the
-`klt-pilot-*` notes in `records/`, which carry no `Claim` field --
+`klt-pilot-*` notes in `pilots/`, which carry no `Claim` field --
 state the per-row ratified status in their own `Claim` field (and,
 where a target-spec row is measured directly, a `Ratified bound
 comparison` section). Either way, the grading in this directory
