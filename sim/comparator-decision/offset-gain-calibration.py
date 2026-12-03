@@ -4,26 +4,25 @@
 `run.py offset` refers every Monte Carlo draw's pick-off to the input with
 ONE gain: a zero-intercept least-squares slope through four ideal-device
 points at +1, +2, +5 and +10 mV (`offset.py`, "Gain calibration"). On the
-extracted DUT that fit is biased high, for two measured reasons: the
-mismatch-disabled control's pick-off at zero input is not zero (the
-layout-induced systematic term, 0.65-0.66 mV input-referred), and the
-pick-off transfer is concave over the calibrated range. A gain that is too
-high understates the input-referred spread, because every draw is divided by
-it.
+extracted DUT that gain exceeds the measured 0 -> +1 mV secant. The
+mismatch-disabled control has a positive pick-off at zero input, and
+successive measured secants decrease over the calibrated range. Dividing
+the same draws by the larger gain gives a smaller input-referred spread.
 
 This script re-derives, per corner, from ONLY what an archived record prints
 (its four calibration pairs, the positive-control mean and stdev, and the
 negative-control mean):
 
   G_to    the record's own zero-intercept fit (reproduced as a check);
-  G_0     the zero-overdrive gain: the 0 -> +1 mV secant from the MEASURED
-          zero-input endpoint y0 = negctrl_mean * G_to. That is the local
-          slope at the input the draws were taken at (Vindiff = 0), hence the
-          gain that refers their spread to the input;
+  G_0     the proposed near-zero calibration, the 0 -> +1 mV secant from the
+          measured zero-input endpoint y0 = negctrl_mean * G_to;
   G_free  a free-intercept least-squares line through the four points (the
-          average slope over +1..+10 mV, weighted toward the large inputs).
+          average slope over +1..+10 mV, weighted toward the large inputs);
+  G_quad  the tangent at zero of a quadratic through 0, +1 and +2 mV,
+          a sensitivity check on the secant convention. G_0 and G_quad
+          both estimate the unmeasured derivative at zero.
 
-and reports 3*sigma under each with the sampling interval on sigma from the
+The script reports 3*sigma under each gain with the sampling interval from the
 exact chi-squared pivot. The records' stdev is a population stdev
 (`statistics.pstdev`), so N*s_p^2/sigma^2 ~ chi2(N-1) for i.i.d. Gaussian
 draws; no normal approximation is made (at N=16 it would be poor).
@@ -74,7 +73,9 @@ SCHEMATIC_N16_RECORDS: tuple[tuple[str, str], ...] = (
     ("fs_mm", "20261121-075327-4d73da9"),
 )
 
-GAIN_KEYS: tuple[tuple[str, str], ...] = (("to", "G_to"), ("zero", "G_0"), ("free", "G_free"))
+GAIN_KEYS: tuple[tuple[str, str], ...] = (
+    ("to", "G_to"), ("zero", "G_0"), ("free", "G_free"), ("quadratic", "G_quad"),
+)
 
 
 # ---------------------------------------------------------------------------
@@ -279,7 +280,7 @@ class CornerGainAnalysis:
     record: OffsetRecord
     y0_v: float                        # measured zero-input pick-off (V)
     stdev_out_v: float                 # pick-off stdev in output volts
-    gains: dict[str, float]            # V/V, keyed "to" / "zero" / "free"
+    gains: dict[str, float]            # V/V, keyed as in GAIN_KEYS
     three_sigma_mv: dict[str, float]   # under each gain
     random_mean_mv: float              # draws' mean less the zero-input endpoint, at G_0
     random_mean_se_mv: float           # s_p(G_0) / sqrt(N)
@@ -291,7 +292,6 @@ class CornerGainAnalysis:
     line_residuals_mv: tuple[float, ...]     # free-intercept line through (0, y0) + the
                                              # four points: residual at 0, 1, 2, 5, 10 mV
     intercept_leak_v_per_v: float      # y0 * sum(x)/sum(x^2): the intercept's share of G_to
-    local_slope_v_per_v: float         # quadratic through the 0, +1, +2 mV points: f'(0)
     three_sigma_hw_mv: float           # rounding half-width on 3 sigma at G_0, from the
                                        # control mean's printed decimals
 
@@ -313,10 +313,14 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
     pts = rec.cal_points
     y0_mv = rec.negctrl_mean_mv * rec.gain_recorded
     stdev_out = rec.stdev_v * rec.gain_recorded
+    # Three-point forward difference: the interpolating quadratic's tangent at zero.
+    outputs_v = dict(pts)
+    y1, y2 = outputs_v[1.0] * 1000.0, outputs_v[2.0] * 1000.0
     gains = {
         "to": through_origin_gain(pts),
         "zero": zero_overdrive_gain(pts, y0_mv * 1e-3),
         "free": free_intercept_fit(pts)[0],
+        "quadratic": (4.0 * y1 - 3.0 * y0_mv - y2) / 2.0,
     }
     if abs(gains["to"] - rec.gain_recorded) > 5e-4:
         raise ValueError(f"{rec.record_id}: through-origin gain {gains['to']:.4f} "
@@ -330,13 +334,9 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
         (yb - ya) / (xb - xa) for (xa, ya), (xb, yb) in zip(curve, curve[1:], strict=False)
     )
     from_zero = {x: (y - y0_mv) / x for x, y in curve[1:]}
-    # One straight line through all five points cannot be excluded by
-    # rounding alone: its residuals are millivolts against a 0.002 mV print.
+    # Compare the straight-line residuals at the five points with archive rounding.
     g_line, a_line = free_intercept_fit([(x, y * 1e-3) for x, y in curve])
     residuals = tuple(y - (a_line * 1000.0 + g_line * x) for x, y in curve)
-    # Lagrange derivative at x = 0 of the parabola through (0, y0), (1, y1), (2, y2).
-    y1, y2 = dict(pts)[1.0] * 1000.0, dict(pts)[2.0] * 1000.0
-    local_slope = (4.0 * y1 - 3.0 * y0_mv - y2) / 2.0
     return CornerGainAnalysis(
         record=rec, y0_v=y0_mv * 1e-3, stdev_out_v=stdev_out, gains=gains,
         three_sigma_mv=three_sigma,
@@ -351,7 +351,6 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
         secants_from_zero=from_zero,
         line_residuals_mv=residuals,
         intercept_leak_v_per_v=y0_mv * sum(x for x, _ in pts) / sum(x * x for x, _ in pts),
-        local_slope_v_per_v=local_slope,
         three_sigma_hw_mv=three_sigma["zero"] * rec.negctrl_mean_hw_mv * rec.gain_recorded
         / (y1 - y0_mv),
     )
@@ -368,12 +367,13 @@ def analyze_all() -> list[CornerGainAnalysis]:
 #: Markdown header + delimiter of each table the report reproduces verbatim.
 GAINS_TABLE_HEAD = (
     "| Corner | Record | G_to (V/V) | G_0 (V/V) | G_free (V/V) | "
-    "3σ(G_to) mV | 3σ(G_0) mV | 3σ(G_free) mV |\n|---|---|---|---|---|---|---|---|"
+    "G_quad (V/V) | 3σ(G_to) mV | 3σ(G_0) mV | 3σ(G_free) mV | 3σ(G_quad) mV |\n"
+    "|---|---|---|---|---|---|---|---|---|---|"
 )
 INTERVALS_TABLE_HEAD = (
     "| Corner | 95 % CI on 3σ(G_to) mV | 95 % CI on 3σ(G_0) mV | "
-    "95 % CI on 3σ(G_free) mV | one-sided 95 % upper on 3σ(G_0) mV | "
-    "confidence 3σ > 8 mV at G_0 |\n|---|---|---|---|---|---|"
+    "95 % CI on 3σ(G_free) mV | 95 % CI on 3σ(G_quad) mV | one-sided 95 % upper on 3σ(G_0) mV | "
+    "confidence 3σ > 8 mV at G_0 |\n|---|---|---|---|---|---|---|"
 )
 ENDPOINT_TABLE_HEAD = (
     "| Corner | zero-input endpoint y0 (mV at the pick-off) | y0 at G_0 (mV input) | "
@@ -396,13 +396,14 @@ def _ci_text(pair: tuple[float, float]) -> str:
 
 
 def gains_table_rows(results: list[CornerGainAnalysis]) -> list[str]:
-    """Markdown rows: corner, record path, the three gains, 3 sigma under each."""
+    """Markdown rows: corner, record path, the gains and 3 sigma under each."""
     rows = []
     for r in results:
         g, s = r.gains, r.three_sigma_mv
         rows.append(
             f"| {_record_ref(r)}{g['to']:.4f} | {g['zero']:.4f} | {g['free']:.4f} | "
-            f"{s['to']:.4f} | **{s['zero']:.4f}** | {s['free']:.4f} |"
+            f"{g['quadratic']:.4f} | {s['to']:.4f} | **{s['zero']:.4f}** | "
+            f"{s['free']:.4f} | {s['quadratic']:.4f} |"
         )
     return rows
 
@@ -469,7 +470,7 @@ def _corner_json(r: CornerGainAnalysis) -> dict:
         "secants_from_zero_v_per_v": {str(k): v for k, v in r.secants_from_zero.items()},
         "line_residuals_mv": list(r.line_residuals_mv),
         "intercept_leak_v_per_v": r.intercept_leak_v_per_v,
-        "local_slope_v_per_v": r.local_slope_v_per_v,
+        "local_slope_v_per_v": r.gains["quadratic"],
     }
 
 

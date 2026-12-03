@@ -101,12 +101,11 @@ class TestGainFits(unittest.TestCase):
             self.assertTrue(0.07 < bias < 0.09, (r.record.corner, bias))
 
     def test_through_origin_gain_exceeds_every_secant_on_the_range(self):
-        # ... so it is the slope of the measured transfer nowhere on 0..10 mV.
         for r in self.results:
             for secant in r.consecutive_secants:
                 self.assertGreater(r.gains["to"], secant, r.record.corner)
 
-    def test_transfer_is_concave_over_the_calibrated_range(self):
+    def test_consecutive_measured_secants_decrease(self):
         for r in self.results:
             sec = r.consecutive_secants
             self.assertEqual(len(sec), 4)
@@ -122,9 +121,16 @@ class TestGainFits(unittest.TestCase):
             leak = self.mod.through_origin_gain(deintercepted) + r.intercept_leak_v_per_v
             self.assertAlmostEqual(leak, r.gains["to"], delta=1e-9)
 
-    def test_local_quadratic_agrees_with_the_zero_secant_to_a_tenth_percent(self):
-        for r in self.results:
-            self.assertLess(abs(r.local_slope_v_per_v / r.gains["zero"] - 1.0), 0.0015)
+    def test_quadratic_tangent_changes_two_secant_stretch_classifications(self):
+        expected = {"ss_mm": (8.0031, 7.9964), "fs_mm": (8.0020, 7.9948)}
+        for corner, (secant, tangent) in expected.items():
+            with self.subTest(corner=corner):
+                result = self.by_corner[corner].three_sigma_mv
+                self.assertAlmostEqual(result["zero"], secant, delta=5e-5)
+                self.assertAlmostEqual(result["quadratic"], tangent, delta=5e-5)
+        flips = {r.record.corner for r in self.results
+                 if r.three_sigma_mv["quadratic"] <= self.mod.STRETCH_MV < r.three_sigma_mv["zero"]}
+        self.assertEqual(flips, set(expected))
 
     def test_no_single_line_fits_the_five_points(self):
         # The report quotes ff_mm's residuals at 0, 1, 2, 5, 10 mV; they are

@@ -11,8 +11,8 @@
 - **Related**: [DR-002](DR-002-target-spec-ratification.md) §1 (ratified the
   Offset sigma bounds and left the tight-sigma compliance claim open),
   [DR-005](DR-005-full-corner-campaign.md) (corner coverage),
-  [DR-007](DR-007-systematic-decision-offset-row.md) (the layout-induced
-  systematic term whose pick-off face is what biases the recorded gain),
+  [DR-007](DR-007-systematic-decision-offset-row.md) (the decision-referred
+  offset measured separately by polarity bisection),
   [DR-012](DR-012-requalification.md) (the records this analysis reads).
   Evidence: the five extracted `offset` records
   `sim/comparator-decision/records/20261122-123618-a22c816.md` …
@@ -37,29 +37,28 @@ least-squares slope through four ideal-device points at +1, +2, +5 and
 +10 mV. On the extracted DUT two measured facts break that fit's
 premise:
 
-1. **The intercept is not zero.** The mismatch-disabled control's pick-off
-   at Vindiff = 0 is 0.6515–0.6622 mV input-referred at every `_mm` corner
-   (the layout-induced systematic term this row records and DR-007
-   disposition separately) — 21–26 mV at the pick-off, against a +1 mV
-   calibration output of 49–64 mV.
-2. **The transfer is concave.** Consecutive secants of the same calibration
-   fall monotonically at every corner — 36.43 → 36.34 → 35.99 → 34.74 V/V
-   at `ff_mm` — so there is no single gain over 0–10 mV.
+1. **The measured intercept is positive.** At Vindiff = 0 the
+   mismatch-disabled control gives 21–26 mV at the fixed-time pick-off,
+   or 0.6515–0.6622 mV input-referred at the recorded gain. This endpoint
+   anchors the calibration of random spread.
+2. **Consecutive secants decrease** at every corner. At `ff_mm` they
+   are 36.43, 36.34, 35.99 and 34.74 V/V across the measured intervals
+   from 0 to +10 mV.
 
-A zero-intercept fit through a curve with a positive intercept absorbs the
-intercept into its slope: 39.1475 V/V at `ff_mm`, of which 3.53 V/V is the
-intercept's leakage (y₀ · Σx/Σx²) and which exceeds every secant slope on
-the measured range — it is the slope of the transfer nowhere on it. Because
-every draw is divided by that gain, the recorded input-referred σ is
-**understated by 7.5–8.3 % at all five corners**.
+At `ff_mm` the recorded gain is 39.1475 V/V. The positive intercept
+contributes 3.53 V/V (y₀ · Σx/Σx²) to that fit. The fitted gain exceeds
+each measured secant. Referring the same 16 draws at the measured
+0 → +1 mV secant increases 3σ by 7.5–8.3 % across the five corners.
 
-Re-referring the *same* 16 draws at the slope the draws actually sit on —
-the 0 → +1 mV secant from the measured zero-input endpoint, 36.4302 V/V at
-`ff_mm` — moves 3σ from 7.39–7.56 mV (all five clear 8 mV) to
-**8.0020–8.1246 mV (all five exceed it)**; a four-point free-intercept fit
-gives 8.18–8.38 mV. The N = 16 sampling interval is [0.763, 1.598] × the
-point estimate — [6.20, 12.99] mV at `ff_mm` — and straddles 8 mV under
-every calibration. Per `CLAUDE.md` agents do not change a ratified
+Under this **proposed secant convention**, 3σ ranges from 8.0020 to
+8.1246 mV and all five sample estimates exceed 8 mV. Under the recorded
+gain they range from 7.39 to 7.56 mV. A free-intercept fit gives
+8.18–8.38 mV. Another plausible local estimate, the tangent at zero of a
+quadratic through 0, +1 and +2 mV, moves `ss_mm` from 8.0031 to **7.9964 mV**
+and `fs_mm` from 8.0020 to **7.9948 mV**. The other three remain above 8 mV.
+At N = 16 the sampling interval is [0.763, 1.598] × the point estimate
+and straddles 8 mV under every calibration. For `ff_mm` it is
+[6.20, 12.99] mV under the proposed secant. Per `CLAUDE.md` agents do not change a ratified
 disposition; this record puts the change to the operator.
 
 ## Decision (proposed)
@@ -68,17 +67,15 @@ disposition; this record puts the change to the operator.
    offset statistic.** For an ideal-device pick-off transfer *f*
    (Vindiff → v(OUTP) − v(OUTN) at evaluate_start + 0.65 ns):
    `G₀ = [f(+1 mV) − f(0)] / 1 mV`, where `f(0)` is the mismatch-disabled
-   control's pick-off at Vindiff = 0 — the **measured** endpoint, neither
-   assumed zero nor fitted. Input range 0 to +1 mV. Assumption: *f* is
-   smooth at zero, so the positive-side slope is the negative-side slope
-   (Consequences, "the negative-side slope is an assumption").
+   control's measured pick-off at Vindiff = 0. The secant is the average
+   slope over 0 to +1 mV. Using it for either polarity assumes this average
+   approximates the local gain on both sides of zero. The archive leaves
+   the tangent at zero and the error for negative draws undetermined.
 2. **Re-open row 1's ≤ 8 mV stretch disposition**, from "met (1.06×)" to:
-   **not met on the zero-overdrive gain at N = 16 — exceeded at all five
-   extracted `_mm` corners on the sample estimate, 8.0020–8.1246 mV, by
-   0.02–0.04 % at `ss_mm`/`fs_mm`, 0.8 % at `tt_mm` and 1.6 % at
-   `ff_mm`/`sf_mm` — and not established in either direction at 95 %
-   confidence.** Recorded, not relaxed. The stretch figure was never a
-   compliance requirement and does not become one.
+   **all five sample estimates exceed 8 mV under the proposed secant
+   convention at N = 16.** A quadratic tangent puts two below 8 mV.
+   Under either convention each 95 % interval includes 8 mV, leaving
+   the population stretch disposition open. The stretch remains advisory.
 3. **Bounds unchanged**: target ≤ 15 mV, stretch ≤ 8 mV, 3σ, input-referred,
    post-calibration-free, exactly as DR-002 ratified them. **The target
    disposition is unchanged**: met at every corner under every calibration
@@ -91,24 +88,22 @@ disposition; this record puts the change to the operator.
    away from 8 mV. If it stays within a few percent of the line, as the
    N = 16 estimate does, establishing the exceedance at 95 % confidence
    would take O(10⁴) draws, and the honest disposition is "at the stretch
-   line" — a design decision, not a measurement, moves it; (b) one
-   ideal-device calibration deck at Vindiff = −1 mV per corner, verifying
-   `f'(0−) = f'(0+)` (same Consequence).
+   line". (b) One ideal-device calibration deck at Vindiff = −1 mV per
+   corner would test the use of G₀ for both polarities over a 1 mV step.
 
 ## Alternatives considered
 
 - **Keep the records' zero-intercept gain as the basis of record.**
-  Rejected: it is biased high by the layout-induced intercept at every
-  extracted corner, it is not the slope of the transfer at any calibrated
-  input, and the "stretch met" reading exists only because of that bias.
-  The records themselves are not wrong — they state their fit — but the
-  fit does not measure what the bound is stated on.
-- **Adopt the four-point free-intercept gain (8.18–8.38 mV).** Rejected as
-  the primary calibration: it is an unbiased estimate of the *average*
-  slope over +1…+10 mV, but 62 % of its least-squares weight sits on the
-  +10 mV point, in the region where the slope has fallen 3–5 % below its
-  zero-overdrive value, while the draws were taken at zero input. Kept as
-  the upper sensitivity bound.
+  The nonzero pick-off at zero input contributes to this fitted gain.
+  At every extracted corner the gain exceeds each measured secant, and
+  dividing by it gives a smaller 3σ than the proposed near-zero calibration.
+- **Adopt the four-point free-intercept gain (8.18–8.38 mV).** This fit
+  summarizes the full +1…+10 mV range. The +5 → +10 mV secant is 3–5 %
+  lower than the 0 → +1 mV secant, and the draws were taken at zero input.
+  This fit gives the largest 3σ among the calibrations compared here.
+- **Adopt the quadratic tangent.** It accounts for the curvature of one
+  interpolation through three points. The proposed convention uses the
+  closest measured interval and requires no choice of interpolating curve.
 - **Change the stretch figure.** Rejected: `CLAUDE.md` — agents do not
   relax a ratified spec to make results pass. Nothing here says 8 mV was
   the wrong number; it says the as-drawn block is at the line.
@@ -129,11 +124,13 @@ If and only if this record is ratified:
   the other.)
 - `sim/characterization-report.md` already carries the analysis and marks
   the change **proposed**; on ratification its summary row 1 drops
-  "awaiting ratification" and reads the stretch column as "no".
-- No other row, bound, DR or record changes. DR-007 is untouched: G₀ moves
-  the pick-off-referred systematic term from 0.6515–0.6622 to
-  0.7001–0.7165 mV, which is DR-007's quantity to disposition, not this
-  record's.
+  "awaiting ratification" and identifies the exceedance as a sample
+  result under the adopted secant convention.
+- Referring the fixed-time pick-off at zero input through G₀ gives
+  0.7001–0.7165 mV (0.6515–0.6622 mV at the recorded gain). Subtracting
+  that constant shifts the mean and preserves their spread. DR-007
+  addresses a separate measurement, the differential input at which the
+  comparator decision flips polarity, measured by `offset-bisect`.
 
 ## Consequences
 
@@ -149,11 +146,11 @@ If and only if this record is ratified:
   that change re-mints the attestation; it is follow-on work
   ([#515](https://github.com/2AMLogic/sky130-comparator/issues/515)), not
   part of this record.
-- **The negative-side slope is an assumption until measured.** No deck
-  below 0 mV exists. A single −1 mV ideal-device deck per corner (five
-  decks) gives the −1 → 0 secant to compare with 0 → +1; smoothness
-  predicts 36.5 V/V against 36.43 at `ff_mm` (+0.25 %). If the two
-  disagree, negative-side draws must be referred at their own gain.
+- **Negative-side calibration.** A −1 mV ideal-device deck per corner
+  would give the −1 → 0 mV secant for comparison with G₀. Together the
+  two secants give a centered slope estimate, `[f(+1 mV) − f(−1 mV)] / 2 mV`.
+  Agreement would support the convention at that spacing. Three finite
+  samples cannot establish equality of the one-sided derivatives at zero.
 - **Schematic-side records carry the same convention on curves that also
   bend** (concave at `tt_mm`/`ss_mm`/`fs_mm`, expansive above 5 mV at
   `ff_mm`/`sf_mm`), so the schematic→post-layout ratios in row 1 inherit a
@@ -168,4 +165,4 @@ If and only if this record is ratified:
   [sky130-sar-adc#1203](https://github.com/2AMLogic/sky130-sar-adc/issues/1203).
 - Rejecting this proposal leaves the analysis true and recorded in
   `sim/characterization-report.md` §1; it leaves row 1's stretch reading
-  resting on a gain the data show is 7.5–8.3 % high.
+  resting on a gain 7.5–8.3 % above the measured near-zero secant.
