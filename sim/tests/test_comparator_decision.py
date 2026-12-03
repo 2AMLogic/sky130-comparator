@@ -986,14 +986,59 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
     and `sim/` records are append-only evidence: every new record
     re-published the claim #246 / PR #258 retired (that pass swept the
     string "target-spec table is DRAFT", which shares no substring with
-    these wordings, so all three sites survived it). The restatement keeps
-    "remains open work" -- T1 item 5 is `unmet`/`no_evidence` -- and re-cuts
-    only the reason: coverage and gradeability, not ratification."""
+    these wordings, so all three sites survived it).
+
+    Issue #486 retired the unguarded project-status claims from the same
+    clauses, each true when written and false once project evidence moved
+    on: Supply/power having "no measurement" (the #134 schematic campaign
+    measured energy per decision at every graded PVT point), T1 sign-off
+    item 5 "not being gradeable yet (issue #188)" (#188 closed;
+    `manifests/t1-signoff-report.json` now grades that item), and project-
+    wide assertions that full-corner verification or the PVT/Monte Carlo
+    campaign is incomplete or open work (a conclusion a single offset,
+    regeneration, or reset run cannot establish). A record is append-only
+    evidence, so the fix is no unguarded project status at all: the live
+    writers describe what the run itself covered, keep the ratification
+    state -- which `TestRatificationProseMatchesReadmeTable` cross-checks
+    against the README table -- and point at the characterization and
+    sign-off reports for aggregate results. The source scan catches the
+    retired power and sign-off phrases throughout the live modules.
+    The subset-corner record checks also flag generic grading terms."""
 
     RETIRED_CLAIM_RE = re.compile(
         r"blocked on (the top-level README )?target-spec"
         r"|stays blocked on target-spec"
         r"|blocked\s+on.{0,120}?ratification"
+    )
+
+    SOURCE_STALE_CLAIM_RE = re.compile(
+        r"no measurement"
+        r"|not being gradeable"
+        r"|issue #188"
+    )
+    STALE_CLAIM_RE = re.compile(
+        SOURCE_STALE_CLAIM_RE.pattern
+        + r"|still incomplete"
+        r"|remains? open work"
+        r"|what remains open"
+        r"|declared gaps?"
+        r"|partial_coverage"
+        r"|\bunmet\b"
+    )
+
+    # The two live reports a subset-corner justification refers a reader to
+    # instead of restating their content (repo-relative paths, as the record
+    # text spells them), and the exact sign-off pointer all three writers
+    # emit for aggregate full-corner verification.
+    LIVE_REPORTS = (
+        "sim/characterization-report.md",
+        "manifests/t1-signoff-report.json",
+    )
+
+    FULL_CORNER_POINTER = (
+        "See `manifests/t1-signoff-report.json`, T1 sign-off item 5 "
+        "(full corner verification vs a ratified spec), for full-corner "
+        "verification"
     )
 
     @staticmethod
@@ -1029,15 +1074,68 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
     def test_helper_restates_reason_without_retired_claim(self):
         text = " ".join(cd_run.subset_corner_campaign_reason().split())
         self.assertNotRegex(text, self.RETIRED_CLAIM_RE)
-        # ...and still says the campaign remains open work ("remains open
-        # work" must survive the edit: T1 item 5 is `unmet`/`no_evidence`).
-        self.assertIn("remain open work", text)
-        # the correct reason, and only that: coverage + item-5 gradeability
+        self.assertIn(
+            "this run covers only that single PVT point, not a full ratified "
+            "PVT corner sweep or Monte Carlo campaign",
+            text,
+        )
         self.assertIn("Supply/power", text)
         self.assertIn("no ratified bound", text)
-        self.assertIn("no measurement", text)
-        self.assertIn("item 5", text)
-        self.assertIn("issue #188", text)
+        self.assertIn(self.FULL_CORNER_POINTER, text)
+        # issue #486: no unguarded project-status claim survives, and the
+        # record points to the two live reports for aggregate results.
+        self.assertNotRegex(text, self.STALE_CLAIM_RE)
+        for report in self.LIVE_REPORTS:
+            self.assertIn(report, text)
+
+    def test_stale_claim_regex_bites_on_the_retired_wording(self):
+        for retired in (
+            "Supply/power coverage (the one DRAFT/OPEN row -- no ratified "
+            "bound and no measurement yet)",
+            "T1 sign-off item 5 (full corner verification vs a ratified "
+            "spec) not being gradeable yet",
+            "issue #188",
+        ):
+            self.assertRegex(retired, self.SOURCE_STALE_CLAIM_RE)
+            self.assertRegex(retired, self.STALE_CLAIM_RE)
+
+        for retired in (
+            "a full ratified PVT corner sweep and Monte Carlo campaign "
+            "remain open work",
+            "it is not the full ratified PVT matrix, which remains open work",
+            "so what remains open is Supply/power coverage",
+            "and the full-corner coverage T1 sign-off item 5 (full corner "
+            "verification vs a ratified spec) requires, which is still "
+            "incomplete",
+            "that item's grade and its declared gaps are in "
+            "`manifests/t1-signoff-report.json`",
+            "partial_coverage",
+            "unmet",
+        ):
+            self.assertRegex(retired, self.STALE_CLAIM_RE)
+            self.assertNotRegex(retired, self.SOURCE_STALE_CLAIM_RE)
+
+    def _assert_no_stale_source_claims(self, path):
+        for text in self._string_constants(path):
+            self.assertNotRegex(
+                text, self.SOURCE_STALE_CLAIM_RE,
+                msg=f"{path.name} re-asserts a stale power / sign-off "
+                    f"claim (issue #486): {text!r}",
+            )
+
+    def test_no_live_module_reintroduces_the_stale_claims(self):
+        for path in sorted((SIM_DIR / "comparator-decision").glob("*.py")):
+            self._assert_no_stale_source_claims(path)
+
+    def test_source_scan_allows_unmet_thresholds_in_a_docstring(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "regen.py"
+            path.write_text(
+                'def _classify_decision():\n'
+                '    """Return None when both crossing thresholds are unmet."""\n',
+                encoding="utf-8",
+            )
+            self._assert_no_stale_source_claims(path)
 
     def test_reset_keeps_its_own_justification_and_restates_the_reason(self):
         texts = self._string_constants(
@@ -1048,7 +1146,13 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
             "reset.py's subset-corner justification moved or vanished",
         )
         self.assertNotRegex(clause[0], self.RETIRED_CLAIM_RE)
-        self.assertIn("remains open work", clause[0])
+        self.assertNotRegex(clause[0], self.STALE_CLAIM_RE)
+        self.assertIn(
+            "this run covers those sampled corners rather than the full "
+            "ratified PVT matrix",
+            clause[0],
+        )
+        self.assertIn(self.FULL_CORNER_POINTER, clause[0])
 
     def test_no_live_module_reintroduces_the_retired_claim(self):
         for path in sorted((SIM_DIR / "comparator-decision").glob("*.py")):
@@ -1058,6 +1162,179 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
                     msg=f"{path.name} re-asserts the retired claim "
                     f"(issue #284): {text!r}",
                 )
+
+
+class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
+    """Issue #486 at the writer level. `TestSubsetCornerCampaignReason`
+    checks the shared helper's string in isolation; this renders the
+    `Corner matrix run` field each of the three writers that carry a
+    subset-corner justification actually hands to `_finalize_record` --
+    `offset.write_offset_bisect_evidence`, `regen.write_regen_evidence`,
+    `reset.write_reset_evidence` -- with the record plumbing mocked out,
+    and holds each line to three properties: it names the points that were
+    really sampled and what the run itself covered, it keeps reset's own
+    reason for spanning both temperature extremes against both process
+    skews and the guarded ratification wording, and it carries no unguarded
+    project-wide power or sign-off status claim, pointing at the two live
+    reports instead. A writer that stopped calling the helper, or wrapped
+    it in a stale clause of its own, fails here rather than in the next
+    record."""
+
+    def setUp(self):
+        cd_run.set_dut_provenance("schematic")
+
+    def _render(self, module, writer, *args):
+        """Run `writer(*args)` with `_begin_dut_record`, `_record_header`
+        and `_finalize_record` mocked out and the per-point logs discarded,
+        and return the lines it handed to `_finalize_record`."""
+        captured = {}
+
+        def fake_finalize(lines, *a, **k):
+            captured["lines"] = lines
+            return Path("unused")
+
+        with contextlib.ExitStack() as stack:
+            patch = stack.enter_context
+            patch(unittest.mock.patch.object(
+                module, "_begin_dut_record",
+                lambda kind: (FakePdkInfo(), "rec", "sha",
+                              Path("r.md"), Path("c"))))
+            patch(unittest.mock.patch.object(
+                module, "_record_header", lambda rid, **k: []))
+            patch(unittest.mock.patch.object(
+                module, "_finalize_record", fake_finalize))
+            patch(unittest.mock.patch.object(
+                module.evidence, "write_new_text", lambda *a, **k: None))
+            writer(*args)
+        return captured["lines"]
+
+    @staticmethod
+    def _corner_matrix_line(lines):
+        hits = [ln for ln in lines
+                if ln.startswith("- **Corner matrix run**: ")]
+        assert len(hits) == 1, "expected exactly one Corner matrix run field"
+        return " ".join(hits[0].split())
+
+    @staticmethod
+    def _reset_points():
+        pts = []
+        for corner, temp_c in cd_run.reset.DEFAULT_RESET_CORNERS:
+            for holds in (True, False):
+                pts.append(cd_run.reset.ResetPoint(
+                    corner=corner, temp_c=temp_c,
+                    variant="as-drawn" if holds else "gnd-tied",
+                    worst_diff_v=0.0 if holds else 0.9,
+                    min_precharge_v=1.79 if holds else 0.9,
+                    max_latch_vgs_v=0.0 if holds else 0.9,
+                    max_abs_idd_a=3e-5 if holds else 1e-3,
+                    log_text="",
+                ))
+        return pts
+
+    def _assert_rationale_without_stale_claims(self, line):
+        guard = TestSubsetCornerCampaignReason
+        self.assertIn("subset-corner justification", line)
+        self.assertNotRegex(line, guard.STALE_CLAIM_RE)
+        self.assertNotRegex(line, guard.RETIRED_CLAIM_RE)
+        self.assertIn(guard.FULL_CORNER_POINTER, line)
+        for report in guard.LIVE_REPORTS:
+            self.assertIn(report, line)
+
+    def test_record_line_rejects_unmet_grading_claim(self):
+        line = self._corner_matrix_line(self._render(
+            cd_run.reset, cd_run.reset.write_reset_evidence,
+            self._reset_points()))
+        with self.assertRaisesRegex(AssertionError, "Regex matched: 'unmet'"):
+            self._assert_rationale_without_stale_claims(
+                line + " Full-corner verification is unmet.")
+
+    def test_offset_bisect_record_names_its_point(self):
+        result = cd_run.offset.OffsetBisectResult(
+            corner="ss", temp_c=-40.0,
+            wrong_edge_bracket=(-0.05, -0.03),
+            resolved_edge_bracket=(-0.05, -0.03),
+            converged=True,
+            probes=[(-10.0, "WRONG-POLARITY"), (10.0, "resolved")],
+        )
+        line = self._corner_matrix_line(self._render(
+            cd_run.offset, cd_run.offset.write_offset_bisect_evidence,
+            result))
+        self.assertTrue(
+            line.startswith(
+                "- **Corner matrix run**: process=['ss'], "
+                "temperature_c=[-40.0], supply_v=[1.8] (1 PVT point -- "
+                "**subset-corner justification**: single-point "
+                "characterization"),
+            line)
+        self.assertIn(
+            "this run covers only that single PVT point, not a full ratified "
+            "PVT corner sweep or Monte Carlo campaign",
+            line,
+        )
+        self._assert_rationale_without_stale_claims(line)
+
+    def test_regen_record_names_its_point(self):
+        points = [cd_run.regen.RegenPoint(vindiff_mv=50.0, regen_time_ns=0.4,
+                                          log_text="")]
+        line = self._corner_matrix_line(self._render(
+            cd_run.regen, cd_run.regen.write_regen_evidence,
+            points, "ff", 125.0))
+        self.assertTrue(
+            line.startswith(
+                "- **Corner matrix run**: process=['ff'], "
+                "temperature_c=[125.0], supply_v=[1.8] (1 PVT point -- "
+                "**subset-corner justification**: single-point "
+                "characterization"),
+            line)
+        self.assertIn(
+            "this run covers only that single PVT point, not a full ratified "
+            "PVT corner sweep or Monte Carlo campaign",
+            line,
+        )
+        self._assert_rationale_without_stale_claims(line)
+
+    def test_reset_record_names_its_points_and_keeps_its_own_reason(self):
+        line = self._corner_matrix_line(self._render(
+            cd_run.reset, cd_run.reset.write_reset_evidence,
+            self._reset_points()))
+        self.assertTrue(
+            line.startswith(
+                "- **Corner matrix run**: ff/-40.0C, ff/125.0C, ss/-40.0C, "
+                "ss/125.0C, tt/27.0C at supply_v=[1.8], each run for BOTH "
+                "variants (10 runs total -- **subset-corner justification**: "
+                "a reset-integrity check is a functional-correctness screen"),
+            line)
+        # the reset-specific reason for the point set survives the edit
+        self.assertIn(
+            "deliberately spans both temperature extremes against both the "
+            "slow and the fast process skew, plus the nominal point", line)
+        self.assertIn(
+            "this run covers those sampled corners rather than the full "
+            "ratified PVT matrix",
+            line,
+        )
+        self._assert_rationale_without_stale_claims(line)
+
+    def test_the_referenced_reports_exist_and_item_5_is_real(self):
+        """A pointer is only better than a restated status if it resolves:
+        both reports are in-tree, and "T1 sign-off item 5" names exactly
+        one item whose title is the parenthetical the record carries."""
+        repo = SIM_DIR.parent
+        for report in TestSubsetCornerCampaignReason.LIVE_REPORTS:
+            self.assertTrue((repo / report).is_file(), report)
+        signoff = json.loads(
+            (repo / "manifests/t1-signoff-report.json")
+            .read_text(encoding="utf-8"))
+        titles = [item["title"] for item in signoff["items"]
+                  if item.get("tier") == "T1" and item.get("id") == 5]
+        self.assertEqual(len(titles), 1, titles)
+        reset_clause = [
+            t for t in TestSubsetCornerCampaignReason._string_constants(
+                SIM_DIR / "comparator-decision" / "reset.py")
+            if "full ratified PVT matrix" in t]
+        self.assertEqual(len(reset_clause), 1)
+        for text in (cd_run.subset_corner_campaign_reason(), reset_clause[0]):
+            self.assertIn(f"({titles[0].lower()})", " ".join(text.split()))
 
 
 class TestRatificationProseMatchesReadmeTable(unittest.TestCase):

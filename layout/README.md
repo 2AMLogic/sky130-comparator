@@ -54,27 +54,29 @@ no-longer-regenerated artifact fails the same `compare_evidence` code path
 the live check runs, and that the host-provenance normalization below is
 what makes a single-root regeneration pass.
 
-One measured exception to the byte-compare (issue #319): a GitHub runner
-installs exactly one PDK search root (`~/.ciel`, via `ciel enable`), while
-a workstation that also has volare installed has two — klt stamps the
-extra roots into `compose-report.json`'s
-`provenance.pdk.ambiguous_sources` on a multi-root host and **omits the
-key entirely** on a single-root host (never emits `[]`). Those bytes
-record the generating host, not the design, so a raw byte-compare of that
-one artifact is red in whichever environment did *not* generate the
-committed copy. `--check` therefore compares `compose-report.json`
-through a canonical form (`compose_canonical_bytes`) with exactly that
-key stripped from both sides — stripped by name, never normalized to an
-empty list — while the tool pins in the same provenance block
-(`klt_version`, `klayout_version`) stay strictly compared and get an
-explicit off-pin diagnostic (`compose_pin_error`, mirroring
-`extract_pex.py`'s `_assert_pinned`). Everything else in the file still
-bites: any drift beyond that key fails CI naming the file. The committed
-copy keeps the key its generating host emitted — the ambiguity warning
-was true there — which is why a workstation regeneration reproduces it
-byte-identically while a single-root runner's fresh copy legitimately
-differs by that one key; either side can regenerate and commit without
-flip-flopping the gate.
+One measured exception to the byte-compare (issues #319, #177): unlike `klt
+gen` and `klt drc`, `klt gen-compose` resolves the PDK from a path-free
+request (`{"variant": "sky130A"}`), so two fields in `compose-report.json`'s
+`provenance.pdk` record *how the invoking host located the install* rather
+than which PDK or design ran:
+- `provenance.pdk.source` is `"PDK_ROOT environment variable"` when
+  `$PDK_ROOT` points at `~/.ciel` (as `.github/workflows/t1-signoff.yml` sets
+  it) vs `"search root: ~/.ciel"` on a bare `python3 layout/gen_comparator.py`
+  run with `$PDK_ROOT` unset;
+- `provenance.pdk.ambiguous_sources` is stamped on a multi-root workstation
+  (e.g. when a legacy volare store sits beside `~/.ciel`) and **omitted
+  entirely** on a single-root runner (never `[]`).
+
+`--check` therefore compares `compose-report.json` through a canonical form
+(`compose_canonical_bytes`) with exactly those two keys (`source` and
+`ambiguous_sources`) stripped by name from both sides, while the PDK identity
+and revision (`pdk.version`, `provenance.pdk.name`, `provenance.pdk.version`)
+and the tool pins (`klt_version`, `klayout_version`, with an explicit off-pin
+diagnostic via `compose_pin_error`, mirroring `extract_pex.py`'s
+`_assert_pinned`) stay strictly compared. Everything else in the file still
+bites: any drift beyond those two keys fails CI naming the file. The committed
+copy keeps the keys its generating host emitted, so either environment can
+regenerate and commit without flip-flopping the gate.
 
 **Toolchain pin.** `klt` (klayout-tools) **0.8.0** on the **klayout
 0.30.12** engine (the engine klt 0.8.0 build-tests against; the LVS, ERC and
