@@ -11,6 +11,9 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-03
 
+- **PR #378**: docs: flip DR-011 to ratified via two-key PR ratification
+- **Issue #380** (closed): DR-011 does not document the Status-token emphasis allowance the gate implements
+- **PR #461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring
 - **Issue #498** (closed): Group the comparator record-prose tests and scan driver literals once per sweep
 - **PR #499**: test: consolidate comparator record prose checks
 - **Issue #303** (closed): Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable
