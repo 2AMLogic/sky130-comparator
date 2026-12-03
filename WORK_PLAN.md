@@ -12,6 +12,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring *(held: champion ratification hold)*
 - **#470**: docs: record DR-010 ratification in the status field used by signoff *(held: champion ratification hold)*
 - **#471**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
+- **#484**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -44,12 +45,13 @@ Issues currently being built (`loom:building`).
 - **#253**: Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records
 - **#303**: Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable
 - **#380**: DR-011 does not document the Status-token emphasis allowance the gate implements
+- **#486**: Remove stale power and signoff claims from corner-matrix record text
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#484**: chore(loom): resync installed Loom to v0.20.69
+_None._
 
 ## Approved (Awaiting Merge)
 
@@ -60,6 +62,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring — closes #380 *(held: champion ratification hold)*
 - **#470**: docs: record DR-010 ratification in the status field used by signoff — closes #303 *(held: champion ratification hold)*
 - **#471**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
+- **#484**: chore(loom): resync installed Loom to v0.20.69 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -89,14 +92,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 5 |
+| Operator merge-risk holds | 6 |
 | Very important | 0 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 4 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 5 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 6 |
 | Curated | 8 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
