@@ -440,6 +440,7 @@ class Baseline:
     value: float
     unit: str
     conditions: str
+    historical_injection: bool = False
 
 
 # The seven PVT points DR-005 grades the ratified rows across, in one place so
@@ -604,9 +605,10 @@ SCHEMATIC_BASELINES: dict[tuple[str, str, float], Baseline] = {
     ("noise-tran", "tt", 27.0): Baseline(
         "20261121-091933-4d73da9",
         "decision-referred input-referred noise sigma (pick-off MC)",
-        0.1457, "mV", "N=128 pick-off seeds, 95% CI [0.1322, 0.1585] mV, "
+        0.1457, "mV", "N=128 pick-off seeds, central 90% bootstrap interval [0.1322, 0.1585] mV, "
         "gain 64.4571 V/V, decision-transition cross-check 0.1401 mV "
         "(64 seeds/sign/point)",
+        historical_injection=True,
     ),
     # The two graded `noise-tran` corners beyond tt/27C that the issue #41
     # schematic-level campaign measured: `ss`/-40C and `ff`/125C, the
@@ -621,19 +623,21 @@ SCHEMATIC_BASELINES: dict[tuple[str, str, float], Baseline] = {
     ("noise-tran", "ss", -40.0): Baseline(
         "20261121-094511-4d73da9",
         "decision-referred input-referred noise sigma (pick-off MC)",
-        0.1292, "mV", "N=128 pick-off seeds, 95% CI [0.1144, 0.1416] mV, "
+        0.1292, "mV", "N=128 pick-off seeds, central 90% bootstrap interval [0.1144, 0.1416] mV, "
         "gain 77.6506 V/V, 64 seeds/sign/point. The decision-transition "
         "cross-check is NOT MEASURABLE at this corner (every pair degenerate -- the "
         "sigma-scaled overdrives sit below this corner's "
         "resolvable-overdrive floor), so the pick-off statistic stands "
         "alone",
+        historical_injection=True,
     ),
     ("noise-tran", "ff", 125.0): Baseline(
         "20261121-100659-4d73da9",
         "decision-referred input-referred noise sigma (pick-off MC)",
-        0.1554, "mV", "N=128 pick-off seeds, 95% CI [0.1410, 0.1688] mV, "
+        0.1554, "mV", "N=128 pick-off seeds, central 90% bootstrap interval [0.1410, 0.1688] mV, "
         "gain 38.1254 V/V, decision-transition cross-check 0.1693 mV "
         "(64 seeds/sign/point)",
+        historical_injection=True,
     ),
 }
 
@@ -765,6 +769,14 @@ def post_layout_delta_lines(
             f"No committed schematic-level `{mode}` record exists at "
             f"{corner}/{temp_c}C to difference this figure against, so this "
             "record states the post-layout number alone. It is not a delta."
+        )
+        return out
+    if base.historical_injection:
+        out.append(
+            f"Historical schematic counterpart: `sim/comparator-decision/records/{base.record_id}.md` "
+            f"({base.value:.4f} {base.unit}, {base.conditions}). Its per-side injection used "
+            "the full differential RMS. A layout comparison requires a schematic run "
+            "with the reconciled per-side calibration (diff/sqrt(2))."
         )
         return out
     value = measured * unit_scale

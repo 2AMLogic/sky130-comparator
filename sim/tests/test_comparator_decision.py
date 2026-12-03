@@ -927,22 +927,18 @@ class TestPostLayoutDelta(unittest.TestCase):
                 self.assertIn("No committed schematic-level", text)
                 self.assertNotIn("Ratio", text)
 
-    def test_noise_tran_measured_corners_emit_a_real_ratio(self):
-        """The counterpart of the test above: at the three corners that DO
-        have a schematic-level record, a post-layout figure must difference
-        against it (issue #89 item 1's whole point)."""
+    def test_historical_noise_tran_baselines_are_identified_without_deltas(self):
         cd_run.set_dut_provenance("extracted")
-        for corner, temp_c, record_id, sigma in (
-            ("ss", -40.0, "20261121-094511-4d73da9", 0.1292),
-            ("ff", 125.0, "20261121-100659-4d73da9", 0.1554),
+        for corner, temp_c, record_id in (
+            ("tt", 27, "20261121-091933-4d73da9"),
+            ("ss", -40, "20261121-094511-4d73da9"),
+            ("ff", 125, "20261121-100659-4d73da9"),
         ):
-            with self.subTest(corner=corner, temp_c=temp_c):
-                text = "\n".join(cd_run.post_layout_delta_lines(
-                    "noise-tran", corner, temp_c, sigma * 2.0))
+            with self.subTest(corner=corner):
+                text = "\n".join(cd_run.post_layout_delta_lines("noise-tran", corner, temp_c, 0.1))
                 self.assertIn(record_id, text)
-                self.assertIn(f"{sigma:.4f} mV", text)
-                self.assertIn("2.000x", text)
-                self.assertNotIn("No committed schematic-level", text)
+                self.assertIn("central 90% bootstrap interval", text)
+                self.assertNotIn("| Delta | Ratio |", text)
 
     def test_every_mismatch_corner_has_an_offset_baseline(self):
         """Issue #80: the post-layout `offset` campaign differences all five
@@ -1900,6 +1896,7 @@ class TestAcNoiseNormalizationAndGrading(unittest.TestCase):
             "v(tailp) = 2.328000e-01\n"
             "v(outp1) = 1.142645e+00\n"
             "v(outn1) = 1.147609e+00\n"
+            "gain_at_fstart = 8.383752\n"
             "inoise_total = 6.000216e-04\n"
             "onoise_total = 1.224311e-03\n"
         )
@@ -1908,6 +1905,7 @@ class TestAcNoiseNormalizationAndGrading(unittest.TestCase):
             res = cd_run.noise.run_noise(corner="ff", temp_c=125.0, quiet=True)
         self.assertAlmostEqual(res.differential_rms_v, 6.000216e-4, places=12)
         self.assertAlmostEqual(res.onoise_rms_v, 1.224311e-3, places=12)
+        self.assertEqual(res.gain_at_fstart, 8.383752)
         self.assertEqual(res.drive, "balanced")
 
     def test_grade_noise_bounds_checks_exact_equality_and_unrounded_ff_value(self):
@@ -1996,6 +1994,7 @@ class TestNoiseTranInjectionCalibrationAndInterval(unittest.TestCase):
         self.assertNotIn("95% CI", out)
 
     def test_write_noise_tran_evidence_reports_diff_targets_and_central_90_interval(self):
+        cd_run.set_dut_provenance("extracted")
         fake = _FakeNgspiceDecks()
         with _stubbed_noise_tran(fake):
             res = cd_run.run_noise_tran(
@@ -2015,9 +2014,48 @@ class TestNoiseTranInjectionCalibrationAndInterval(unittest.TestCase):
         self.assertIn("central 90% bootstrap interval", text)
         self.assertIn("50 and 950 of 1,000", text)
         self.assertNotIn("95% CI", text)
+        self.assertIn("Historical schematic counterpart", text)
+        self.assertIn("20261121-091933-4d73da9", text)
+        self.assertNotIn("| Delta | Ratio |", text)
         self.assertIn("AC diff target", text)
         self.assertIn("achieved diff", text)
         self.assertIn("decision-transition cross-check", text)
+
+    def test_invalid_pair_measurements_stop_before_checkpoint_or_record(self):
+        for tag in ("input", "gate"):
+            for key in ("cal_std_p", "cal_std_n", "cal_std_diff"):
+                for replacement in ("", "nan", "inf"):
+                    with self.subTest(tag=tag, key=key, replacement=replacement), tempfile.TemporaryDirectory() as tmp:
+                        fake = _FakeNgspiceDecks()
+
+                        def broken_pair(deck, scratch, name):
+                            log = fake(deck, scratch, name)
+                            if name != f"injcal_{tag}":
+                                return log
+                            lines = [s for s in log.splitlines() if not s.startswith(key + "=")]
+                            if replacement:
+                                lines.append(f"{key}={replacement}")
+                            return "\n".join(lines)
+
+                        with _stubbed_noise_tran(broken_pair), self.assertRaisesRegex(RuntimeError, f"injcal_{tag}.*{key}"):
+                            cd_run.run_noise_tran(n_pickoff=6, seeds_per_point=2, quiet=True, resume_dir=Path(tmp))
+                        self.assertFalse((Path(tmp) / "preamble.json").exists())
+
+    def test_incomplete_saved_log_blocks_resume_and_record(self):
+        with tempfile.TemporaryDirectory() as tmp, _stubbed_noise_tran(_FakeNgspiceDecks()):
+            opts = dict(n_pickoff=6, seeds_per_point=2, quiet=True, resume_dir=Path(tmp))
+            result = cd_run.run_noise_tran(**opts)
+            preamble_path = Path(tmp) / "preamble.json"
+            preamble = json.loads(preamble_path.read_text())
+            del preamble["logs"]["injcal_gate"]
+            preamble_path.write_text(json.dumps(preamble))
+            with self.assertRaisesRegex(RuntimeError, "injcal_gate"):
+                cd_run.run_noise_tran(**opts)
+            del result.logs["injcal_input"]
+            with unittest.mock.patch.object(cd_run.noise_tran, "_begin_dut_record") as begin:
+                with self.assertRaisesRegex(RuntimeError, "injcal_input"):
+                    cd_run.noise_tran.write_noise_tran_evidence(result)
+                begin.assert_not_called()
 
     def test_campaign_schema_bump_refuses_pre_reconciliation_resume_dir(self):
         self.assertGreaterEqual(cd_run.noise_tran.NOISE_TRAN_CAMPAIGN_SCHEMA, 2)

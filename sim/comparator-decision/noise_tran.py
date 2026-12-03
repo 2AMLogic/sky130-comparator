@@ -276,14 +276,21 @@ def _trnoise_pair_calibration_deck(na: float, ts: float) -> str:
     ]) + "\n"
 
 
-def _parse_pair_calibration_log(log_text: str) -> dict[str, float]:
-    out: dict[str, float] = {}
-    for line in log_text.splitlines():
-        s = line.strip()
-        for key in ("cal_std_p", "cal_std_n", "cal_std_diff", "cal_corr"):
-            if s.startswith(f"{key}="):
-                out[key] = float(s.split("=", 1)[1].strip())
-    return out
+def _pair_calibration(logs: dict[str, str], tag: str) -> tuple[float, float]:
+    """Read mean per-side and differential RMS from the archived pair log."""
+    name = f"injcal_{tag}"
+    values = {}
+    for line in logs.get(name, "").splitlines():
+        key, _, value = line.strip().partition("=")
+        if key in ("cal_std_p", "cal_std_n", "cal_std_diff"):
+            try:
+                values[key] = float(value)
+            except ValueError as exc:
+                raise RuntimeError(f"{name}: invalid {key}={value!r}") from exc
+    for key in ("cal_std_p", "cal_std_n", "cal_std_diff"):
+        if key not in values or not math.isfinite(values[key]) or values[key] < 0:
+            raise RuntimeError(f"{name}: missing or invalid RMS measurement {key}")
+    return (values["cal_std_p"] + values["cal_std_n"]) / 2, values["cal_std_diff"]
 
 
 def run_trnoise_calibration(quiet: bool = False) -> float:
@@ -296,7 +303,7 @@ def run_trnoise_calibration(quiet: bool = False) -> float:
     for line in log_text.splitlines():
         if line.strip().startswith("cal_std="):
             factor = float(line.split("=")[1].strip()) / 1e-3
-    if not (factor > 0):
+    if not math.isfinite(factor) or factor <= 0:
         raise RuntimeError(f"trnoise calibration failed to parse: {log_text[-400:]}")
     if not quiet:
         print(f"  trnoise calibration: std = {factor:.4f} x na (na in volts, ts={NOISE_TRAN_TS:g}s)")
@@ -832,22 +839,28 @@ def run_noise_tran(
                 cal_deck = _trnoise_pair_calibration_deck(na, NOISE_TRAN_TS)
                 vlog = _shared._run(cal_deck, scratch_dir, f"injcal_{tag}")
                 logs[f"injcal_{tag}"] = vlog
-            achieved: dict[str, float] = {}
-            achieved_diff: dict[str, float] = {}
-            for tag in ("input", "gate"):
-                parsed = _parse_pair_calibration_log(logs[f"injcal_{tag}"])
-                if "cal_std_p" in parsed and "cal_std_n" in parsed:
-                    achieved[tag] = 0.5 * (parsed["cal_std_p"] + parsed["cal_std_n"])
-                elif "cal_std_p" in parsed:
-                    achieved[tag] = parsed["cal_std_p"]
-                if "cal_std_diff" in parsed:
-                    achieved_diff[tag] = parsed["cal_std_diff"]
+        else:
+            preamp = NoiseResult(**preamble["preamp"])
+            latch = LatchNoiseResult(**preamble["latch"])
+            factor = preamble["trnoise_factor"]
+            na_input = preamble["na_input"]
+            na_gate = preamble["na_gate"]
+            logs.update(preamble["logs"])
             if not quiet:
                 print(
-                    f"  pair calibration achieved diff: "
-                    f"input {achieved_diff.get('input', float('nan')) * 1000:.4f} mV "
+                    f"  resumed the AC/calibration preamble from {campaign.root} "
+                    f"(input na={na_input:g}V, gate na={na_gate:g}V) -- the "
+                    f"injected amplitudes are the first invocation's, verbatim"
+                )
+
+        input_side, input_diff = _pair_calibration(logs, "input")
+        gate_side, gate_diff = _pair_calibration(logs, "gate")
+        if preamble is _shared._MISSING:
+            if not quiet:
+                print(
+                    f"  pair calibration achieved diff: input {input_diff * 1000:.4f} mV "
                     f"(target {preamp.differential_rms_v * 1000:.4f} mV), "
-                    f"gate {achieved_diff.get('gate', float('nan')) * 1000:.4f} mV "
+                    f"gate {gate_diff * 1000:.4f} mV "
                     f"(target {latch.gate_differential_rms_v * 1000:.4f} mV)"
                 )
             campaign.store_preamble({
@@ -857,25 +870,10 @@ def run_noise_tran(
                 "trnoise_factor": factor,
                 "na_input": na_input,
                 "na_gate": na_gate,
-                "achieved": achieved,
-                "achieved_diff": achieved_diff,
-                "logs": {k: v for k, v in logs.items()},
+                "achieved": {"input": input_side, "gate": gate_side},
+                "achieved_diff": {"input": input_diff, "gate": gate_diff},
+                "logs": logs,
             })
-        else:
-            preamp = NoiseResult(**preamble["preamp"])
-            latch = LatchNoiseResult(**preamble["latch"])
-            factor = preamble["trnoise_factor"]
-            na_input = preamble["na_input"]
-            na_gate = preamble["na_gate"]
-            achieved = preamble["achieved"]
-            achieved_diff = preamble["achieved_diff"]
-            logs.update(preamble["logs"])
-            if not quiet:
-                print(
-                    f"  resumed the AC/calibration preamble from {campaign.root} "
-                    f"(input na={na_input:g}V, gate na={na_gate:g}V) -- the "
-                    f"injected amplitudes are the first invocation's, verbatim"
-                )
 
         # Gain calibration: ideal devices, plain corner, NO noise -- the
         # same calibration the `offset` sub-command performs, so the
@@ -1035,10 +1033,10 @@ def run_noise_tran(
     return NoiseTranResult(
         corner=corner, temp_c=temp_c, preamp=preamp, latch=latch,
         trnoise_factor=factor, na_input=na_input, na_gate=na_gate,
-        cal_achieved_input_rms_v=achieved.get("input", float("nan")),
-        cal_achieved_gate_rms_v=achieved.get("gate", float("nan")),
-        cal_achieved_input_diff_rms_v=achieved_diff.get("input", float("nan")),
-        cal_achieved_gate_diff_rms_v=achieved_diff.get("gate", float("nan")),
+        cal_achieved_input_rms_v=input_side,
+        cal_achieved_gate_rms_v=gate_side,
+        cal_achieved_input_diff_rms_v=input_diff,
+        cal_achieved_gate_diff_rms_v=gate_diff,
         gain_v_per_v=gain, gain_cal_points=gain_cal_points,
         pickoff_diffs=pickoff_diffs,
         sigma_pickoff_mv=sigma_pickoff_v * 1000,
@@ -1157,6 +1155,12 @@ def two_statistics_line(result: NoiseTranResult) -> str:
 def write_noise_tran_evidence(
     result: NoiseTranResult, note: str = "", supersedes: str = "",
 ) -> Path:
+    for tag, side, diff in (
+        ("input", result.cal_achieved_input_rms_v, result.cal_achieved_input_diff_rms_v),
+        ("gate", result.cal_achieved_gate_rms_v, result.cal_achieved_gate_diff_rms_v),
+    ):
+        if _pair_calibration(result.logs, tag) != (side, diff):
+            raise RuntimeError(f"injcal_{tag}: reported RMS differs from the pair log")
     info, record_id, netlist_sha, record_path, runs_dir = _begin_dut_record(
         "corners",
         netlist_text_fn=lambda info: _noise_tran_pickoff_deck(

@@ -74,8 +74,8 @@ from harness import evidence, pdk  # noqa: E402
 # double-counting the two branches by 2x in variance; on the symmetric
 # schematic circuit, `Vinp`-only and balanced drive produce identical
 # `inoise_total`, while on the slightly asymmetric extracted netlist,
-# `Vinp`-only mixes in +0.5 * A_{cm->dm}, shifting the extracted gain by
-# ~0.1-0.2%.)
+# `Vinp`-only mixes in +0.5 * A_{cm->dm}, so balanced drive raises the 1 kHz–1 GHz integrated input RMS
+# by 0.137–0.179%. At ff/125 C the Vinp-only gain at 1 kHz is 0.070% higher.)
 
 # The DR-002-ratified Input-referred noise row's bounds -- recorded here so
 # the record states its own comparison against the ratified row (values cite
@@ -185,6 +185,9 @@ def _noise_deck(
         "option sparse",
         "op",
         "print v(TAILP) v(OUTP1) v(OUTN1)",
+        f"ac lin 1 {NOISE_FSTART_HZ:g} {NOISE_FSTART_HZ:g}",
+        "let gain_at_fstart = mag(v(outp1)-v(outn1))",
+        "print gain_at_fstart",
         f"noise v(outp1,outn1) {ref_src} dec 20 {NOISE_FSTART_HZ:g} {NOISE_FSTOP_HZ:g} 20",
         "print inoise_total onoise_total",
         ".endc",
@@ -204,6 +207,7 @@ class NoiseResult:
     temp_c: float
     onoise_rms_v: float = float("nan")
     drive: str = "balanced"
+    gain_at_fstart: float | None = None
 
 
 def run_noise(
@@ -217,6 +221,7 @@ def run_noise(
         log_text = _shared._run(deck, scratch_dir, "noise")
 
     op_tailp = op_outp1 = op_outn1 = float("nan")
+    gain_at_fstart = None
     differential = onoise = float("nan")
     for line in log_text.splitlines():
         s = line.strip()
@@ -226,19 +231,23 @@ def run_noise(
             op_outp1 = float(s.split("=")[1])
         elif s.startswith("v(outn1)"):
             op_outn1 = float(s.split("=")[1])
+        elif s.startswith("gain_at_fstart ="):
+            gain_at_fstart = float(s.split("=")[1])
         elif s.startswith("inoise_total"):
             differential = float(s.split("=")[1])
         elif s.startswith("onoise_total"):
             onoise = float(s.split("=")[1])
     if not quiet:
         print(f"  op: TAILP={op_tailp:.4f}V OUTP1={op_outp1:.4f}V OUTN1={op_outn1:.4f}V")
+        if gain_at_fstart is not None:
+            print(f"  differential output gain at {NOISE_FSTART_HZ:g} Hz ({drive} drive) = {gain_at_fstart:.6f} V/V")
         print(f"  inoise_total (differential, {drive} drive) = {differential * 1000:.6f} mV rms")
         print(f"  onoise_total (differential output v(outp1,outn1)) = {onoise * 1000:.6f} mV rms")
     return NoiseResult(
         differential_rms_v=differential,
         op_tailp_v=op_tailp, op_outp1_v=op_outp1, op_outn1_v=op_outn1,
         log_text=log_text, corner=corner, temp_c=temp_c,
-        onoise_rms_v=onoise, drive=drive,
+        onoise_rms_v=onoise, drive=drive, gain_at_fstart=gain_at_fstart,
     )
 
 
@@ -310,6 +319,9 @@ def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = 
     a(f"| Op point: v(TAILP) | {result.op_tailp_v:.4f} V | {result.corner}/{result.temp_c}C/{VDD}V |")
     a(f"| Op point: v(OUTP1) | {result.op_outp1_v:.6f} V | {result.corner}/{result.temp_c}C/{VDD}V |")
     a(f"| Op point: v(OUTN1) | {result.op_outn1_v:.6f} V | {result.corner}/{result.temp_c}C/{VDD}V |")
+    if result.gain_at_fstart is not None:
+        a(f"| Differential output gain at {NOISE_FSTART_HZ:g} Hz | {result.gain_at_fstart:.6f} V/V | "
+          f"{result.corner}/{result.temp_c}C/{VDD}V |")
     if result.onoise_rms_v == result.onoise_rms_v:
         a(
             f"| Differential output noise (`onoise_total` at `v(outp1,outn1)`) | "
@@ -324,9 +336,8 @@ def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = 
     )
     a("")
     a(
-        "- **Data provenance**: model-card-monte-carlo (sky130A BSIM4 device "
-        "noise models via ngspice's `.noise` analysis; no literature/foundry-doc "
-        "noise figure used)"
+        "- **Data provenance**: deterministic small-signal noise integration "
+        "(sky130A BSIM4 device noise models, one ngspice `.noise` analysis at this PVT)"
     )
     a(
         f"- **Ratified bound comparison (DR-002)**: the Input-referred noise "
