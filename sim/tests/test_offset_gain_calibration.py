@@ -13,6 +13,7 @@ Hermetic: committed records and report only; no ngspice, no PDK."""
 from __future__ import annotations
 
 import importlib.util
+import json
 import math
 import re
 import statistics
@@ -109,7 +110,7 @@ class TestGainFits(unittest.TestCase):
         for r in self.results:
             sec = r.consecutive_secants
             self.assertEqual(len(sec), 4)
-            self.assertTrue(all(a > b for a, b in zip(sec, sec[1:], strict=False)),
+            self.assertTrue(all(a > b for a, b in zip(sec, sec[1:])),
                             (r.record.corner, sec))
 
     def test_intercept_leak_explains_the_through_origin_bias(self):
@@ -138,7 +139,8 @@ class TestGainFits(unittest.TestCase):
         # gains are points on one curve, not estimates of one number.
         ff = self.by_corner["ff_mm"]
         quoted_ff = (-1.31, -0.31, 0.59, 2.24, -1.21)
-        for got, quoted in zip(ff.line_residuals_mv, quoted_ff, strict=True):
+        self.assertEqual(len(ff.line_residuals_mv), len(quoted_ff))
+        for got, quoted in zip(ff.line_residuals_mv, quoted_ff):
             self.assertAlmostEqual(got, quoted, delta=0.005)
         for r in self.results:
             self.assertGreater(max(abs(v) for v in r.line_residuals_mv), 0.5)
@@ -178,6 +180,9 @@ class TestGainFits(unittest.TestCase):
             self.assertAlmostEqual(a.three_sigma_mv[k] / a.three_sigma_mv["to"],
                                    a.gains["to"] / a.gains[k])
         self.assertAlmostEqual(a.stdev_out_v * 1000.0, statistics.pstdev(shifted) * 1000.0)
+        referred = [(v - a.y0_v) * 1000.0 / a.gains["zero"] for v in shifted]
+        self.assertEqual(len(referred), rec.n)
+        self.assertAlmostEqual(a.random_mean_se_mv, statistics.stdev(referred) / math.sqrt(rec.n))
 
     def test_synthetic_record_recovers_the_gain_it_was_built_with(self):
         cal = [(1.0, 0.0600), (2.0, 0.0950), (5.0, 0.2000), (10.0, 0.3700)]
@@ -225,11 +230,11 @@ class TestChiSquaredInterval(unittest.TestCase):
         self.assertAlmostEqual(big["lower"], 1 - wald_big, delta=1e-4)
         self.assertAlmostEqual(big["upper"], 1 + wald_big, delta=1e-4)
 
-    def test_confidence_exceeds_is_monotone_and_hits_the_ends(self):
-        c = self.mod.confidence_exceeds
-        self.assertLess(c(0.5 * 2.5, 2.5, 16), 0.01)
-        self.assertGreater(c(3.0 * 2.5, 2.5, 16), 0.99)
-        self.assertTrue(c(2.4, 2.5, 16) < c(2.6, 2.5, 16))
+    def test_stretch_test_uses_the_upper_chi_squared_tail(self):
+        # With 3 draws the pivot has 2 degrees of freedom and survival exp(-x/2).
+        for ratio in (0.0, 0.5, 1.5, 6.0):
+            p = self.mod.upper_tail_p_value(ratio, 1.0, 3)
+            self.assertTrue(math.isclose(p, math.exp(-1.5 * ratio ** 2), rel_tol=1e-12))
 
 
 class TestCommittedRecordConclusions(unittest.TestCase):
@@ -269,11 +274,15 @@ class TestCommittedRecordConclusions(unittest.TestCase):
                     for _, hi in (r.interval(k) for k, _ in self.mod.GAIN_KEYS))
         self.assertGreater(self.mod.TARGET_MV / worst, 1.11)
 
-    def test_confidence_that_the_stretch_is_breached_stays_below_95(self):
-        for r in self.results:
-            self.assertLess(r.confidence_over_stretch("zero"), 0.70)
-            self.assertGreater(r.confidence_over_stretch("zero"), 0.60)
-            self.assertTrue(0.44 < r.confidence_over_stretch("to") < 0.50)
+    def test_reported_stretch_p_values_by_gain(self):
+        corners = json.loads(self.mod.to_json(self.results, []))["corners"]
+        expected = {"tt_mm": 0.3651, "ss_mm": 0.3812, "ff_mm": 0.3495,
+                    "sf_mm": 0.3495, "fs_mm": 0.3815}
+        for corner in corners:
+            p = corner["p_value_three_sigma_over_stretch"]
+            self.assertEqual(set(p), {k for k, _ in self.mod.GAIN_KEYS})
+            self.assertAlmostEqual(p["zero"], expected[corner["corner"]], delta=5e-5)
+            self.assertTrue(0.50 < p["to"] < 0.56)
 
     def test_worst_cell_under_the_zero_overdrive_gain_is_ff_mm(self):
         worst = max(self.results, key=lambda r: r.three_sigma_mv["zero"])
@@ -286,8 +295,7 @@ class TestCommittedRecordConclusions(unittest.TestCase):
 
 
 class TestSchematicCompanion(unittest.TestCase):
-    """The schematic N=16 records read at their own 0 -> +1 mV secant: the
-    observation §1 flags and files separately, not a re-derivation of them."""
+    """The schematic N=16 comparison in §1 uses each corner's own secant."""
 
     @classmethod
     def setUpClass(cls):
@@ -346,15 +354,14 @@ class TestReportAgreement(unittest.TestCase):
         schematic = [self.mod.analyze(self.mod.load_record(rid))
                      for _, rid in self.mod.SCHEMATIC_N16_RECORDS]
         tables = (
-            self.mod.gains_table_rows(self.results),
-            self.mod.intervals_table_rows(self.results),
-            self.mod.endpoint_table_rows(self.results),
-            self.mod.schematic_table_rows(schematic, self.results),
+            (self.mod.GAINS_TABLE_HEAD, self.mod.gains_table_rows(self.results)),
+            (self.mod.INTERVALS_TABLE_HEAD, self.mod.intervals_table_rows(self.results)),
+            (self.mod.ENDPOINT_TABLE_HEAD, self.mod.endpoint_table_rows(self.results)),
+            (self.mod.SCHEMATIC_TABLE_HEAD, self.mod.schematic_table_rows(schematic, self.results)),
         )
-        for rows in tables:
+        for header, rows in tables:
             self.assertEqual(len(rows), 5)
-            for row in rows:
-                self.assertIn(row, section, row)
+            self.assertIn("\n".join([header, *rows]), section)
 
     def test_summary_row_names_the_pending_decision_record(self):
         row = next(line for line in self.report.splitlines()

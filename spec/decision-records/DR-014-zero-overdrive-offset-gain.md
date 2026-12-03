@@ -74,22 +74,34 @@ disposition; this record puts the change to the operator.
 2. **Re-open row 1's ≤ 8 mV stretch disposition**, from "met (1.06×)" to:
    **all five sample estimates exceed 8 mV under the proposed secant
    convention at N = 16.** A quadratic tangent puts two below 8 mV.
-   Under either convention each 95 % interval includes 8 mV, leaving
-   the population stretch disposition open. The stretch remains advisory.
-3. **Bounds unchanged**: target ≤ 15 mV, stretch ≤ 8 mV, 3σ, input-referred,
-   post-calibration-free, exactly as DR-002 ratified them. **The target
-   disposition is unchanged**: met at every corner under every calibration
-   (8.38 mV worst point estimate), with the 95 % upper bound at ≤ 13.40 mV
-   (≥ 1.12× margin) under every calibration.
-4. **What retires the open state**: (a) the N = 200 extracted campaign
-   ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412))
-   reported at G₀ narrows the interval on σ to about −9 %/+11 %. That
-   settles the stretch only if the point estimate moves more than ~11 %
-   away from 8 mV. If it stays within a few percent of the line, as the
-   N = 16 estimate does, establishing the exceedance at 95 % confidence
-   would take O(10⁴) draws, and the honest disposition is "at the stretch
-   line". (b) One ideal-device calibration deck at Vindiff = −1 mV per
-   corner would test the use of G₀ for both polarities over a 1 mV step.
+   Under either convention each 95 % interval includes 8 mV. At G₀ the
+   one-sided p-values for a breach are 0.3495–0.3815. The population
+   stretch disposition stays open.
+3. **Retain the 15 mV target and the 8 mV stretch** ratified in DR-002.
+   Row 1 grades the input-referred random 3σ of the fixed-time pick-off.
+   DR-002 used this early output sample because it gives a continuous
+   measure of mismatch before the latch saturates. In extracted simulation
+   at **1.8 V and 27 °C**, the largest point estimate across five process
+   corners and four tested gains is 8.3813 mV. The largest upper endpoint of
+   the **per-corner, central 95 % sampling interval** is 13.3971 mV
+   (15/13.3971 ≈ 1.12×). Each interval assumes independent Gaussian draws
+   and holds the gain fixed. This supports the target for the linearized
+   pick-off statistic. A margin on physical switching thresholds would
+   require a decision sweep per mismatch draw or validation of the proxy
+   against thresholds across both polarities and the observed draw range.
+4. **Close the population stretch decision at a specified gain.** A one-sided
+   95 % lower bound above 8 mV at one prespecified corner establishes a
+   breach. If searching all five for a breach, control the family-wise error
+   at 5 %. A pass requires a one-sided 95 % upper bound at or below 8 mV at
+   **each** of the five corners. Otherwise the disposition stays open.
+   For one prespecified corner the breach test uses
+   `p = Pr[χ²(N−1) ≥ N·(3s_p/8 mV)²]`. Holding the unrounded G₀ estimate
+   fixed at its present value, p first falls below 0.05 at **5,498 draws**
+   for `ff_mm` (8.1246 mV) and about **21.7 million** for `fs_mm`
+   (8.0020 mV). These illustrate the sensitivity to the gap from 8 mV.
+   [#412](https://github.com/2AMLogic/sky130-comparator/issues/412) will
+   supply new estimates at N = 200. Separately, a −1 mV ideal-device deck
+   per corner tests the use of G₀ over a 1 mV step on both polarities.
 
 ## Alternatives considered
 
@@ -124,22 +136,23 @@ If and only if this record is ratified:
   the other.)
 - `sim/characterization-report.md` already carries the analysis and marks
   the change **proposed**; on ratification its summary row 1 drops
-  "awaiting ratification" and identifies the exceedance as a sample
-  result under the adopted secant convention.
+  "awaiting ratification". Both tables should identify the 8.0020–8.1246 mV
+  results as extracted sample 3σ at 1.8 V and 27 °C under the adopted
+  secant, and keep the population stretch open.
 - Referring the fixed-time pick-off at zero input through G₀ gives
   0.7001–0.7165 mV (0.6515–0.6622 mV at the recorded gain). Subtracting
-  that constant shifts the mean and preserves their spread. DR-007
+  that constant shifts the draws' mean and preserves their spread. DR-007
   addresses a separate measurement, the differential input at which the
   comparator decision flips polarity, measured by `offset-bisect`.
 
 ## Consequences
 
-- **The block sits at its stretch line**: 3σ ≈ 8.0–8.1 mV at G₀ against a
-  figure the same topology cleared at 1.49× at the schematic level before
-  layout. Closing it is a design decision — a larger input pair (Pelgrom:
+- **Matched schematic and extracted estimates.** With the same requalified
+  PDK, N = 16 and each transfer's own G₀, the largest schematic 3σ is
+  6.7008 mV at `ff_mm` (8/6.7008 = 1.19× stretch margin). The extracted
+  estimate there is 8.1246 mV. A larger input pair (Pelgrom:
   σ_ΔV ∝ 1/√(WL)) trades against kickback through Cgd, the interaction
-  DR-002 §4 named — or acceptance that the stretch is not met. Neither is
-  decided here.
+  DR-002 §4 named. The operator retains that design decision.
 - **The measurement should report G₀.** `offset.py` should print the
   zero-overdrive gain beside its recorded fit and add negative-side
   calibration points. It is in the T1 item-9 attestation inventory, so
@@ -151,12 +164,12 @@ If and only if this record is ratified:
   two secants give a centered slope estimate, `[f(+1 mV) − f(−1 mV)] / 2 mV`.
   Agreement would support the convention at that spacing. Three finite
   samples cannot establish equality of the one-sided derivatives at zero.
-- **Schematic-side records carry the same convention on curves that also
-  bend** (concave at `tt_mm`/`ss_mm`/`fs_mm`, expansive above 5 mV at
-  `ff_mm`/`sf_mm`), so the schematic→post-layout ratios in row 1 inherit a
-  calibration choice on both sides. Not re-derived in #504; tracked in
-  [#516](https://github.com/2AMLogic/sky130-comparator/issues/516), which
-  depends on this record's outcome.
+- **The N = 16 schematic comparison is complete.** Report §1 recomputes
+  all five matched pairs. Extracted/schematic 3σ ratios are 1.20–1.23×
+  at G₀ and 1.028–1.232× at the recorded gains. After ratification,
+  [#516](https://github.com/2AMLogic/sky130-comparator/issues/516) covers
+  the two schematic N = 200 records, adopting the comparison in row 1,
+  and reconciling it with DR-012.
 - **#412 must report at G₀**, or the N = 200 and N = 16 figures will sit
   on two different gains and the pair will not be comparable.
 - **Cross-pollination** (`CLAUDE.md`): the `offset` method was ported from

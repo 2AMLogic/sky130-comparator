@@ -11,7 +11,7 @@
     ],
     "report": {
       "path": "sim/characterization-report.md",
-      "content_hash": "sha256:afd87891f1092fda89124ac3b62f50e2875b8a8dd81344f2bb14803ed2170a4b"
+      "content_hash": "sha256:f614d57c29eadd2cf9eb9996df501fb655d7a9c46907fc4d6d54997b0a9c49c7"
     },
     "artifacts": [
       {
@@ -344,11 +344,11 @@
       },
       {
         "path": "sim/comparator-decision/offset-gain-calibration.py",
-        "content_hash": "sha256:770d84c94cca18c2a9a0f89bb6c1d541d9f48f6e45777bef54c8ddf2671e07d2"
+        "content_hash": "sha256:098e9aba94f159f16e54f69deda1d96ef57f6811d5d44f36dd4e1dd438c06ab3"
       },
       {
         "path": "spec/decision-records/DR-014-zero-overdrive-offset-gain.md",
-        "content_hash": "sha256:ec4e7175cb071bf19a65930840e8cc096c0dbb9fcbb7ac25434c3b46d8e483b1"
+        "content_hash": "sha256:6cf90f3a8ab8168b2db619ae05e3fb95af2054661b16e3b705cc6cc9405aeb20"
       }
     ]
   }

@@ -189,10 +189,10 @@ def zero_overdrive_gain(points, y0: float) -> float:
 # Sampling interval on a stdev: exact chi-squared pivot
 # ---------------------------------------------------------------------------
 
-def _gammainc_p(a: float, x: float) -> float:
-    """Regularized lower incomplete gamma P(a, x) (series / continued fraction)."""
+def _regularized_gamma(a: float, x: float, *, upper: bool = False) -> float:
+    """Regularized gamma tail: series for P(a, x), continued fraction for Q(a, x)."""
     if x <= 0.0:
-        return 0.0
+        return 1.0 if upper else 0.0
     log_pref = -x + a * math.log(x) - math.lgamma(a)
     if x < a + 1.0:
         ap, term, total = a, 1.0 / a, 1.0 / a
@@ -202,7 +202,8 @@ def _gammainc_p(a: float, x: float) -> float:
             total += term
             if abs(term) < abs(total) * 1e-16:
                 break
-        return total * math.exp(log_pref)
+        lower_tail = total * math.exp(log_pref)
+        return 1.0 - lower_tail if upper else lower_tail
     b = x + 1.0 - a
     c = 1e300
     d = 1.0 / b
@@ -221,11 +222,12 @@ def _gammainc_p(a: float, x: float) -> float:
         h *= delta
         if abs(delta - 1.0) < 1e-16:
             break
-    return 1.0 - math.exp(log_pref) * h
+    upper_tail = math.exp(log_pref) * h
+    return upper_tail if upper else 1.0 - upper_tail
 
 
 def chi2_cdf(x: float, k: int) -> float:
-    return _gammainc_p(k / 2.0, x / 2.0)
+    return _regularized_gamma(k / 2.0, x / 2.0)
 
 
 def chi2_ppf(p: float, k: int) -> float:
@@ -263,12 +265,10 @@ def sigma_interval_factors(n: int, confidence: float = CONFIDENCE) -> dict[str, 
     }
 
 
-def confidence_exceeds(sp: float, sigma0: float, n: int) -> float:
-    """Confidence that sigma > sigma0, i.e. 1 - p of the one-sided test of
-    H0: sigma <= sigma0 against sigma > sigma0, from the population stdev
-    sp of n draws: the level at which the one-sided lower bound on sigma
-    reaches sigma0."""
-    return chi2_cdf(n * (sp / sigma0) ** 2, n - 1)
+def upper_tail_p_value(sp: float, sigma0: float, n: int) -> float:
+    """One-sided p-value for H0: sigma <= sigma0, using the N-denominator stdev."""
+    statistic = n * (sp / sigma0) ** 2
+    return _regularized_gamma((n - 1) / 2.0, statistic / 2.0, upper=True)
 
 
 # ---------------------------------------------------------------------------
@@ -283,7 +283,7 @@ class CornerGainAnalysis:
     gains: dict[str, float]            # V/V, keyed as in GAIN_KEYS
     three_sigma_mv: dict[str, float]   # under each gain
     random_mean_mv: float              # draws' mean less the zero-input endpoint, at G_0
-    random_mean_se_mv: float           # s_p(G_0) / sqrt(N)
+    random_mean_se_mv: float           # s_p(G_0) / sqrt(N-1)
     ci: dict[str, float]               # interval factors on sigma
     offset_range_mv: tuple[float, float]  # smallest/largest draw's input-referred
                                            # offset (pick-off - y0) / G_0, in mV
@@ -302,9 +302,8 @@ class CornerGainAnalysis:
     def upper_onesided(self, gain: str) -> float:
         return self.three_sigma_mv[gain] * self.ci["upper_onesided"]
 
-    def confidence_over_stretch(self, gain: str) -> float:
-        sigma_p_mv = self.stdev_out_v * 1000.0 / self.gains[gain]
-        return confidence_exceeds(sigma_p_mv, STRETCH_MV / 3.0, self.record.n)
+    def stretch_p_value(self, gain: str) -> float:
+        return upper_tail_p_value(self.three_sigma_mv[gain], STRETCH_MV, self.record.n)
 
 
 def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
@@ -331,7 +330,7 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
     # The transfer's shape over the calibrated range, in V/V.
     curve = [(0.0, y0_mv)] + [(x, y * 1000.0) for x, y in pts]
     consecutive = tuple(
-        (yb - ya) / (xb - xa) for (xa, ya), (xb, yb) in zip(curve, curve[1:], strict=False)
+        (yb - ya) / (xb - xa) for (xa, ya), (xb, yb) in zip(curve, curve[1:])
     )
     from_zero = {x: (y - y0_mv) / x for x, y in curve[1:]}
     # Compare the straight-line residuals at the five points with archive rounding.
@@ -341,7 +340,7 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
         record=rec, y0_v=y0_mv * 1e-3, stdev_out_v=stdev_out, gains=gains,
         three_sigma_mv=three_sigma,
         random_mean_mv=(rec.mean_v * rec.gain_recorded * 1000.0 - y0_mv) / gains["zero"],
-        random_mean_se_mv=sigma_p_zero_mv / math.sqrt(rec.n),
+        random_mean_se_mv=sigma_p_zero_mv / math.sqrt(rec.n - 1),
         ci=sigma_interval_factors(rec.n),
         offset_range_mv=tuple(
             (v * rec.gain_recorded * 1000.0 - y0_mv) / gains["zero"]
@@ -373,7 +372,7 @@ GAINS_TABLE_HEAD = (
 INTERVALS_TABLE_HEAD = (
     "| Corner | 95 % CI on 3σ(G_to) mV | 95 % CI on 3σ(G_0) mV | "
     "95 % CI on 3σ(G_free) mV | 95 % CI on 3σ(G_quad) mV | one-sided 95 % upper on 3σ(G_0) mV | "
-    "confidence 3σ > 8 mV at G_0 |\n|---|---|---|---|---|---|---|"
+    "one-sided p-value (H₀: 3σ ≤ 8 mV) at G_0 |\n|---|---|---|---|---|---|---|"
 )
 ENDPOINT_TABLE_HEAD = (
     "| Corner | zero-input endpoint y0 (mV at the pick-off) | y0 at G_0 (mV input) | "
@@ -410,14 +409,14 @@ def gains_table_rows(results: list[CornerGainAnalysis]) -> list[str]:
 
 def intervals_table_rows(results: list[CornerGainAnalysis]) -> list[str]:
     """Markdown rows: corner, 95 % CI on 3 sigma under each gain, one-sided
-    95 % upper bound and confidence that 3 sigma > 8 mV, both at G_0."""
+    95 % upper bound and upper-tail stretch p-value, both at G_0."""
     rows = []
     for r in results:
         rows.append(
             f"| `{r.record.corner}`/27 °C | " + " | ".join(
                 _ci_text(r.interval(k)) for k, _ in GAIN_KEYS
             ) + f" | {r.upper_onesided('zero'):.4f} | "
-            f"{r.confidence_over_stretch('zero'):.2f} |"
+            f"{r.stretch_p_value('zero'):.4f} |"
         )
     return rows
 
@@ -464,8 +463,8 @@ def _corner_json(r: CornerGainAnalysis) -> dict:
         "ci_factors": r.ci,
         "ci_mv": {k: list(r.interval(k)) for k, _ in GAIN_KEYS},
         "upper_onesided_mv": {k: r.upper_onesided(k) for k, _ in GAIN_KEYS},
-        "confidence_three_sigma_over_stretch": {
-            k: r.confidence_over_stretch(k) for k, _ in GAIN_KEYS},
+        "p_value_three_sigma_over_stretch": {
+            k: r.stretch_p_value(k) for k, _ in GAIN_KEYS},
         "consecutive_secants_v_per_v": list(r.consecutive_secants),
         "secants_from_zero_v_per_v": {str(k): v for k, v in r.secants_from_zero.items()},
         "line_residuals_mv": list(r.line_residuals_mv),
