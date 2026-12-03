@@ -8,7 +8,9 @@ schematic's 16 devices counted by model from the *extracted netlist*
 generator's own parameters.  This is the CI-side twin of
 `layout/gen_comparator.py` step 7 (which writes
 `layout/extract-device-count.json` when regenerating); the two share one
-parser/count logic by importing it from the generator, so they cannot drift.
+parser/count logic by importing it from the generator, so they cannot drift
+(likewise the top-cell and PDK-pin constants, completing #445's
+single-sourcing).
 
 Needs `klt` (klayout-tools, pinned in .github/workflows/t1-signoff.yml) and
 a resolvable sky130A PDK install at the sim/pdk.json pin:
@@ -36,11 +38,10 @@ sys.path.insert(0, str(REPO_ROOT / "layout"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from _gate_common import report_cases  # noqa: E402
-from gen_comparator import count_check, parse_extract_devices  # noqa: E402
+from gen_comparator import (COMPOSE_TOP, PDK_ROOT_DEFAULT,  # noqa: E402
+                            PDK_VARIANT, count_check, parse_extract_devices)
 
 GDS = "layout/comparator.gds"
-TOP_CELL = "gen_compose_0"
-PDK_VARIANT = "sky130A"
 
 FIXTURE_GOOD = """
 .SUBCKT t a b c
@@ -94,7 +95,8 @@ def gate(klt: str, pdk_root: Path) -> int:
         return 1
     with tempfile.TemporaryDirectory(prefix="layout-device-count-") as tmp:
         out = Path(tmp) / "extract.spice"
-        cmd = [klt, "extract", str(gds), "--deck", "sky130", "--top", TOP_CELL,
+        cmd = [klt, "extract", str(gds), "--deck", "sky130",
+               "--top", COMPOSE_TOP,
                "--pdk", PDK_VARIANT, "--pdk-root", str(pdk_root),
                "-o", str(out), "--format", "json"]
         r = subprocess.run(cmd, capture_output=True, text=True)
@@ -102,16 +104,9 @@ def gate(klt: str, pdk_root: Path) -> int:
             print(f"gate: FAIL: klt extract failed (rc={r.returncode}):\n"
                   f"{r.stdout}\n{r.stderr}", file=sys.stderr)
             return 1
-        raw, merged = parse_extract_devices(out.read_text())
+        _raw, merged = parse_extract_devices(out.read_text())
         passed, tally = count_check(merged)
-        evidence = {
-            "command": "scripts/check-layout-device-count.py gate",
-            "raw_counts": dict(sorted(raw.items())),
-            "merged_counts": dict(sorted(merged.items())),
-            "check": tally,
-            "pass": passed,
-        }
-        print("gate: " + json.dumps(evidence["merged_counts"]))
+        print("gate: " + json.dumps(dict(sorted(merged.items()))))
         if not passed:
             print(f"gate: FAIL: device count check failed:\n"
                   f"{json.dumps(tally, indent=2)}", file=sys.stderr)
@@ -130,7 +125,7 @@ def main() -> int:
     )
     parser.add_argument("mode", choices=["gate", "selftest"])
     parser.add_argument("--klt", default="klt")
-    parser.add_argument("--pdk-root", default="~/.ciel")
+    parser.add_argument("--pdk-root", default=PDK_ROOT_DEFAULT)
     args = parser.parse_args()
     if args.mode == "selftest":
         return selftest()

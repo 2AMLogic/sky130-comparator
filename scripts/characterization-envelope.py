@@ -66,6 +66,7 @@ import argparse
 import hashlib
 import json
 import re
+import shutil
 import sys
 import tempfile
 from collections.abc import Mapping
@@ -556,11 +557,24 @@ def run_selftest() -> int:
     cases: list[tuple[str, bool]] = []
     invariant_holds = True
 
-    def scenario(name, mutate, expect_status, make_fixture=_make_fixture):
+    # Build each fixture skeleton ONCE; every scenario then copies its
+    # template (shutil.copytree) instead of re-running `_make_fixture()` +
+    # `run_update()` on identical inputs -- the pattern
+    # scripts/check-sim-append-only.py took in #463.
+    templates_tmp = tempfile.TemporaryDirectory()
+    templates = Path(templates_tmp.name)
+    default_template = _make_fixture(templates / "default")
+    row_template = _make_fixture_with_measurement_row(templates / "row")
+
+    def scenario(name, mutate=None, expect_status="fail", template=None):
         nonlocal invariant_holds
         with tempfile.TemporaryDirectory() as td:
-            root = make_fixture(Path(td))
-            mutate(root)
+            root = shutil.copytree(
+                default_template if template is None else template,
+                Path(td), dirs_exist_ok=True,
+            )
+            if mutate is not None:
+                mutate(root)
             code, env = _emit(root)
         passed = env.get("status") == expect_status
         passed = passed and (code == 0) == (expect_status == "pass")
@@ -572,10 +586,7 @@ def run_selftest() -> int:
         cases.append((name, passed))
         return env
 
-    def noop(_root):
-        pass
-
-    env = scenario("drift-free tree emits status: pass", noop, "pass")
+    env = scenario("drift-free tree emits status: pass", expect_status="pass")
 
     cases.append(
         (
@@ -598,7 +609,6 @@ def run_selftest() -> int:
         lambda root: (root / REPORT_REL).write_text(
             _FIXTURE_REPORT + "\nan unpinned edit\n", encoding="utf-8"
         ),
-        "fail",
     )
 
     scenario(
@@ -606,7 +616,6 @@ def run_selftest() -> int:
         lambda root: (
             root / "sim/comparator-decision/records/20260101-000000-abc1234.md"
         ).unlink(),
-        "fail",
     )
 
     scenario(
@@ -614,45 +623,39 @@ def run_selftest() -> int:
         lambda root: (
             root / "sim/comparator-decision/records/20260101-000000-abc1234.md"
         ).write_text("tampered\n", encoding="utf-8"),
-        "fail",
     )
 
     scenario(
         "record cited in the body but absent from the index emits status: fail",
-        lambda root: _repin_without_index_entry(root),
-        "fail",
+        _repin_without_line("20260101-000000-abc1234.md` | 1 | fixture"),
     )
 
     scenario(
         "non-record artifact cited from a measurement-section table row but "
         "absent from the index emits status: fail (issue #102)",
-        lambda root: _repin_without_measurement_index_entry(root),
-        "fail",
-        make_fixture=_make_fixture_with_measurement_row,
+        _repin_without_line("spec/fixture-support/probe.spice` | 1 | fixture"),
+        template=row_template,
     )
 
     scenario(
         "missing pins file emits status: fail (and still valid JSON)",
         lambda root: (root / PINS_REL).unlink(),
-        "fail",
     )
 
     scenario(
         "unparsable pins file emits status: fail",
         lambda root: (root / PINS_REL).write_text("{not json", encoding="utf-8"),
-        "fail",
     )
 
     scenario(
         "pin for an artifact the index no longer lists emits status: fail",
         _add_stale_pin,
-        "fail",
     )
 
-    def _set_report_pin(value):
+    def _set_freshness(key, value):
         def mutate(root):
             doc = json.loads((root / PINS_REL).read_text(encoding="utf-8"))
-            doc["freshness"]["report"] = value
+            doc["freshness"][key] = value
             (root / PINS_REL).write_text(json.dumps(doc), encoding="utf-8")
 
         return mutate
@@ -667,8 +670,7 @@ def run_selftest() -> int:
     ):
         scenario(
             f"freshness.report as {label} emits status: fail",
-            _set_report_pin(value),
-            "fail",
+            _set_freshness("report", value),
         )
 
     for label, text in (
@@ -682,16 +684,7 @@ def run_selftest() -> int:
             lambda root, text=text: (root / PINS_REL).write_text(
                 text, encoding="utf-8"
             ),
-            "fail",
         )
-
-    def _set_artifacts(entries):
-        def mutate(root):
-            doc = json.loads((root / PINS_REL).read_text(encoding="utf-8"))
-            doc["freshness"]["artifacts"] = entries
-            (root / PINS_REL).write_text(json.dumps(doc), encoding="utf-8")
-
-        return mutate
 
     for label, entries in (
         ("string entry", ["x"]),
@@ -702,8 +695,7 @@ def run_selftest() -> int:
     ):
         scenario(
             f"malformed artifact pin ({label}) emits status: fail",
-            _set_artifacts(entries),
-            "fail",
+            _set_freshness("artifacts", entries),
         )
 
     def _update_from_list(root):
@@ -713,7 +705,7 @@ def run_selftest() -> int:
     scenario(
         "--update over a non-object pins document recovers to a verifying pin set",
         _update_from_list,
-        "pass",
+        expect_status="pass",
     )
 
     cases.append(
@@ -730,35 +722,29 @@ def run_selftest() -> int:
         )
     )
 
+    templates_tmp.cleanup()
     return report_cases(cases)
 
 
-def _repin_without_index_entry(root: Path) -> None:
-    """Drop one record from the index, then re-pin, leaving the report body
-    still citing it -- the under-indexing case."""
-    text = (root / REPORT_REL).read_text(encoding="utf-8")
-    trimmed = "\n".join(
-        line
-        for line in text.splitlines()
-        if "20260101-000000-abc1234.md` | 1 | fixture" not in line
-    )
-    (root / REPORT_REL).write_text(trimmed + "\n", encoding="utf-8")
-    run_update(root, quiet=True)
+def _repin_without_line(needle: str):
+    """A mutator dropping every index row containing `needle`, then
+    re-pinning, so the report body still cites the dropped artifact: the
+    under-indexing case.  Two callers: the evidence record
+    (``...abc1234.md` | 1 | fixture``) and, for issue #102's live defect,
+    the non-record measurement-section table-row artifact
+    (``spec/fixture-support/probe.spice` | 1 | fixture``) -- a citation that
+    narrow before the fix (only `_RECORD_PATH_RE`) would keep passing after
+    `--update` even though it rots unpinned."""
 
+    def mutate(root: Path) -> None:
+        text = (root / REPORT_REL).read_text(encoding="utf-8")
+        trimmed = "\n".join(
+            line for line in text.splitlines() if needle not in line
+        )
+        (root / REPORT_REL).write_text(trimmed + "\n", encoding="utf-8")
+        run_update(root, quiet=True)
 
-def _repin_without_measurement_index_entry(root: Path) -> None:
-    """Drop the non-record artifact's index row, then re-pin, leaving its
-    measurement-section table-row citation intact -- issue #102's live
-    defect: a citation this narrow before the fix (only `_RECORD_PATH_RE`)
-    would keep passing after `--update` even though it rots unpinned."""
-    text = (root / REPORT_REL).read_text(encoding="utf-8")
-    trimmed = "\n".join(
-        line
-        for line in text.splitlines()
-        if "spec/fixture-support/probe.spice` | 1 | fixture" not in line
-    )
-    (root / REPORT_REL).write_text(trimmed + "\n", encoding="utf-8")
-    run_update(root, quiet=True)
+    return mutate
 
 
 def _add_stale_pin(root: Path) -> None:

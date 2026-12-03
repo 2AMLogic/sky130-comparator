@@ -131,10 +131,10 @@ CIEL_RE = re.compile(r"\bciel==([^\s\"'`]+)")
 #: value as group 1 -- scan_text() reads group(1) uniformly.
 OPEN_PDKS_RE = re.compile(r"\b([0-9a-f]{40})\b")
 
-#: Every pattern scan_text() looks for, per scanned file. The patterns
-#: cannot cross-match: `klayout-tools==` does not contain `klayout==` (the
-#: `klayout` there is followed by `-tools==`), and `ciel==` matches
-#: different text than the bare 40-hex hash.
+#: The pattern set scan_text() looks for by default, per scanned file. The
+#: patterns cannot cross-match: `klayout-tools==` does not contain
+#: `klayout==` (the `klayout` there is followed by `-tools==`), and `ciel==`
+#: matches different text than the bare 40-hex hash.
 PATTERNS = {
     "klayout-tools": TOOLS_RE,
     "klayout": ENGINE_RE,
@@ -142,7 +142,8 @@ PATTERNS = {
     "open_pdks": OPEN_PDKS_RE,
 }
 
-#: The four mechanical xschem literal classes in the workflow (issue #313).
+#: The four mechanical xschem literal classes in the workflow (issue #313);
+#: the `patterns` scan_xschem_pin() passes to scan_text().
 XSCHEM_PATTERNS = {
     "XSCHEM_VERSION": re.compile(r"\bXSCHEM_VERSION:\s*[\"']?([^\s\"']+)"),
     "XSCHEM_URL tag": re.compile(r"\bXSCHEM_URL:.*?/tags/(.+?)\.tar\.gz"),
@@ -152,11 +153,16 @@ XSCHEM_PATTERNS = {
 
 
 def scan_text(text: str,
-              skip_comments: bool = True) -> dict[str, list[tuple[int, str]]]:
+              patterns: dict[str, re.Pattern[str]] = PATTERNS,
+              skip_comments: bool = True
+              ) -> dict[str, list[tuple[int, str]]]:
     """Every occurrence of each pattern, as {name: [(lineno, value), ...]}.
 
-    Line-by-line on purpose (issues #245, #275): no job parsing, no
-    occurrence-count assumption, so jobs added later are covered for free.
+    `patterns` is the {name: compiled regex} set to look for, each with the
+    captured value as group 1; it defaults to the pin restatements above and
+    is the xschem literal classes for check_xschem_pin(). Line-by-line on
+    purpose (issues #245, #275): no job parsing, no occurrence-count
+    assumption, so jobs added later are covered for free.
     `skip_comments=True` (the workflow) skips `#`-comment lines: YAML
     comment prose may mention a pin without pinning it. `False` (the docs)
     scans them too: a leading `#` there is a shell comment inside an
@@ -166,11 +172,11 @@ def scan_text(text: str,
     them would let a re-pin that updates the prose lines ship a stale
     hash undetected.
     """
-    found: dict[str, list[tuple[int, str]]] = {name: [] for name in PATTERNS}
+    found: dict[str, list[tuple[int, str]]] = {name: [] for name in patterns}
     for lineno, line in enumerate(text.splitlines(), start=1):
         if skip_comments and line.lstrip().startswith("#"):
             continue  # comment prose may mention the pin without pinning it
-        for name, rex in PATTERNS.items():
+        for name, rex in patterns.items():
             found[name].extend((lineno, m.group(1)) for m in rex.finditer(line))
     return found
 
@@ -320,32 +326,20 @@ def check_pdk_text(text: str, name: str, ciel_version: str | None,
     return found
 
 
-def scan_xschem(text: str) -> dict[str, list[tuple[int, str]]]:
-    """Every xschem pin literal, per class, as (lineno, version). Comment
-    lines are skipped, as in `scan_workflow`."""
-    found: dict[str, list[tuple[int, str]]] = {k: [] for k in XSCHEM_PATTERNS}
-    for lineno, line in enumerate(text.splitlines(), start=1):
-        if line.lstrip().startswith("#"):
-            continue
-        for label, pattern in XSCHEM_PATTERNS.items():
-            found[label].extend((lineno, m.group(1))
-                                for m in pattern.finditer(line))
-    return found
-
-
 def check_xschem_pin(text: str, tag: object, name: str) -> None:
     """Assert every workflow xschem literal equals `xschem_tag` (issue #313).
 
     Checks the tag only -- `XSCHEM_SHA256` is not derivable from it and is
     not covered. `tag` is whatever the JSON held, so a missing or non-string
-    key is reported as a failure rather than a traceback.
+    key is reported as a failure rather than a traceback. Comment lines are
+    skipped, as in the klt/klayout workflow scan.
     """
     if not isinstance(tag, str) or not tag:
         fail(f"{TOOLCHAIN_JSON}: no usable `xschem_tag` string -- cannot "
              "check the workflow's xschem pin")
         return
     before = len(FAILURES)
-    for label, hits in scan_xschem(text).items():
+    for label, hits in scan_text(text, XSCHEM_PATTERNS).items():
         if not hits:
             fail(f"{name}: no {label} literal found -- the xschem pin has "
                  "vanished from CI")
@@ -617,69 +611,58 @@ def run_selftest(args: argparse.Namespace) -> int:
                              f"{commit}/sky130A\n",
                       require_present=False, skip_comments=False)
 
-            # Authority semantics, in isolation.
-            reset()
-            contested = check_authority({"open_pdks": commit}, commit)
-            case_results.append(
-                ("check_authority: agrees when sim/toolchain.json matches "
-                 "sim/pdk.json", not contested and len(FAILURES) == 0))
-            reset()
-            contested = check_authority({"open_pdks": other_hash}, commit)
-            case_results.append(
-                ("check_authority: contests (and fails) a "
-                 "sim/toolchain.json / sim/pdk.json disagreement",
-                 contested and len(FAILURES) > 0))
-            reset()
-            contested = check_authority({"open_pdks": None}, commit)
-            case_results.append(
-                ("check_authority: contests (and fails) a null "
-                 "sim/toolchain.json open_pdks", contested
-                 and len(FAILURES) > 0))
+            # Authority semantics, in isolation: one helper runs a check
+            # against a freshly reset tally and passes when the tally's
+            # fail/pass state AND the check's return value are as expected.
+            def authority_case(name, expect_fail, fn, *args, returns=None):
+                reset()
+                result = fn(*args)
+                case_results.append(
+                    (name, (len(FAILURES) > 0) == expect_fail
+                     and result == returns))
+
+            authority_case("check_authority: agrees when sim/toolchain.json "
+                           "matches sim/pdk.json", False, check_authority,
+                           {"open_pdks": commit}, commit, returns=False)
+            authority_case("check_authority: contests (and fails) a "
+                           "sim/toolchain.json / sim/pdk.json disagreement",
+                           True, check_authority, {"open_pdks": other_hash},
+                           commit, returns=True)
+            authority_case("check_authority: contests (and fails) a null "
+                           "sim/toolchain.json open_pdks", True,
+                           check_authority, {"open_pdks": None}, commit,
+                           returns=True)
             # While contested, per-occurrence hash noise is suppressed.
             check_pdk("suppresses per-occurrence hash failures while the "
                       "authority is contested",
                       False, bumped_hash, cm=commit, contested=True)
 
             # install_command is a gate-checked derivative.
-            reset()
-            check_install_command(pdk_doc, ciel, commit)
-            case_results.append(
-                (f"committed {PDK_JSON}'s install_command contains both "
-                 "structured values", len(FAILURES) == 0))
-            for field, broken, needle in (
+            authority_case(f"committed {PDK_JSON}'s install_command contains "
+                           "both structured values", False,
+                           check_install_command, pdk_doc, ciel, commit)
+            for field, broken in (
                     ("ciel_version", f"pip install ciel==9.9.9 && ciel enable "
                                      f"--pdk-family sky130 -l sky130_fd_pr "
-                                     f"{commit}", f"ciel=={ciel}"),
+                                     f"{commit}"),
                     ("open_pdks_commit", f"pip install ciel=={ciel} && ciel "
                                          f"enable --pdk-family sky130 -l "
-                                         f"sky130_fd_pr {other_hash}", commit)):
-                reset()
-                check_install_command({"install_command": broken}, ciel,
-                                      commit)
-                case_results.append(
-                    (f"rejects an install_command inconsistent with "
-                     f"{field}", len(FAILURES) > 0))
-            reset()
-            check_install_command({}, ciel, commit)
-            case_results.append(
-                ("rejects a missing install_command with a clear message, "
-                 "not a traceback", len(FAILURES) > 0))
+                                         f"sky130_fd_pr {other_hash}")):
+                authority_case(f"rejects an install_command inconsistent with "
+                               f"{field}", True, check_install_command,
+                               {"install_command": broken}, ciel, commit)
+            authority_case("rejects a missing install_command with a clear "
+                           "message, not a traceback", True,
+                           check_install_command, {}, ciel, commit)
 
             # Missing ciel_version key: clear failure, never a KeyError.
-            reset()
-            got_ciel, got_commit = check_pdk_authority(
-                {"open_pdks_commit": commit})
-            case_results.append(
-                ("check_pdk_authority: a missing ciel_version key fails "
-                 "with a clear message (no KeyError)",
-                 got_ciel is None and got_commit == commit
-                 and len(FAILURES) > 0))
-            reset()
-            got_ciel, got_commit = check_pdk_authority({})
-            case_results.append(
-                ("check_pdk_authority: both keys missing fails cleanly",
-                 got_ciel is None and got_commit is None
-                 and len(FAILURES) > 0))
+            authority_case("check_pdk_authority: a missing ciel_version key "
+                           "fails with a clear message (no KeyError)", True,
+                           check_pdk_authority, {"open_pdks_commit": commit},
+                           returns=(None, commit))
+            authority_case("check_pdk_authority: both keys missing fails "
+                           "cleanly", True, check_pdk_authority, {},
+                           returns=(None, None))
 
     def check_x(name, expect_fail, text, tag="3.4.7"):
         reset()
