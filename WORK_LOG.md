@@ -9,6 +9,13 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-03
+
+- **PR #487**: fix: drop stale power and sign-off claims from subset-corner record text
+- **Issue #486** (closed): Remove stale power and signoff claims from corner-matrix record text
+- **PR #492**: refactor: dedupe scanners/mutators and trim selftest boilerplate in five CI gates
+- **Issue #489** (closed): Simplify five scripts/ CI gates: deduplicate scanners/mutators, single-source layout constants, and trim selftest boilerplate
+
 ### 2026-12-02
 
 - **PR #483**: refactor: share simulation harness test fixtures and toolchain mocks
@@ -379,9 +386,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #121**: docs: add erratum for kickback records' hardcoded tt/27C corner prose
 - **Issue #75** (closed): Kickback evidence writer hardcodes 'tt/27C' corner prose into every non-tt record it writes
-
-### 2026-10-03
-
-- **PR #120**: chore(sim): remove dead ratified_oat_grid and unused measure.py surface
-- **Issue #70** (closed): Remove port-ahead dead harness code: run_klt_yield(), ratified_oat_grid(), PROCESS_CORNERS
 
