@@ -2,7 +2,7 @@
 
 This directory holds this block's specification-related documents and their
 decision history. The target-spec table itself lives in the top-level
-[`README.md`](../README.md#target-specification-draft--engineering-to-ratify)
+[`README.md`](../README.md#target-specification)
 (not a `spec/target-spec.md` file — see `spec/porting-plan.md`'s citation
 trail for why: this fleet's convention, confirmed by reading
 [`sky130-bandgap`](https://github.com/2AMLogic/sky130-bandgap)'s repo, keeps
