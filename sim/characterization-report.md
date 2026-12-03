@@ -48,6 +48,18 @@ by how much, and past which stated tolerance — is recorded in
   closure condition. Its ≤ 0.6 mV **stretch** figure is still recorded as
   breached at four of seven corners on the AC basis — recorded, not relaxed,
   and not a compliance requirement.
+- **Row 1's stretch reading depends on which gain refers the spread to the
+  input** (since
+  [#504](https://github.com/2AMLogic/sky130-comparator/issues/504)). The
+  records state their figures at a zero-intercept gain that the
+  layout-induced systematic term biases 7.5–8.3 % high; at the zero-overdrive
+  gain §1 establishes, the worst cell is 8.1246 mV 3σ — over the ≤ 8 mV
+  stretch at all five corners on the sample estimate, with an N=16 interval
+  that straddles the line. The summary shows both readings and marks the
+  disposition change **proposed**
+  ([DR-014](../spec/decision-records/DR-014-zero-overdrive-offset-gain.md))
+  until an operator ratifies it; the ≤ 15 mV target clears under every
+  calibration.
 - **Freshness is enforced, not asserted.** See
   [Freshness enforcement](#freshness-enforcement) at the end: a drifted report
   or a drifted evidence record makes T1 item 8 grade non-`met`.
@@ -97,7 +109,7 @@ bound on the supply-network contribution**, not a best estimate of it. See
 
 | # | Row | Status | Target | Stretch | Worst measured (post-layout unless noted) | Target met? | Stretch met? |
 |---|---|---|---|---|---|---|---|
-| 1 | Offset sigma | RATIFIED (DR-002; coverage by DR-005) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | 7.5606 mV 3σ (`ff_mm`/27 °C, N=16) | **yes** (1.98×) | yes (1.06×) |
+| 1 | Offset sigma | RATIFIED (DR-002; coverage by DR-005); stretch disposition change **PROPOSED** (DR-014, awaiting ratification) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | 7.5607 mV 3σ at the records' through-origin gain (`ff_mm`/27 °C, N=16); **8.1246 mV** at the zero-overdrive gain §1 establishes for the near-zero statistic (same corner) | **yes** (1.98× at the records' gain, 1.85× at G_0; ≥ 1.12× at the 95 % upper bound under every calibration) | **at the records' gain: yes (1.06×); at G_0: no** — 8.0020–8.1246 mV at all five corners; the 95 % interval [6.20, 12.99] mV straddles 8 mV, so neither reading is established at N=16 (DR-014 proposed) |
 | 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms regeneration-inclusive (`fs`/125 °C); 0.9372 mV rms on the AC **lower bound**, same corner | **yes** (5.13×; 4.21× at the CI's upper bound) — on the regeneration-inclusive basis; see row 2 | no (breached at 4 of 7 on the AC basis) |
 | 3 | Decision time vs. overdrive | RATIFIED (DR-005) | ≤ 1.5 ns @ 50 mV | ≤ 0.8 ns @ 50 mV | 0.7575 ns (`fs`/125 °C) | **yes** (1.98×) | yes, but 1.06× |
 | 4 | Kickback | RATIFIED (DR-002 bound; DR-004 first compliant design) | ≤ 5 mV into 1 kΩ | ≤ 2 mV | 2.7204 mV (`sf`/−40 °C) | **yes** (1.84×) | no (breached at 5 of 7 — down from 6 of 7; `ff`/125 °C now clears at 1.9604 mV) |
@@ -215,6 +227,171 @@ offset that sits behind row 3's polarity-asymmetric sub-2 mV resolution loss
 and row 2's all-one-way degenerate cross-checks, and the ~0.656 mV figure those
 rows cite is representative of the whole `_mm` set.
 
+### Which gain refers the spread to the input ([#504](https://github.com/2AMLogic/sky130-comparator/issues/504); [DR-014](../spec/decision-records/DR-014-zero-overdrive-offset-gain.md) proposed)
+
+Every figure above divides each draw's pick-off by **one** gain: a
+zero-intercept least-squares slope through four ideal-device points at +1,
++2, +5 and +10 mV (39.1475 V/V at `ff_mm`). That fit assumes the ideal
+device's pick-off at zero input is 0. On the extracted DUT it is not — it is
+the systematic term above, 0.6515–0.6622 mV input-referred at the records'
+gain, or 20.56–26.43 mV at the pick-off against a +1 mV calibration output
+of 49.25–63.98 mV — and the transfer is concave: consecutive secants of the
+same calibration fall monotonically at every corner (36.43 → 36.34 → 35.99 →
+34.74 V/V at `ff_mm`). A zero-intercept line through such a curve absorbs
+the intercept into its slope: 3.53 V/V of `ff_mm`'s 39.1475 V/V is that
+leakage (y₀ · Σx/Σx²), and the fitted gain exceeds every secant slope on
+the measured range, so it is the slope of the transfer nowhere on it. Since
+every draw is divided by the gain, the recorded input-referred σ is
+**understated by 7.5–8.3 % at all five corners**. Removing the constant
+moves only the mean; the gain sets the scale of the spread.
+
+**The appropriate gain is the slope of the ideal-device transfer at the
+input the draws were taken at.** An input-referred offset is
+`f⁻¹(pick-off)` for the ideal-device pick-off transfer *f* (Vindiff →
+v(OUTP) − v(OUTN) at evaluate_start + 0.65 ns); linearised about zero it is
+`(pick-off − f(0)) / f'(0)`, so the spread is `σ(pick-off) / f'(0)`. This
+report therefore reads the extracted figures at
+
+> **G₀ = [f(+1 mV) − f(0)] / 1 mV**
+
+with `f(0)` the mismatch-disabled control's pick-off at Vindiff = 0 — the
+**measured** endpoint (the negative-control mean × the record's gain),
+neither assumed zero nor fitted — **input range 0 to +1 mV**, pick-off at
+**evaluate_start + 0.65 ns**, and no intercept assumption beyond that
+measurement (its four-decimal print moves G₀ by ±0.002 V/V and 3σ by
+±0.0004 mV). For a concave curve the 0 → +1 mV secant is a lower bound on
+f'(0⁺); a local quadratic through the 0, +1 and +2 mV points puts f'(0)
+0.11–0.13 % higher (36.48 V/V at `ff_mm`), so the choice is conservative by
+at most that much. The tangent misstates an individual offset by 0.6–0.8 %
+at +5 mV (the 0 → +5 mV secant is 36.15 V/V at `ff_mm`) and by 2.0–2.7 %
+at +10 mV — every archived draw's input-referred offset lies within ±6 mV
+of zero, where the error is under 1 % — against a sampling interval of
+−24 %/+60 %.
+
+**What the positive-input data constrain, and what they do not.** The four
+positive points plus the measured endpoint fix *f* on [0, +10 mV]: the
+slope is highest nearest zero and falls monotonically, so the three
+candidate gains below are three points on one curve, not three estimates of
+one number — the five points reject any single line (the free-intercept
+residuals at 0, 1, 2, 5, 10 mV are −1.31, −0.31, +0.59, +2.24, −1.21 mV at
+`ff_mm`, against ≤ 0.002 mV of print rounding). Which one applies is fixed
+by where the draws sit — at zero input, hence G₀. The 0 → +1 mV secant is
+f'(0⁺). **No deck below 0 mV exists**, so f'(0⁻) is not measured. G₀
+assumes *f* is smooth at zero, which the circuit satisfies — the pick-off
+at this fixed early time is a smooth function of the DC input over the
+calibrated range, the outputs being still only 0.05–0.38 V apart at
+0.65 ns, well before any latch saturation — and the observed curvature then
+predicts a −1 → 0 secant of ≈ 36.5 V/V at `ff_mm` (+0.25 %). That is an
+extrapolation, not a measurement. **The smallest measurement that would
+settle it is one ideal-device calibration deck at Vindiff = −1 mV per
+corner** (five decks, the mirror of the existing +1 mV point): if the
+−1 → 0 and 0 → +1 secants agree to the archive's precision, G₀ is measured
+on both sides and the smoothness assumption is retired; if they differ,
+negative-side draws must be referred at their own gain.
+
+**Gain candidates and calibrated 3σ**, re-derived from each record's
+printed calibration pairs, positive-control stdev and negative-control mean
+by [`offset-gain-calibration.py`](comparator-decision/offset-gain-calibration.py)
+(stdlib, writes nothing, runs no ngspice;
+`sim/tests/test_offset_gain_calibration.py` holds this section to its
+output). G_to is the records' fit, reproduced to its four-decimal print;
+G_0 the zero-overdrive gain; G_free a free-intercept least-squares line
+through the four points — the average slope over +1…+10 mV, 62 % of whose
+weight sits on the +10 mV point:
+
+| Corner | Record | G_to (V/V) | G_0 (V/V) | G_free (V/V) | 3σ(G_to) mV | 3σ(G_0) mV | 3σ(G_free) mV |
+|---|---|---|---|---|---|---|---|
+| `tt_mm`/27 °C | `sim/comparator-decision/records/20261122-123618-a22c816.md` | 35.9676 | 33.3586 | 32.4703 | 7.4795 | **8.0645** | 8.2851 |
+| `ss_mm`/27 °C | `sim/comparator-decision/records/20261122-123619-a22c816.md` | 31.8486 | 29.4079 | 28.7570 | 7.3898 | **8.0031** | 8.1842 |
+| `ff_mm`/27 °C | `sim/comparator-decision/records/20261122-123620-a22c816.md` | 39.1475 | 36.4302 | 35.3143 | 7.5607 | **8.1246** | 8.3813 |
+| `sf_mm`/27 °C | `sim/comparator-decision/records/20261122-123621-a22c816.md` | 40.4416 | 37.5469 | 36.4986 | 7.5428 | **8.1243** | 8.3577 |
+| `fs_mm`/27 °C | `sim/comparator-decision/records/20261122-123622-a22c816.md` | 31.0455 | 28.6923 | 28.0151 | 7.3954 | **8.0020** | 8.1954 |
+
+The 3σ(G_to) column is 3 × the record's six-significant-figure
+positive-control stdev, which is why `tt_mm` reads 7.4795 here where the
+table above's 3 × 2.4932 reads 7.4796.
+
+**Sampling interval.** 95 % central interval on 3σ from the exact
+chi-squared pivot `N·s_p²/σ² ~ χ²(N−1)`: **N = 16** draws (seed 1, 27 °C),
+ν = 15, s_p the record's **population** stdev (`statistics.pstdev`, N
+denominator) re-expressed at each gain, giving **[0.7629, 1.5984] × s_p**;
+the one-sided 95 % upper bound is 1.4844 × s_p. Assumes the 16 draws are
+independent (distinct seeds) and Gaussian (many small independent mismatch
+terms aggregating; untestable at N = 16), and ignores the ≈ 1 %
+linearisation error and the calibration-gain uncertainty — the latter is
+the fit sensitivity below, not sampling. The records' own N ≥ 100
+convention (Wald, `s·(1 ± 1.96/√(2(N−1)))`) would read [0.642, 1.358] at
+this N and is not used; DR-002's "top of its 18.3 % band" is ± 1 SE, not a
+95 % interval. The last column is the confidence that 3σ exceeds 8 mV —
+one minus the p-value of testing 3σ ≤ 8 mV against 3σ > 8 mV:
+
+| Corner | 95 % CI on 3σ(G_to) mV | 95 % CI on 3σ(G_0) mV | 95 % CI on 3σ(G_free) mV | one-sided 95 % upper on 3σ(G_0) mV | confidence 3σ > 8 mV at G_0 |
+|---|---|---|---|---|---|
+| `tt_mm`/27 °C | [5.7064, 11.9556] | [6.1527, 12.8907] | [6.3210, 13.2433] | 11.9713 | 0.63 |
+| `ss_mm`/27 °C | [5.6379, 11.8122] | [6.1058, 12.7925] | [6.2440, 13.0821] | 11.8801 | 0.62 |
+| `ff_mm`/27 °C | [5.7683, 12.0853] | [6.1985, 12.9868] | [6.3944, 13.3971] | 12.0605 | 0.65 |
+| `sf_mm`/27 °C | [5.7547, 12.0568] | [6.1983, 12.9863] | [6.3763, 13.3593] | 12.0601 | 0.65 |
+| `fs_mm`/27 °C | [5.6422, 11.8212] | [6.1050, 12.7908] | [6.2525, 13.1000] | 11.8785 | 0.62 |
+
+**Fit sensitivity and finite-draw uncertainty are separate quantities.**
+The gain choice is systematic: it scales the whole interval by a constant
+factor — +7.5–8.3 % from G_to to G_0 and a further +2.3–3.2 % to G_free
+(10.8 % in all) — moves every corner's point estimate across 8 mV, and
+does not shrink with more draws. The draw count is random: it is the
+[−24 %, +60 %] interval, which contains 8 mV under every calibration at
+every corner and is the only one of the two that N = 200 can shrink (to
+about −9 %/+11 %). Because the point estimate sits within 1.6 % of the
+line, no feasible sample size establishes the exceedance at 95 %
+confidence — at the `ff_mm` estimate it would take ≈ 6 000 draws for a
+one-sided and ≈ 8 000 for a two-sided bound — so the honest reading is
+**at the stretch line**, and it is a design decision, not a measurement,
+that moves it.
+
+**Removing the endpoint.** At G₀ the systematic term reads 0.7001–0.7165 mV
+(from 0.6515–0.6622 mV at G_to), and the 16 draws' mean less that endpoint
+is −0.54 to −0.56 mV with SE 0.67 mV at every corner — within 0.83 SE of
+zero, as a random offset centred on the deterministic term should be. This
+is the check that the control mean *is* the zero-input endpoint:
+
+| Corner | zero-input endpoint y0 (mV at the pick-off) | y0 at G_0 (mV input) | draws' mean less y0, at G_0 (mV) | SE of that mean (mV) |
+|---|---|---|---|---|
+| `tt_mm`/27 °C | 23.5192 | 0.7050 | -0.5509 | 0.6720 |
+| `ss_mm`/27 °C | 21.0519 | 0.7159 | -0.5436 | 0.6669 |
+| `ff_mm`/27 °C | 25.5046 | 0.7001 | -0.5556 | 0.6771 |
+| `sf_mm`/27 °C | 26.4286 | 0.7039 | -0.5480 | 0.6770 |
+| `fs_mm`/27 °C | 20.5583 | 0.7165 | -0.5517 | 0.6668 |
+
+**What this does not do.** The schematic-side records carry the same
+zero-intercept convention on transfers that also bend — concave at
+`tt_mm`/`ss_mm`/`fs_mm`, expansive above 5 mV at `ff_mm`/`sf_mm`
+(`ff_mm`: 59.19 → 59.36 → 60.67 → 71.88 V/V) — with an endpoint of exactly
+0, so there the fit is pulled by curvature alone and in both directions.
+Read at their own 0 → +1 mV secants the schematic figures would sit at
+6.54–6.70 mV (still inside both bounds) and the schematic→post-layout ratio
+at **1.20–1.23× at every corner** instead of the 1.028×–1.232× above:
+
+| Corner | Record | G_to (V/V) | G_0 (V/V) | 3σ(G_to) mV | 3σ(G_0) mV | post-layout ÷ schematic at G_to | post-layout ÷ schematic at G_0 |
+|---|---|---|---|---|---|---|---|
+| `tt_mm`/27 °C | `sim/comparator-decision/records/20261121-073855-4d73da9.md` | 64.4571 | 68.0505 | 6.9081 | 6.5433 | 1.083× | 1.232× |
+| `ss_mm`/27 °C | `sim/comparator-decision/records/20261121-074337-4d73da9.md` | 53.9583 | 58.1804 | 7.1887 | 6.6670 | 1.028× | 1.200× |
+| `ff_mm`/27 °C | `sim/comparator-decision/records/20261121-074654-4d73da9.md` | 64.6023 | 59.1861 | 6.1390 | 6.7008 | 1.232× | 1.212× |
+| `sf_mm`/27 °C | `sim/comparator-decision/records/20261121-075012-4d73da9.md` | 66.0462 | 63.9151 | 6.4072 | 6.6208 | 1.177× | 1.227× |
+| `fs_mm`/27 °C | `sim/comparator-decision/records/20261121-075327-4d73da9.md` | 61.0786 | 66.7762 | 7.1590 | 6.5482 | 1.033× | 1.222× |
+
+(G_to in this table is recomputed from the printed pairs and can differ
+from the record's printed gain by one unit in the fourth decimal:
+`ss_mm` 53.9583 here, 53.9582 in the record and the table further above.)
+
+So the "corner-dependent post-layout penalty" above is, at least in part,
+a property of the zero-intercept fit rather than of the layout. That
+re-derivation of the schematic side is **not** made here — the tables
+above stand as the records state them — and is tracked as
+[#516](https://github.com/2AMLogic/sky130-comparator/issues/516). `offset.py`
+still reports G_to; making it report G_0 and calibrate below 0 mV re-mints
+the T1 item-9 attestation and is tracked as
+[#515](https://github.com/2AMLogic/sky130-comparator/issues/515). The
+records are append-only and are not rewritten: this section re-reads them.
+
 ### The decision-referred systematic offset ([#66](https://github.com/2AMLogic/sky130-comparator/issues/66), DR-007)
 
 The `offset-bisect` sub-command measures the systematic term at the decision
@@ -242,16 +419,34 @@ report carries. DR-012 lists it among the movements past stated tolerance.
 
 ### Verdict and caveats
 
-- **Target bound: met** at every measured corner and provenance — worst measured
-  cell 7.5606 mV 3σ (`ff_mm`/27 °C, post-layout, N=16 → 3 × 2.5202 mV) against
-  ≤ 15 mV, a **1.98×** margin. No other cell in this row is larger: the other
-  four post-layout corners give 7.3899–7.5429 mV, and the largest
-  schematic-level figure of either sample size is the N=200 `ss_mm` 7.1346 mV.
-- **Stretch bound: met** at all five post-layout corners, worst case **1.06×**
-  (8 mV / 7.5606 mV) — thinner than the superseded set's 1.08×, entirely because
-  the mismatch-model change lifted σ on both provenances. Recorded, not relaxed:
-  neither bound is breached, so **this row is not re-opened and no decision
-  record is filed for a breach**; the movement itself is DR-012's subject.
+- **Target bound: met** at every measured corner and provenance, on the
+  sample estimate *and* on what its interval supports. Worst measured cell at
+  the records' gain: 7.5606 mV 3σ (`ff_mm`/27 °C, post-layout, N=16 →
+  3 × 2.5202 mV) against ≤ 15 mV, a **1.98×** margin; at the zero-overdrive
+  gain the worst cell is **8.1246 mV** (1.85×), at the free-intercept gain
+  8.3813 mV (1.79×). The 95 % sampling interval's upper bound stays
+  ≤ 12.99 mV at G_0 and ≤ 13.40 mV at G_free at every corner — **≥ 1.12×
+  margin at the bound** — so the target clears under every calibration at
+  N=16. No other cell in this row is larger: the other four post-layout
+  corners give 8.0020–8.1243 mV at G_0, and the largest schematic-level
+  figure of either sample size is the N=200 `ss_mm` 7.1346 mV.
+- **Stretch bound: not met at the zero-overdrive gain, met at the records'
+  gain — and established by neither at N=16.** At the records'
+  zero-intercept gain all five post-layout corners clear (7.39–7.56 mV,
+  worst case 1.06×). At G_0 — the gain the draws sit on — all five
+  **exceed** 8 mV on the sample estimate, 8.0020–8.1246 mV, by 0.02–0.04 %
+  at `ss_mm`/`fs_mm`, 0.8 % at `tt_mm` and 1.6 % at `ff_mm`/`sf_mm`; at
+  G_free 8.18–8.38 mV. The 95 % interval **straddles 8 mV at every corner
+  under every calibration** ([6.1985, 12.9868] mV at `ff_mm`, G_0), so
+  neither "met" nor "breached" is established: the confidence that 3σ
+  exceeds 8 mV is 0.62–0.65 at G_0 and 0.45–0.50 at G_to. Recorded, not
+  relaxed, and not a compliance requirement. **The published "stretch met
+  (1.06×)" rested on a gain the data show is 7.5–8.3 % high for this
+  statistic; re-opening the stretch disposition is PROPOSED in
+  [DR-014](../spec/decision-records/DR-014-zero-overdrive-offset-gain.md),
+  which changes no bound and takes effect only on operator ratification.**
+  Until then the records' reading is the disposition of record, and both
+  readings are shown.
 - **Post-layout coverage is 5 of 5 `_mm` corners** (all at 27 °C, #80). What
   remains open on this row is **sample size, not corner count**: no post-layout
   large-N campaign exists, and at N=16 no corner-to-corner difference is
@@ -650,7 +845,7 @@ Reading, without grading (no bound is ratified, so none is met or breached):
 | `kickback` | 4 | **7 of 7** graded corners | none |
 | `regen` | 3 | **7 of 7** graded corners | none |
 | `noise` (AC) | 2 | **7 of 7** graded corners | schematic→post-layout ratio available only at `tt`/27 °C (no AC counterpart elsewhere) |
-| `offset` | 1 | **5 of 5** `_mm` corners (all at 27 °C; the four non-`tt_mm` ones by [#80](https://github.com/2AMLogic/sky130-comparator/issues/80)) | none at N=16; no post-layout large-N campaign, and at N=16 the 2.3 % post-layout corner spread is unresolved inside an 18.3 % relative SE |
+| `offset` | 1 | **5 of 5** `_mm` corners (all at 27 °C; the four non-`tt_mm` ones by [#80](https://github.com/2AMLogic/sky130-comparator/issues/80)) | none at N=16; no post-layout large-N campaign, and at N=16 the 2.3 % post-layout corner spread is unresolved inside an 18.3 % relative SE. The gain calibration is one-sided — ideal-device points at 0…+10 mV only, so the slope below 0 mV is assumed smooth (row 1, "Which gain refers the spread to the input") |
 | `offset-bisect` | 1 (systematic term) | 2 corners (`tt`/27 °C, `ss`/−40 °C), both provenances — the DR-007 row | not a PVT sweep; the other five graded corners carry no decision-referred offset |
 | `noise-tran` | 2 | **7 of 7** graded corners | none at the coverage level. Only three of the seven (`tt`/27 °C, `ss`/−40 °C, `ff`/125 °C) have a schematic-level counterpart to form a ratio; the other four correctly report no ratio because no schematic-level record exists there. Separately open: post-layout pick-off N is 32–64 against the schematic side's N=128, the decision-transition cross-check runs at 4 seeds/point and no longer corroborates the pick-off post-layout (see row 2), and no individual ratio is resolved |
 | `reset` | 5 (current column) | **5 of 5** of its own corner set | none |
@@ -712,6 +907,16 @@ one:
   ≈ 18.3 % relative SE on a stdev is eight times the 2.3 % spread the five
   corners actually show. No post-layout large-N (O(100s)-draw) campaign
   exists, and adding corners cannot substitute for one.
+- **Row 1's stretch disposition awaits ratification**
+  ([DR-014](../spec/decision-records/DR-014-zero-overdrive-offset-gain.md),
+  **proposed**). At the zero-overdrive gain all five extracted corners exceed
+  8 mV on the sample estimate and the N=16 interval straddles it. What would
+  move it: the N=200 campaign reported at G_0 ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412))
+  and one −1 mV calibration deck per corner to measure the negative-side
+  slope. `offset.py` still reports the zero-intercept gain
+  ([#515](https://github.com/2AMLogic/sky130-comparator/issues/515)), and the
+  schematic-side records have not been re-referred at their own zero-overdrive
+  gain ([#516](https://github.com/2AMLogic/sky130-comparator/issues/516)).
 - `klt extract --distributed-rc` on the supply nets, for every row's
   post-layout figure.
 
@@ -876,3 +1081,5 @@ mentions and are not covered by this check.
 | `spec/decision-records/DR-005-full-corner-campaign.md` | 1–4 | the full-corner campaign; ratifies row 3 |
 | `spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md` | 2 | re-opens row 2's compliance basis; Amendment 1 re-closes it |
 | `spec/decision-records/DR-007-systematic-decision-offset-row.md` | 1 | ratifies the decision-referred systematic-offset companion row (the `offset-bisect` records above) |
+| `sim/comparator-decision/offset-gain-calibration.py` | 1 | the zero-overdrive gain recomputation behind §1's gain tables (issue #504): re-derives G_to / G_0 / G_free and the χ² sampling interval from the extracted records above and their schematic counterparts; no simulation |
+| `spec/decision-records/DR-014-zero-overdrive-offset-gain.md` | 1 | **proposed**, awaiting operator ratification: adopts G_0 for the near-zero offset statistic and re-opens row 1's ≤ 8 mV stretch disposition; changes no bound |

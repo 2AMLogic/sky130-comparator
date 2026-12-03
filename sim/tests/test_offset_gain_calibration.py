@@ -1,0 +1,386 @@
+"""Unit tests for sim/comparator-decision/offset-gain-calibration.py (issue
+#504): the zero-overdrive gain recomputed from the archived extracted
+`offset` records must reproduce the records' own through-origin fit, the
+three `ff_mm` figures the issue quotes, and the chi-squared sampling
+interval; the property the referral rests on (a constant shift leaves the
+stdev alone, the gain scales it by the inverse ratio) must hold on
+synthetic draws; and every figure the characterization report's row 1 gain
+section prints must be the script's own output, with the summary row naming
+the decision record that awaits ratification.
+
+Hermetic: committed records and report only; no ngspice, no PDK."""
+
+from __future__ import annotations
+
+import importlib.util
+import math
+import re
+import statistics
+import sys
+import unittest
+from pathlib import Path
+
+SIM_DIR = Path(__file__).resolve().parent.parent
+REPO_ROOT = SIM_DIR.parent
+_MODULE_PATH = SIM_DIR / "comparator-decision" / "offset-gain-calibration.py"
+_REPORT = REPO_ROOT / "sim" / "characterization-report.md"
+_DECISION_RECORDS = REPO_ROOT / "spec" / "decision-records"
+
+#: The issue's quoted `ff_mm` figures, recomputed by the Curator and the
+#: Champion from record 20261122-123620-a22c816 (to 3 decimals there).
+ISSUE_FF_MM = {
+    "to": (39.1475, 7.5607),
+    "zero": (36.4302, 8.1246),
+    "free": (35.3143, 8.3813),
+}
+
+
+def _load_module():
+    # The hyphenated directory name is not importable as a package (the
+    # same reason run.py is loaded by path); load the analysis the same way
+    # test_requalify_plan.py loads its check. Registered in sys.modules
+    # first: the module's dataclasses carry `from __future__ import
+    # annotations` string annotations, which dataclasses resolves through
+    # sys.modules[cls.__module__].
+    spec = importlib.util.spec_from_file_location("offset_gain_calibration", _MODULE_PATH)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def _synthetic_record(mod, pickoffs, cal, y0, n=16):
+    """An OffsetRecord built the way offset.py would have written it: draws
+    referred through the through-origin gain of `cal`, control mean y0."""
+    gain = mod.through_origin_gain(cal)
+    return mod.OffsetRecord(
+        record_id="synthetic", corner="tt_mm", n=n, gain_recorded=gain,
+        cal_points=tuple(cal),
+        mean_v=statistics.fmean(pickoffs) / gain,
+        stdev_v=statistics.pstdev(pickoffs) / gain,
+        min_v=min(pickoffs) / gain, max_v=max(pickoffs) / gain,
+        negctrl_mean_mv=y0 / gain * 1000.0, negctrl_stdev_mv=0.0,
+        negctrl_mean_hw_mv=0.0,
+    )
+
+
+class TestGainFits(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_module()
+        cls.results = cls.mod.analyze_all()
+        cls.by_corner = {r.record.corner: r for r in cls.results}
+
+    def test_all_five_extracted_corners_are_analyzed(self):
+        self.assertEqual(
+            [r.record.corner for r in self.results],
+            ["tt_mm", "ss_mm", "ff_mm", "sf_mm", "fs_mm"],
+        )
+        for r in self.results:
+            self.assertEqual(r.record.n, 16)
+            self.assertEqual(r.record.negctrl_stdev_mv, 0.0)
+
+    def test_through_origin_reproduces_each_records_printed_gain(self):
+        # To the record's own four-decimal print.
+        for r in self.results:
+            self.assertEqual(f"{r.gains['to']:.4f}", f"{r.record.gain_recorded:.4f}")
+
+    def test_ff_mm_reproduces_the_issue_figures(self):
+        r = self.by_corner["ff_mm"]
+        for key, (gain, three_sigma) in ISSUE_FF_MM.items():
+            self.assertAlmostEqual(r.gains[key], gain, delta=5e-5, msg=key)
+            self.assertAlmostEqual(r.three_sigma_mv[key], three_sigma, delta=5e-5, msg=key)
+
+    def test_gain_ordering_and_bias_direction_at_every_corner(self):
+        # The record's zero-intercept fit sits above the zero-overdrive
+        # secant, which sits above the +1..+10 mV average slope.
+        for r in self.results:
+            self.assertGreater(r.gains["to"], r.gains["zero"], r.record.corner)
+            self.assertGreater(r.gains["zero"], r.gains["free"], r.record.corner)
+            bias = r.gains["to"] / r.gains["zero"] - 1.0
+            self.assertTrue(0.07 < bias < 0.09, (r.record.corner, bias))
+
+    def test_through_origin_gain_exceeds_every_secant_on_the_range(self):
+        # ... so it is the slope of the measured transfer nowhere on 0..10 mV.
+        for r in self.results:
+            for secant in r.consecutive_secants:
+                self.assertGreater(r.gains["to"], secant, r.record.corner)
+
+    def test_transfer_is_concave_over_the_calibrated_range(self):
+        for r in self.results:
+            sec = r.consecutive_secants
+            self.assertEqual(len(sec), 4)
+            self.assertTrue(all(a > b for a, b in zip(sec, sec[1:], strict=False)),
+                            (r.record.corner, sec))
+
+    def test_intercept_leak_explains_the_through_origin_bias(self):
+        # G_to through the raw points equals G_to through the de-intercepted
+        # points plus y0 * sum(x) / sum(x^2): the fit absorbs the layout
+        # term into its slope.
+        for r in self.results:
+            deintercepted = [(x, y - r.y0_v) for x, y in r.record.cal_points]
+            leak = self.mod.through_origin_gain(deintercepted) + r.intercept_leak_v_per_v
+            self.assertAlmostEqual(leak, r.gains["to"], delta=1e-9)
+
+    def test_local_quadratic_agrees_with_the_zero_secant_to_a_tenth_percent(self):
+        for r in self.results:
+            self.assertLess(abs(r.local_slope_v_per_v / r.gains["zero"] - 1.0), 0.0015)
+
+    def test_no_single_line_fits_the_five_points(self):
+        # The report quotes ff_mm's residuals at 0, 1, 2, 5, 10 mV; they are
+        # millivolts against a 0.002 mV print rounding, so the candidate
+        # gains are points on one curve, not estimates of one number.
+        ff = self.by_corner["ff_mm"]
+        quoted_ff = (-1.31, -0.31, 0.59, 2.24, -1.21)
+        for got, quoted in zip(ff.line_residuals_mv, quoted_ff, strict=True):
+            self.assertAlmostEqual(got, quoted, delta=0.005)
+        for r in self.results:
+            self.assertGreater(max(abs(v) for v in r.line_residuals_mv), 0.5)
+
+    def test_every_archived_offset_lies_within_6mv_of_zero_input(self):
+        for r in self.results:
+            lo, hi = r.offset_range_mv
+            self.assertGreater(lo, -6.0, r.record.corner)
+            self.assertLess(hi, 6.0, r.record.corner)
+            self.assertLess(lo, r.random_mean_mv - 3.0 * r.random_mean_se_mv)
+            self.assertGreater(hi, r.random_mean_mv + 3.0 * r.random_mean_se_mv)
+
+    def test_secant_falls_about_5_percent_from_zero_to_the_5_10mv_interval(self):
+        for r in self.results:
+            self.assertTrue(-0.009 < r.secants_from_zero[5.0] / r.gains["zero"] - 1.0 < -0.005,
+                            r.record.corner)
+            self.assertTrue(0.03 < r.consecutive_secants[0] / r.consecutive_secants[3] - 1.0 < 0.05,
+                            r.record.corner)
+
+    def test_constant_shift_preserves_stdev_and_gain_scales_it(self):
+        # Property the whole referral rests on, on synthetic draws.
+        draws = [0.010, -0.004, 0.021, 0.003, -0.017, 0.008, 0.002, -0.011,
+                 0.015, -0.006, 0.004, 0.012, -0.002, 0.007, -0.013, 0.005]
+        shifted = [p + 0.0255 for p in draws]
+        self.assertEqual(statistics.pstdev(shifted), statistics.pstdev(draws))
+        self.assertAlmostEqual(statistics.pstdev([p - 0.0255 for p in shifted]),
+                               statistics.pstdev(draws))
+        g1, g2 = 36.4302, 39.1475
+        self.assertAlmostEqual(statistics.pstdev([p / g1 for p in draws])
+                               / statistics.pstdev([p / g2 for p in draws]), g2 / g1)
+        # ... and through the analysis itself: 3 sigma under any two gains
+        # stands in the inverse ratio of the gains.
+        cal = [(1.0, 0.0619348), (2.0, 0.0982731), (5.0, 0.206232), (10.0, 0.379953)]
+        rec = _synthetic_record(self.mod, shifted, cal, y0=0.0255)
+        a = self.mod.analyze(rec)
+        for k in ("zero", "free"):
+            self.assertAlmostEqual(a.three_sigma_mv[k] / a.three_sigma_mv["to"],
+                                   a.gains["to"] / a.gains[k])
+        self.assertAlmostEqual(a.stdev_out_v * 1000.0, statistics.pstdev(shifted) * 1000.0)
+
+    def test_synthetic_record_recovers_the_gain_it_was_built_with(self):
+        cal = [(1.0, 0.0600), (2.0, 0.0950), (5.0, 0.2000), (10.0, 0.3700)]
+        rec = _synthetic_record(self.mod, [0.01] * 16, cal, y0=0.0250)
+        a = self.mod.analyze(rec)
+        self.assertAlmostEqual(a.gains["zero"], 35.0)
+        self.assertAlmostEqual(a.y0_v * 1000.0, 25.0)
+
+
+class TestChiSquaredInterval(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_module()
+
+    def test_ppf_matches_textbook_quantiles(self):
+        for p, k, ref in (
+            (0.975, 15, 27.4884), (0.025, 15, 6.26214), (0.95, 15, 24.9958),
+            (0.05, 15, 7.26094), (0.95, 10, 18.30704), (0.95, 1, 3.84146),
+            (0.99, 30, 50.892),
+        ):
+            self.assertAlmostEqual(self.mod.chi2_ppf(p, k), ref, delta=2e-4, msg=(p, k))
+
+    def test_cdf_and_ppf_are_inverses(self):
+        for k in (1, 5, 15, 199):
+            for p in (0.01, 0.5, 0.9, 0.975):
+                self.assertAlmostEqual(self.mod.chi2_cdf(self.mod.chi2_ppf(p, k), k), p, places=10)
+
+    def test_n16_interval_factors(self):
+        f = self.mod.sigma_interval_factors(16)
+        self.assertAlmostEqual(f["lower"], 0.7629, delta=5e-5)
+        self.assertAlmostEqual(f["upper"], 1.5984, delta=5e-5)
+        self.assertAlmostEqual(f["upper_onesided"], 1.4844, delta=5e-5)
+
+    def test_exact_interval_is_wider_than_the_records_wald_convention(self):
+        # offset.py's N>=100 Wald band s*(1 +/- 1.96/sqrt(2(N-1))) would
+        # understate the N=16 uncertainty by about a sixth on each side; the
+        # exact pivot reduces to it only in the large-N limit.
+        f = self.mod.sigma_interval_factors(16)
+        wald = 1.96 / math.sqrt(2 * 15)
+        self.assertGreater(f["lower"], 1 - wald)
+        self.assertGreater(f["upper"], 1 + wald)
+        self.assertLess(f["lower"] - (1 - wald), 0.15)
+        big = self.mod.sigma_interval_factors(100000)
+        wald_big = 1.96 / math.sqrt(2 * 99999)
+        self.assertAlmostEqual(big["lower"], 1 - wald_big, delta=1e-4)
+        self.assertAlmostEqual(big["upper"], 1 + wald_big, delta=1e-4)
+
+    def test_confidence_exceeds_is_monotone_and_hits_the_ends(self):
+        c = self.mod.confidence_exceeds
+        self.assertLess(c(0.5 * 2.5, 2.5, 16), 0.01)
+        self.assertGreater(c(3.0 * 2.5, 2.5, 16), 0.99)
+        self.assertTrue(c(2.4, 2.5, 16) < c(2.6, 2.5, 16))
+
+
+class TestCommittedRecordConclusions(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_module()
+        cls.results = cls.mod.analyze_all()
+
+    def test_stretch_point_estimate_changes_side_with_the_gain(self):
+        for r in self.results:
+            self.assertLess(r.three_sigma_mv["to"], self.mod.STRETCH_MV, r.record.corner)
+            self.assertGreater(r.three_sigma_mv["zero"], self.mod.STRETCH_MV, r.record.corner)
+            self.assertGreater(r.three_sigma_mv["free"], self.mod.STRETCH_MV, r.record.corner)
+
+    def test_zero_overdrive_exceedance_is_resolved_at_archive_rounding(self):
+        # The smallest exceedances (ss_mm, fs_mm) clear the stretch by more
+        # than the control mean's four-decimal print can move the figure.
+        for r in self.results:
+            margin = r.three_sigma_mv["zero"] - self.mod.STRETCH_MV
+            self.assertGreater(margin, 4.0 * r.three_sigma_hw_mv, r.record.corner)
+            self.assertLess(margin, 0.02 * self.mod.STRETCH_MV, r.record.corner)
+
+    def test_interval_crosses_the_stretch_at_every_corner_under_every_gain(self):
+        for r in self.results:
+            for key, _ in self.mod.GAIN_KEYS:
+                lo, hi = r.interval(key)
+                self.assertLess(lo, self.mod.STRETCH_MV, (r.record.corner, key))
+                self.assertGreater(hi, self.mod.STRETCH_MV, (r.record.corner, key))
+
+    def test_target_clears_on_the_interval_at_every_corner_under_every_gain(self):
+        for r in self.results:
+            for key, _ in self.mod.GAIN_KEYS:
+                _, hi = r.interval(key)
+                self.assertLess(hi, self.mod.TARGET_MV, (r.record.corner, key))
+                self.assertLess(r.upper_onesided(key), self.mod.TARGET_MV)
+        worst = max(hi for r in self.results
+                    for _, hi in (r.interval(k) for k, _ in self.mod.GAIN_KEYS))
+        self.assertGreater(self.mod.TARGET_MV / worst, 1.11)
+
+    def test_confidence_that_the_stretch_is_breached_stays_below_95(self):
+        for r in self.results:
+            self.assertLess(r.confidence_over_stretch("zero"), 0.70)
+            self.assertGreater(r.confidence_over_stretch("zero"), 0.60)
+            self.assertTrue(0.44 < r.confidence_over_stretch("to") < 0.50)
+
+    def test_worst_cell_under_the_zero_overdrive_gain_is_ff_mm(self):
+        worst = max(self.results, key=lambda r: r.three_sigma_mv["zero"])
+        self.assertEqual(worst.record.corner, "ff_mm")
+        self.assertAlmostEqual(worst.three_sigma_mv["zero"], 8.1246, delta=5e-5)
+
+    def test_random_offset_mean_is_consistent_with_zero_once_the_endpoint_is_removed(self):
+        for r in self.results:
+            self.assertLess(abs(r.random_mean_mv), 1.0 * r.random_mean_se_mv, r.record.corner)
+
+
+class TestSchematicCompanion(unittest.TestCase):
+    """The schematic N=16 records read at their own 0 -> +1 mV secant: the
+    observation §1 flags and files separately, not a re-derivation of them."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_module()
+        cls.extracted = cls.mod.analyze_all()
+        cls.schematic = [cls.mod.analyze(cls.mod.load_record(rid))
+                         for _, rid in cls.mod.SCHEMATIC_N16_RECORDS]
+
+    def test_schematic_endpoint_is_exactly_zero_so_g0_is_the_origin_secant(self):
+        for r in self.schematic:
+            self.assertEqual(r.y0_v, 0.0)
+            self.assertEqual(r.gains["zero"], r.secants_from_zero[1.0])
+
+    def test_curvature_runs_both_ways(self):
+        sec = {r.record.corner: r.consecutive_secants for r in self.schematic}
+        self.assertGreater(sec["ff_mm"][3], sec["ff_mm"][0])
+        self.assertGreater(sec["sf_mm"][3], sec["sf_mm"][0])
+        for corner in ("tt_mm", "ss_mm", "fs_mm"):
+            self.assertLess(sec[corner][3], sec[corner][0])
+
+    def test_schematic_figures_stay_inside_both_bounds_at_either_gain(self):
+        for r in self.schematic:
+            self.assertLess(r.three_sigma_mv["to"], self.mod.STRETCH_MV, r.record.corner)
+            self.assertLess(r.three_sigma_mv["zero"], self.mod.STRETCH_MV, r.record.corner)
+        zeros = [r.three_sigma_mv["zero"] for r in self.schematic]
+        self.assertAlmostEqual(min(zeros), 6.5433, delta=5e-5)
+        self.assertAlmostEqual(max(zeros), 6.7008, delta=5e-5)
+
+    def test_post_layout_ratio_is_uniform_at_g0_and_corner_dependent_at_gto(self):
+        post = {r.record.corner: r for r in self.extracted}
+        at_zero = [post[r.record.corner].three_sigma_mv["zero"] / r.three_sigma_mv["zero"]
+                   for r in self.schematic]
+        at_to = [post[r.record.corner].three_sigma_mv["to"] / r.three_sigma_mv["to"]
+                 for r in self.schematic]
+        self.assertTrue(all(1.199 < x < 1.233 for x in at_zero), at_zero)
+        self.assertAlmostEqual(min(at_to), 1.028, delta=5e-4)
+        self.assertAlmostEqual(max(at_to), 1.232, delta=5e-4)
+
+
+class TestReportAgreement(unittest.TestCase):
+    """sim/characterization-report.md row 1 prints the script's own rows and
+    names the decision record whose ratification is pending."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_module()
+        cls.results = cls.mod.analyze_all()
+        cls.report = _REPORT.read_text(encoding="utf-8")
+
+    def _section_1(self):
+        start = self.report.index("\n## 1. Offset sigma")
+        return self.report[start:self.report.index("\n## 2. Input-referred noise", start)]
+
+    def test_gain_tables_in_the_report_are_the_script_output(self):
+        section = self._section_1()
+        schematic = [self.mod.analyze(self.mod.load_record(rid))
+                     for _, rid in self.mod.SCHEMATIC_N16_RECORDS]
+        tables = (
+            self.mod.gains_table_rows(self.results),
+            self.mod.intervals_table_rows(self.results),
+            self.mod.endpoint_table_rows(self.results),
+            self.mod.schematic_table_rows(schematic, self.results),
+        )
+        for rows in tables:
+            self.assertEqual(len(rows), 5)
+            for row in rows:
+                self.assertIn(row, section, row)
+
+    def test_summary_row_names_the_pending_decision_record(self):
+        row = next(line for line in self.report.splitlines()
+                   if line.startswith("| 1 | Offset sigma |"))
+        records = sorted(_DECISION_RECORDS.glob("DR-*-zero-overdrive-offset-gain.md"))
+        self.assertEqual(len(records), 1, records)
+        number = records[0].name.split("-")[1]
+        self.assertIn(f"DR-{number}", row)
+        status = re.search(r"^- \*\*Status\*\*: \**(proposed|ratified|superseded)",
+                           records[0].read_text(encoding="utf-8"), re.M).group(1)
+        self.assertIn("PROPOSED" if status == "proposed" else status, row)
+        if status == "proposed":
+            self.assertIn("awaiting ratification", row)
+        else:
+            self.assertNotIn("awaiting ratification", row)
+
+    def test_summary_row_carries_the_zero_overdrive_worst_cell(self):
+        row = next(line for line in self.report.splitlines()
+                   if line.startswith("| 1 | Offset sigma |"))
+        worst = max(self.results, key=lambda r: r.three_sigma_mv["zero"])
+        self.assertIn(f"{worst.three_sigma_mv['zero']:.4f} mV", row)
+        self.assertIn(f"{worst.three_sigma_mv['to']:.4f} mV", row)
+
+    def test_evidence_index_pins_the_analysis_script_and_the_record(self):
+        index = self.report[self.report.index("## Evidence index"):].splitlines()
+        for rel in (
+            "sim/comparator-decision/offset-gain-calibration.py",
+            *(p.relative_to(REPO_ROOT).as_posix()
+              for p in _DECISION_RECORDS.glob("DR-*-zero-overdrive-offset-gain.md")),
+        ):
+            self.assertTrue(any(line.startswith(f"| `{rel}` |") for line in index), rel)
+
+
+if __name__ == "__main__":
+    unittest.main()
