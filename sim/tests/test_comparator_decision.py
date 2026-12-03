@@ -973,6 +973,13 @@ class TestKickbackSubsetJustification(unittest.TestCase):
                 # ...and names the corner it actually ran.
                 self.assertIn(f"{corner}/{temp_c:g}C", text)
 
+    def test_tt_85c_names_the_point_without_claiming_graded_coverage(self):
+        text = cd_run.kickback_subset_justification("tt", 85.0)
+        self.assertIn("tt/85C", text)
+        self.assertIn("sim/comparator-decision/README.md", text)
+        self.assertNotIn("one of the seven PVT points", text)
+        self.assertNotIn("schematic-level counterpart", text)
+
 
 class _FakeNgspiceDecks:
     """Deterministic stand-in for one `ngspice` invocation, wired in by
