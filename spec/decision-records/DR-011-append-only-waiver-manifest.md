@@ -21,7 +21,11 @@ which would leave a red run and no in-repo record.
 2. A protected path whose only change is a **removal** is waived iff an entry
    lists it, the cited record's `Status` line reads `ratified` followed by
    a space, `(` or end of line **as read at the comparison base** (so
-   `ratified-then-withdrawn` does not pass), the record contains the waived
+   `ratified-then-withdrawn` does not pass; the `ratified` token may be
+   wrapped in matching `*`, `**` or `***` emphasis, as in `**ratified**`,
+   with the space, `(` or end of line following the closing emphasis, so
+   `**ratified (round N)**` -- emphasis spanning the token plus its
+   continuation -- is not accepted; issue #380), the record contains the waived
    path as a **literal whole token as read at the comparison base** -- the
    path not preceded or followed by another path character
    (`[A-Za-z0-9._/-]`; condition 4, issue #348: same read as the status

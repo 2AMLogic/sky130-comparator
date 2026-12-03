@@ -46,7 +46,11 @@ globs). The manifest is read from head (a PR adds its own entry), but the
 cited record is read at the comparison BASE, so a PR cannot ratify its own
 waiver or add the path to the record in the same diff: the record's `Status`
 must read `ratified` followed by a space, `(` or end of line at the base
-(so `ratified-then-withdrawn` fails) AND it must contain the waived path
+(so `ratified-then-withdrawn` fails; the `ratified` token may be wrapped in
+matching `*`, `**` or `***` emphasis, as in `**ratified**`, with that space,
+`(` or end of line following the closing emphasis, so
+`**ratified (round N)**` -- emphasis spanning the token plus its continuation
+-- is not accepted; issue #380) AND it must contain the waived path
 there as a literal whole token -- not preceded or followed by a path
 character `[A-Za-z0-9._/-]`, so a longer path such as `.../a.md.bak` does
 not waive `.../a.md` (condition 4, issue #348); the path's blob at the base

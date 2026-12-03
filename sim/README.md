@@ -377,7 +377,11 @@ path character, so a longer path such as `.../a.md.bak` does not count
 the path to the record in the same diff, and a waiver can only cite a record
 that names the path as a whole token), and the path's bytes at the base equal those at
 `base_sha`; applied waivers are printed on the gate's `ok:` line.
-Anything else fails as above.
+Anything else fails as above. Within that `Status`, the `ratified` token may
+be wrapped in matching `*`, `**` or `***` emphasis, as in `**ratified**`, with
+the space, `(` or end of line following the closing emphasis, so
+`**ratified (round N)**` -- emphasis spanning the token plus its continuation
+-- is not accepted (issue #380).
 
 ### The one derived artifact, and why the rule does not apply to it
 
