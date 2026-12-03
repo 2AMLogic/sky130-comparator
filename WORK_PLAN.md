@@ -3,11 +3,13 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
+_Generated: 2026-12-03T23:39:52Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
 - **#502**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
+- **#517**: feat(sim): read the extracted offset records at the zero-overdrive gain; propose DR-014 *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -40,20 +42,22 @@ Issues currently being built (`loom:building`).
 - **#253**: Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records
 - **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch
-- **#514**: Remove stale resistance and token counts from extracted reset records
+- **#521**: Remove the blanket DR-005 coverage claim from single-point kickback records
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009
-- **#517**: feat(sim): read the extracted offset records at the zero-overdrive gain; propose DR-014
+- **#507**: fix: reconcile AC noise drive, TRNOISE pair scaling, and DR-013 proposal
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
+- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 — closes #253
 - **#502**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
+- **#517**: feat(sim): read the extracted offset records at the zero-overdrive gain; propose DR-014 — closes #504 *(held: champion ratification hold)*
+- **#522**: fix: describe the measured point in kickback records — closes #521
 
 ## Proposed
 
@@ -84,14 +88,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 1 |
+| Operator merge-risk holds | 2 |
 | Very important | 0 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 4 |
 | Held, no other bucket | 9 |
-| PRs awaiting review | 2 |
-| Approved PRs awaiting merge | 1 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 4 |
 | Curated | 9 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |

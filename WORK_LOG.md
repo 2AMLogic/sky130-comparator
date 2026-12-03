@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-03
 
+- **Issue #514** (closed): Remove stale resistance and token counts from extracted reset records
+- **PR #520**: fix(sim): drop restated resistance and edit count from post-layout reset records
 - **Issue #512** (closed): Fix the specification guide’s link to the README target table
 - **PR #513**: docs: link the specification guide to the target table
 - **Issue #505** (closed): Derive T1 offset request timing and calibration points from the offset driver
