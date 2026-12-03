@@ -76,7 +76,8 @@ cover.
 2026-09-26).** The closure condition DR-006 named for itself ran, and it
 closes. Post-layout `noise-tran` at `fs`/125 °C — regeneration-inclusive,
 extracted netlist, the corner that binds the row — measures **0.2540 mV rms
-differential** (N=32 pick-off seeds, 95% CI [0.1961, 0.3009];
+differential** (N=32 pick-off seeds, [5th–95th bootstrap percentiles](../sim/characterization-report.md#transient-noise-on-the-clocked-circuit-noise-tran)
+[0.1961, 0.3009] mV in
 `sim/comparator-decision/records/20260926-055806-3034c41.md`), clearing the
 ≤ 1.0 mV target with **3.94×** margin and **3.32×** read at the CI's upper
 bound. Again **no bound changes**: what moves is the same *disposition*

@@ -81,8 +81,8 @@ The noise Basis preserves the distinction in
 [DR-005, Decision item 3](DR-005-full-corner-campaign.md#decision).
 The AC bench integrates both preamp branches at the differential output over
 1 kHz–1 GHz. Its historical √2 multiplier counts the second branch again.
-Report §2 gives both comparisons and a balanced-drive check. The clocked
-model injects preamp, latch steering-pair and tail noise. Its fixed-time
+Report §2 compares the historical scaled values with the unscaled VINP-only
+logs. The clocked model injects preamp, latch steering-pair and tail noise. Its fixed-time
 pick-off and final-decision cross-check omit the regenerative and reset PMOS
 noise. DR-006 Amendment 1 uses the gain-calibrated pick-off at its designated
 closure corner.
