@@ -36,13 +36,10 @@ The four graded rows' **Basis** cells in the top-level `README.md`'s
 target-spec table had grown into a per-campaign narrative log: lines 142–145
 measured 10654, 13566, 8080 and 8303 characters — ~40 KB, ~76% of the 53073-byte
 file (measured at base commit `b5cec032`, after the 2026-11-23 report
-rebuild, DR-012). Every campaign appended its findings to these cells, and the cells twice
-went stale and needed hand repair (#148, #130). As single-line ~10 KB table
-cells they are unreviewable in diffs and unreadable when rendered, and the
-content is a *copy*: every figure already lives in a decision record, an
-evidence record under `sim/comparator-decision/records/`, or
-`sim/characterization-report.md` (spot-checked with `grep -rlF`; the full
-confirm-then-delete pass is recorded under "Decision" below). Whether the
+rebuild, DR-012). Campaigns appended findings to the cells, which twice went
+stale and needed hand repair (#148, #130). The long cells made the table
+difficult to read and review. Most figures already had local records. The
+Decision below identifies the prior-art figures moved into the report. Whether the
 ratified table's Basis column is a front door that may link to its evidence or
 a self-contained compliance record that must carry it inline is a preference,
 not something a measurement settles — the Champion escalated it (#253), and the
@@ -61,15 +58,15 @@ Input-referred noise, Decision time vs. overdrive, Kickback) is condensed to:
 
 The Parameter, Status, Target and Stretch cells of all five rows are carried
 verbatim — **no bound, status, or `spec/` figure changes**. The Supply/power
-row (DRAFT/OPEN) is out of scope and untouched. What is given up, deliberately:
-the Basis cells are no longer self-contained — an integrator reading only
-`README.md` must follow the links for measurement history.
+row (DRAFT/OPEN) is out of scope and untouched. For each graded row, readers
+follow the report link for the binding measurement, campaign history and
+verdict. For example, the offset and timing Status cells identify ratification.
+Their measured margins are in §§1 and 3 of the report.
 
-The condensation was executed under a confirm-then-delete pass: every figure
-removed from a Basis cell was confirmed present in a decision record, an
-evidence record, or `sim/characterization-report.md` (`grep -rlF`, then
-re-checked with word-boundary matching). The only figures that existed
-**only** in `README.md` are three sky130-sar-adc prior-art numbers — offset
+Before removing the Basis prose, the figures were checked against the local
+decision records, evidence records and report using `grep -rlF` and
+word-boundary matching. Three SAR-ADC comparisons needed a new local home
+in the report — offset
 mean 35.24 mV / stdev 97.08 mV (N=16, `tt_mm`, first-pass `W = 4 µm` sizing),
 noise 0.7064 mV rms differential (`tt`/27 °C), and decision time
 0.5325–1.3975 ns across a 0.5–50 mV sweep (`tt`/27 °C). Per the ruling these
@@ -80,11 +77,16 @@ stated only as arithmetic in the prose (margin ratios, percentage breaches,
 ratio spans over stored raws) were not carried cell-by-cell: each is
 re-derivable from raw figures the records and the report already commit.
 
-A search for figures cannot establish whether the method qualifiers survived.
-For noise, the Basis cell and report §2 also carry the bandwidth distinction
-from [DR-005, Decision item 3](DR-005-full-corner-campaign.md#decision).
-It explains how the regeneration-inclusive decision can see a smaller noise
-σ than the band-integrated AC lower bound.
+The noise Basis preserves the distinction in
+[DR-005, Decision item 3](DR-005-full-corner-campaign.md#decision).
+The historical AC estimate integrates over 1 kHz–1 GHz and assumes a √2
+conversion after measuring both preamp branches at the differential output.
+That normalization would need independent validation to establish a lower
+bound. The model injects preamp, latch steering-pair and tail noise into the
+clocked circuit, which filters it over its transient bandwidth. The model
+omits the cross-coupled PMOS pair’s own noise during regeneration. Report §2 distinguishes the gain-calibrated
+fixed-time pick-off used by DR-006 Amendment 1 from the coarsely sampled
+final-decision cross-check.
 
 From this record on, Basis cells stay at method + links: new campaign results
 land in `sim/characterization-report.md` (and, when a disposition changes, in
@@ -96,6 +98,11 @@ a decision record) and are **not** appended to the table's cells.
   status quo that produced the ~40 KB cells, the two stale-repair passes, and
   the unreviewable diffs. Declined by the operator ruling (option (a) chosen
   over this).
+- **Keep the verdict and binding figure in each Basis cell.** The GF180
+  comparator uses this format and links to its evidence ledger. It lets an
+  integrator read compliance directly in the table. The ruling on #253 puts
+  those results in the linked report so future campaigns have a single place
+  to update the Basis evidence. [GF180 comparator table](https://github.com/2AMLogic/gf180-comparator/blob/1909fc6fb77b2b4de8277c7423985971e71500ae/README.md)
 - **Move the whole target-spec table into `spec/`** and leave a pointer in
   `README.md` — would relocate the ratified artifact this repo's convention
   deliberately keeps in the top-level README (`spec/README.md` records why).
@@ -117,16 +124,13 @@ decision record for this change.
 
 ## Consequences
 
-- **Diff-reviewable table**: the four rows shrink from ~40 KB of single-line
-  prose to four ≤ 1.6 KB cells (`README.md` 53073 → 16872 bytes), so the next
-  disposition change is reviewable at the diff level.
-- **The stale-repair failure mode (#148/#130 class) loses its substrate**: a
-  figure can no longer drift in two places, because the cells no longer carry
-  figures. The cost of a stale cell is now a stale link, which is mechanical
-  to check.
-- **Integrators must follow links**: the measurement history behind a
-  ratified bound is one link away, not inline. This is the trade the ruling
-  explicitly accepted.
+- **Table size.** Each of the four graded Basis cells now takes less than
+  1.3 kB. The README shrank from 53,073 to 17,114 bytes.
+- **Scope of the drift fix.** The Basis cells now link to campaign results.
+  Method parameters and links still need review when a bench changes. Status
+  cells can still contain historical coverage claims. For example, the
+  Kickback Status names the three original anchors, while report §4 gives the
+  target and stretch outcomes for all seven measured corners.
 - **`sim/characterization-report.md` gains a section it did not have**
   (prior-art context), making it the single home for the sky130-sar-adc
   comparison figures.
