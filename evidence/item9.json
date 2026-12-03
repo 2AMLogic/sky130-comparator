@@ -66,7 +66,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/reset.py",
         "passed": true,
-        "content_hash": "sha256:bf8be89c9cd382821e384652993a7b98b41f4b9e15c698bb30b3666efa24bd16"
+        "content_hash": "sha256:5768f36442758d539d24a89e93cdda8fcb19c99bca2f3d40d08dca1e748e7eb9"
       },
       {
         "check": "present",
