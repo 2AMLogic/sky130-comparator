@@ -11,6 +11,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-03
 
+- **Issue #512** (closed): Fix the specification guide’s link to the README target table
+- **PR #513**: docs: link the specification guide to the target table
+- **Issue #505** (closed): Derive T1 offset request timing and calibration points from the offset driver
+- **PR #506**: refactor: derive T1 offset request sweep and timing from the offset driver
 - **PR #378**: docs: flip DR-011 to ratified via two-key PR ratification
 - **Issue #380** (closed): DR-011 does not document the Status-token emphasis allowance the gate implements
 - **PR #461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring

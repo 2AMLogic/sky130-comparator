@@ -45,7 +45,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/offset.py",
         "passed": true,
-        "content_hash": "sha256:db35161ecaf78a865467524505d82fe06dc669686ef626a7f86a95f492894572"
+        "content_hash": "sha256:3c71a745001c591997091aa9deb1306525143873bd7c0e50c6b3d8d39bf6ff5a"
       },
       {
         "check": "present",
@@ -66,7 +66,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/reset.py",
         "passed": true,
-        "content_hash": "sha256:bf8be89c9cd382821e384652993a7b98b41f4b9e15c698bb30b3666efa24bd16"
+        "content_hash": "sha256:5768f36442758d539d24a89e93cdda8fcb19c99bca2f3d40d08dca1e748e7eb9"
       },
       {
         "check": "present",

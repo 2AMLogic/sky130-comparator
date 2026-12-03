@@ -7,8 +7,7 @@ Live roadmap generated from GitHub label state by the Loom Guide role.
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 *(held: champion ratification hold)*
-- **#497**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
+- **#502**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -39,19 +38,22 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#253**: Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records
+- **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006
+- **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch
+- **#514**: Remove stale resistance and token counts from extracted reset records
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009
+- **#517**: feat(sim): read the extracted offset records at the zero-overdrive gain; propose DR-014
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 — closes #253 *(held: champion ratification hold)*
-- **#497**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
+- **#502**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -63,6 +65,9 @@ Issues carrying `loom:curated`.
 - **#229**: klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist *(curated)* *(held)*
 - **#280**: Attestation envelopes still go stale via merge-order races: nothing requires a PR's base to be current before merge *(curated)* *(held)*
 - **#412**: Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor) *(curated)* *(held)*
+- **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006 *(curated)*
+- **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch *(curated)*
+- **#510**: Quantify input-referred reset and regenerative PMOS noise at the seven graded corners *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
@@ -79,15 +84,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 1 |
-| Held, no other bucket | 4 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 2 |
-| Curated | 6 |
+| In Progress (`loom:building`) | 4 |
+| Held, no other bucket | 9 |
+| PRs awaiting review | 2 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 9 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
