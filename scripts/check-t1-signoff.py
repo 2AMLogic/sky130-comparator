@@ -415,13 +415,16 @@ def _fixture_report(block="fx-block", kind="analog", statuses=None,
 def run_selftest(_args: argparse.Namespace) -> int:
     case_results = []
 
-    def check(name, expect_fail, expect_substr, manifest, committed, fresh,
-              expect_warn=None):
+    def check(name, expect_fail=False, expect_substr=None, manifest=None,
+              committed=None, fresh=None, expect_warn=None):
         # reset() clears the shared tallies in place -- rebinding them here
         # would detach them from the lists fail()/warn() append to
-        # (_gate_common).
+        # (_gate_common).  A None manifest/committed/fresh is the default
+        # all-unmet, uncited fixture, built per call.
         reset()
-        compare(manifest, committed, fresh)
+        compare(empty_ev if manifest is None else manifest,
+                _fixture_report() if committed is None else committed,
+                _fixture_report() if fresh is None else fresh)
         blob = "\n".join(FAILURES)
         warn_blob = "\n".join(WARNINGS)
         passed = (len(FAILURES) > 0) == expect_fail
@@ -431,28 +434,32 @@ def run_selftest(_args: argparse.Namespace) -> int:
             passed = passed and expect_warn in warn_blob
         case_results.append((name, passed))
 
+    def check_invalid(name, mutate):
+        # validate_report() must raise on a mangled fixture; anything else
+        # (a silent return) is the failing verdict.
+        bad = _fixture_report()
+        mutate(bad)
+        try:
+            validate_report(bad, "fx")
+        except ValueError:
+            case_results.append((name, True))
+        else:
+            case_results.append((name, False))
+
     empty_ev = {"evidence": {}}
     cite2 = {"evidence": {"2": "fx2.json"}}
 
     # Positive: identical all-unmet, no citations.
-    check("clean all-unmet", expect_fail=False, expect_substr=None,
-          manifest=empty_ev,
-          committed=_fixture_report(),
-          fresh=_fixture_report())
+    check("clean all-unmet")
 
     # Negative controls -- the rot detector must actually bite.
-    check("regression vs committed record",
-          expect_fail=True,
+    check("regression vs committed record", expect_fail=True,
           expect_substr="was met in the committed report but unmet fresh",
-          manifest=empty_ev,
-          committed=_fixture_report(statuses={2: "met"}),
-          fresh=_fixture_report())
+          committed=_fixture_report(statuses={2: "met"}))
 
     check("cited item unmet fresh", expect_fail=True,
           expect_substr="cited item '2' is unmet in the fresh run",
-          manifest=cite2,
-          committed=_fixture_report(statuses={2: "met"}),
-          fresh=_fixture_report())
+          manifest=cite2, committed=_fixture_report(statuses={2: "met"}))
 
     # Issue #188: the designed spec_rows partial_coverage state -- cited,
     # unmet, every citation met, gaps only, and the committed record says
@@ -473,35 +480,28 @@ def run_selftest(_args: argparse.Namespace) -> int:
         return rep
 
     check("cited spec_rows item partial_coverage (gaps only) passes",
-          expect_fail=False, expect_substr=None,
-          manifest=cite2,
-          committed=_partial_fixture(),
+          manifest=cite2, committed=_partial_fixture(),
           fresh=_partial_fixture())
 
     check("cited spec_rows item partial_coverage with uncovered row fails",
           expect_fail=True,
           expect_substr="cited item '2' is unmet in the fresh run",
-          manifest=cite2,
-          committed=_partial_fixture(uncovered=True),
+          manifest=cite2, committed=_partial_fixture(uncovered=True),
           fresh=_partial_fixture(uncovered=True))
 
     was_partial = _partial_fixture()
     check("cited spec_rows item drifting from met to partial fails",
           expect_fail=True,
           expect_substr="was met in the committed report but unmet fresh",
-          manifest=cite2,
-          committed=_fixture_report(statuses={2: "met"}),
+          manifest=cite2, committed=_fixture_report(statuses={2: "met"}),
           fresh=was_partial)
 
     check("citation for unknown item", expect_fail=True,
           expect_substr="no such T1 item",
-          manifest={"evidence": {"9": "fx9.json"}},
-          committed=_fixture_report(),
-          fresh=_fixture_report())
+          manifest={"evidence": {"9": "fx9.json"}})
 
     check("input_verified false fails", expect_fail=True,
-          expect_substr="input_verified: false",
-          manifest=cite2,
+          expect_substr="input_verified: false", manifest=cite2,
           committed=_fixture_report(statuses={2: "met"}),
           fresh=_fixture_report(statuses={2: "met"}, input_verified_override=False))
 
@@ -509,73 +509,40 @@ def run_selftest(_args: argparse.Namespace) -> int:
     del unbound["items"][1]["citation"]["artifact_binding"]
     check("anchored item cited without artifact_binding fails",
           expect_fail=True, expect_substr="not artifact-anchored",
-          manifest=cite2,
-          committed=_fixture_report(statuses={2: "met"}),
+          manifest=cite2, committed=_fixture_report(statuses={2: "met"}),
           fresh=unbound)
 
-    check("unanchored item (3) needs no artifact_binding", expect_fail=False,
-          expect_substr=None,
+    check("unanchored item (3) needs no artifact_binding",
           manifest={"evidence": {"3": "fx3.json"}},
           committed=_fixture_report(statuses={3: "met"}),
           fresh=_fixture_report(statuses={3: "met"}))
 
     # Pass-with-warning cases.
-    check("input_verified null warns but passes", expect_fail=False,
-          expect_substr=None,
-          expect_warn="did not re-hash",
-          manifest=cite2,
-          committed=_fixture_report(statuses={2: "met"}),
+    check("input_verified null warns but passes", expect_warn="did not re-hash",
+          manifest=cite2, committed=_fixture_report(statuses={2: "met"}),
           fresh=_fixture_report(statuses={2: "met"}, input_verified_override=None))
 
-    check("doc checklist grew warns but passes", expect_fail=False,
-          expect_substr=None,
-          expect_warn="item count changed",
-          manifest=empty_ev,
+    check("doc checklist grew warns but passes", expect_warn="item count changed",
           committed=_fixture_report(t1_count=3),
           fresh=_fixture_report(t1_count=4))
 
     # build_t1_item_count behind the parsed doc -> warn, not fail.
     fresh_outrun = _fixture_report(t1_count=4)
     fresh_outrun["build_t1_item_count"] = 3
-    check("build outrunning doc warns but passes", expect_fail=False,
-          expect_substr=None,
-          expect_warn="knows only 3 of 4",
-          manifest=empty_ev,
-          committed=_fixture_report(t1_count=4),
-          fresh=fresh_outrun)
+    check("build outrunning doc warns but passes", expect_warn="knows only 3 of 4",
+          committed=_fixture_report(t1_count=4), fresh=fresh_outrun)
 
-    check("new pass warns to regenerate record", expect_fail=False,
-          expect_substr=None,
+    check("new pass warns to regenerate record",
           expect_warn="regenerate the committed record",
-          manifest=empty_ev,
-          committed=_fixture_report(),
           fresh=_fixture_report(statuses={2: "met"}))
 
     # Structural validation must reject mangled reports.
-    bad = _fixture_report()
-    bad["t1_item_count"] = 99
-    try:
-        validate_report(bad, "fx")
-        case_results.append(("validate_report catches count mismatch", False))
-    except ValueError:
-        case_results.append(("validate_report catches count mismatch", True))
-
-    bad2 = _fixture_report()
-    del bad2["items"][0]["status"]
-    try:
-        validate_report(bad2, "fx")
-        case_results.append(("validate_report catches missing status", False))
-    except ValueError:
-        case_results.append(("validate_report catches missing status", True))
-
-    bad3 = _fixture_report()
-    bad3["items"][0]["status"] = "unmet"
-    bad3["items"][0]["reason"] = None
-    try:
-        validate_report(bad3, "fx")
-        case_results.append(("validate_report catches reasonless unmet", False))
-    except ValueError:
-        case_results.append(("validate_report catches reasonless unmet", True))
+    check_invalid("validate_report catches count mismatch",
+                  lambda rep: rep.update(t1_item_count=99))
+    check_invalid("validate_report catches missing status",
+                  lambda rep: rep["items"][0].pop("status"))
+    check_invalid("validate_report catches reasonless unmet",
+                  lambda rep: rep["items"][0].update(status="unmet", reason=None))
 
     return report_cases(case_results)
 
