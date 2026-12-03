@@ -858,16 +858,12 @@ class TestPostLayoutDelta(unittest.TestCase):
         self.assertIn("The delta includes the change of DUT and any effect "
                       "of the different simulation environments.", text)
 
-    def test_missing_baseline_says_so_instead_of_faking_a_delta(self):
-        # `noise` (the AC loop-broken sub-model) has a committed
-        # schematic-level record at tt/27C only -- DR-005's corner campaign
-        # ran `noise-tran`, not `noise`, off that anchor. So a post-layout
-        # AC-noise figure at ff/125C genuinely has nothing to difference
-        # against, and must say so rather than invent a ratio.
+    def test_ac_noise_record_points_to_klt_for_other_schematic_corners(self):
         cd_run.set_dut_provenance("extracted")
         text = "\n".join(
             cd_run.post_layout_delta_lines("noise", "ff", 125.0, 0.5))
-        self.assertIn("No committed schematic-level", text)
+        self.assertIn("No standalone schematic AC record", text)
+        self.assertIn("klt-t1/report-noise.json", text)
         self.assertNotIn("Ratio", text)
 
     def test_every_graded_corner_has_a_kickback_and_regen_baseline(self):

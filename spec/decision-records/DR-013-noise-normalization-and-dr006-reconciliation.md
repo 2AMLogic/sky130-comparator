@@ -38,17 +38,36 @@ and its Amendment 1:
      `sim/comparator-decision/corners/20261121-033551-4d73da9/noise.log`) and
      balanced drive (`0.4033674 mV`, replay record
      `sim/comparator-decision/records/20261203-211254-a4c07c57.md`), with
-     identical `onoise_total = 1.202271 mV` and low-frequency differential gain
-     `9.693432 V/V` (zero $A_{\text{cm}\to\text{dm}}$ by symmetry).
-   - **Extracted post-layout preamp (`layout/comparator.pex-preamp.spice`)**:
-     layout asymmetry gives a small non-zero $A_{\text{cm}\to\text{dm}}$, so
-     the legacy `Vinp`-only drive slightly overestimates gain by 0.14–0.18% and
-     underestimates `inoise_total` by 0.14–0.18% relative to pure balanced
-     differential drive while `onoise_total` is identical to 7 significant
-     digits at all seven corners. At the marginal `ff`/125 °C corner, the
-     low-frequency gain shifts from `8.383752 V/V` (`Vinp`-only) to
-     `8.377916 V/V` (balanced), moving `inoise_total` from `0.6000216 mV` to
-     `0.6009033 mV` (`+0.88 µV`, `+0.147%`).
+     identical `onoise_total = 1.202271 mV`. At 1 kHz both drives give
+     9.693432 V/V from the 1 V reference to the differential preamp output.
+   - **Extracted post-layout preamp**. At `ff`/125 °C the 1 kHz gains are
+     8.383752 V/V (`Vinp`-only) and 8.377916 V/V (balanced). The former
+     exceeds the latter by **0.06966%**. Over **1 kHz–1 GHz**, balanced drive
+     raises integrated input RMS from 0.6000216 to 0.6009033 mV (**0.14694%**).
+     Input-referred noise uses the gain at each frequency. Across the seven
+     extracted corners the integrated RMS changes by +0.137–0.179%, while
+     output RMS is identical to seven significant digits under both drives.
+
+   Reproduce these measurements from the repository root on sky130A
+   `f6eeac7` and ngspice-47. The deck measures `mag(v(outp1)-v(outn1))`
+   with `ac lin 1 1000 1000` and prints the band-integrated noise totals
+   separately. Each input stimulus has 1 V differential amplitude.
+
+   ```sh
+   for drive in balanced vinp-only; do
+     python3 sim/comparator-decision/run.py noise --dut schematic --corner tt --temp 27 --drive "$drive"
+     python3 sim/comparator-decision/run.py noise --dut extracted --corner ff --temp 125 --drive "$drive"
+   done
+   ```
+
+   Gain check output (ngspice-47, 1.8 V, common mode 0.9 V):
+
+   | DUT and PVT | Drive | Gain at 1 kHz (V/V) | Integrated input RMS (mV) | Integrated output RMS (mV) |
+   |---|---|---:|---:|---:|
+   | Schematic tt/27 °C | balanced | 9.693432 | 0.4033674 | 1.202271 |
+   | Schematic tt/27 °C | Vinp-only | 9.693432 | 0.4033674 | 1.202271 |
+   | Extracted ff/125 °C | balanced | 8.377916 | 0.6009033 | 1.224311 |
+   | Extracted ff/125 °C | Vinp-only | 8.383752 | 0.6000216 | 1.224311 |
 
    | Corner (extracted unless noted) | Historical $\sqrt{2}\times$ record (mV) | Archived `Vinp`-only raw log (mV) | Balanced-drive replay (mV) | Balanced vs. `Vinp`-only | vs. $\le 0.6$ mV stretch (pre-rounding) | Balanced replay record (supersedes) |
    |---|---|---|---|---|---|---|
@@ -65,6 +84,14 @@ and its Amendment 1:
    `sim/comparator-decision/corners/20261122-08*-0e27f80/noise.log`; all eight
    balanced-drive replays carry archived decks (`netlist-snapshots/`) and raw
    logs (`corners/`) on sky130A `f6eeac7` / ngspice-47.
+
+   **Provenance correction.** Each balanced AC measurement is one
+   deterministic small-signal device-noise integration. The
+   `model-card-monte-carlo` label on the December replays was incorrect.
+   The eight provenance-only reissues (`20261203-220113-c90b25da` through
+   `20261203-220120-c90b25da`) carry the original decks, logs, PVT and
+   simulation environment. Their `Supersedes` fields identify the replay
+   rows above. They add zero Monte Carlo trials.
 
 2. **Clocked transient noise (`run.py noise-tran`) injected $\sqrt{2}\times$ too
    much differential RMS on both the preamp inputs and the steering gates.**
@@ -156,10 +183,12 @@ and its Amendment 1:
      central 90% bootstrap interval (`[0.0983, 0.1427] mV`), not a 95% CI, and
      only `fs`/125 °C has been re-run under the reconciled `diff/sqrt(2)`
      amplitudes; the other six extracted corners and three schematic corners
-     remain on historical (un-divided, ~$\sqrt{2}\times$ conservative) records.
+     remain on historical (un-divided per-side injection) records.
   4. **White-band PSD approximation.** `TRNOISE` uses a white Gaussian update
      grid (`ts = 0.37 ns`) matched to the `1 kHz–1 GHz` integrated RMS rather
-     than shaped $1/f$ + thermal device PSDs.
+     than shaped $1/f$ + thermal device PSDs. Equal integrated input RMS can
+     produce different decision variance under a clock-dependent sampling
+     aperture. The 0.1230 mV result applies to the injected white sources.
 
 ### 2. Stretch bound ($\le 0.6$ mV rms differential) — DR-006 Decision §4
 
@@ -193,23 +222,22 @@ and its Amendment 1:
    `tt`/27 °C clears at `0.4640 mV`), graded before rounding against the
    balanced-drive records `20261203-211444-f93187d` through
    `20261203-211738-f93187d`.
-4. **Qualify DR-006 Amendment 1's `≤ 1.0 mV` target closure** — operator
-   decision between two explicit options on ratification:
-   - **Option A (recommended — qualified closure retained)**: retain
-     `RATIFIED-and-clear` for the `≤ 1.0 mV` target on the combined weight of
-     the corrected `0.6636 mV` post-layout AC lower bound (`1.51×` margin,
-     `0.748 mV` quadrature headroom) and the reconciled `0.1230 mV` clocked
-     preamp+steering+tail pick-off measurement (`0.1427 mV` upper 90%
-     bootstrap bound, `7.01×` margin), while explicitly renaming the clocked
-     basis from unqualified "regeneration-inclusive" to **"clocked
-     equivalent-source (preamp + steering pair + tail; cross-coupled and reset
-     PMOS noise omitted)"** wherever cited.
-   - **Option B (re-open pending PMOS bound & larger-M cross-check)**: move the
-     target compliance basis back to `RATIFIED, basis OPEN` until (i) a
-     quantified upper bound on the omitted cross-coupled and reset PMOS noise
-     contributions is added and (ii) a larger-sample (`M >= 64`
-     seeds/sign/point) decision-transition cross-check at extracted `fs`/125 °C
-     corroborates the pick-off statistic.
+4. **Recommend Option B for operator ratification.** Reopen the ≤1.0 mV
+   whole-comparator compliance basis. The 0.748 mV quadrature allowance is a
+   budget. Reset noise sampled on the outputs and PMOS noise during
+   regeneration still need input-referred bounds. The worst preamp AC corner
+   does not establish the worst reset or regeneration corner. Closure needs
+   measurements at the graded PVT points or a conservative bound across them,
+   and validation of spectral weighting over the decision aperture. Repeat
+   the decision-transition cross-check at informative overdrives with at
+   least 64 trials per sign and report its uncertainty against the pick-off.
+   [Verification follow-up](https://github.com/2AMLogic/sky130-comparator/issues/508).
+
+   Option A would retain the historical closure only for the preamp, steering
+   pair and tail equivalent-source model. It leaves whole-comparator noise
+   unbounded. Market review found no like-for-like named-part RMS decision
+   noise comparison at 125 °C. The three AC stretch failures remain recorded
+   under either option. [Operator decision](https://github.com/2AMLogic/sky130-comparator/issues/509).
 
 ## Alternatives considered
 
@@ -230,17 +258,14 @@ and its Amendment 1:
   `noise-tran` in this issue.** Deferred: `fs`/125 °C is the binding closure
   corner named by DR-006 Decision §3 and issue #503; historical `noise-tran`
   records at the other corners are explicitly flagged wherever cited as
-  pre-reconciliation ($\sqrt{2}\times$ over-injected, conservative) with
+  pre-reconciliation ($\sqrt{2}\times$ over-injected) with
   central 90% bootstrap intervals.
 
 ## Spec lines affected
 
-- If ratified, `README.md` target-spec table, **Input-referred noise** row
-  (Status and Basis cells) would update to reflect the 3-of-7 AC stretch breach
-  count, the `0.6636 mV` balanced AC worst corner, the `0.1230 mV` (`[0.0983,
-  0.1427] mV` central 90% interval) reconciled `fs`/125 °C clocked figure, and
-  whichever of Option A or Option B the operator selects. **Until this record
-  is ratified, no line of `README.md` or `DR-006` is changed.**
+- The README and consumer noise rows identify the reconciled measurements
+  and the historical DR-006 Amendment 1 ruling. Option B is proposed.
+  Ratification of the compliance disposition remains with the operator.
 - `sim/characterization-report.md` §2 links this proposed record and the new
   append-only evidence records (`20261203-211254-a4c07c57`,
   `20261203-211444-f93187d`–`20261203-211738-f93187d`,

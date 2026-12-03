@@ -598,7 +598,7 @@ SCHEMATIC_BASELINES: dict[tuple[str, str, float], Baseline] = {
         "same-seed negative control stdev exactly 0",
     ),
     ("noise", "tt", 27.0): Baseline(
-        "20261203-211254-a4c07c57", "differential input-referred noise",
+        "20261203-220113-c90b25da", "differential input-referred noise",
         0.4034, "mV rms", "loop-broken AC sub-model of the DR-004 preamp, "
         "balanced +1/2/-1/2 differential drive, 1 kHz-1 GHz (issue #503)",
     ),
@@ -765,6 +765,13 @@ def post_layout_delta_lines(
     out = ["", "## Post-layout delta vs. the schematic-level record", ""]
     base = baseline_for(mode, corner, temp_c)
     if base is None:
+        if mode == "noise" and (corner, temp_c) in GRADED_CORNERS:
+            out.append(
+                f"No standalone schematic AC record at {corner}/{temp_c}C. "
+                "The KLT schematic measurement for this PVT is in "
+                "`sim/comparator-decision/klt-t1/report-noise.json`."
+            )
+            return out
         out.append(
             f"No committed schematic-level `{mode}` record exists at "
             f"{corner}/{temp_c}C to difference this figure against, so this "

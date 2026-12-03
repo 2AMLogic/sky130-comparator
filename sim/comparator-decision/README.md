@@ -704,22 +704,20 @@ python3 sim/comparator-decision/run.py noise-tran --record --n 128
 ngspice-46 has no device-noise-enabled transient analysis (`trnoise()`
 exists only on independent sources), so the measurement injects
 equivalent noise sources into the FULL committed fragment and measures
-the decision-relevant dispersion they produce: per-side TRNOISE sources
-at the comparator inputs (carrying the AC `noise` sub-command's preamp
-input-referred rms) and in series with the steering gates (carrying a
-new steering+tail AC sub-model's gate-referred rms, biased at the
-preamp's own static output common mode), all propagated through the real
-clocked evaluate trajectory. Two statistics come out: a pick-off Monte
-Carlo at `Vindiff=0` (the primary figure, with a bootstrap 95% CI) and a
-pair-symmetric decision-transition cross-check at +/-{0.75, 1.5} sigma
-(whose agreement with the pick-off figure is the evidence that the
-regenerative phase adds no material noise term beyond the injected
-device noise). Injection rms is calibrated empirically against this
-ngspice build's TRNOISE semantics (std ~= 0.86 x na measured; the record
-states achieved-vs-target directly), and the update interval is 0.37 ns
--- NOT the 0.5 ns Nyquist interval, whose update grid coincides exactly
-with the reset->evaluate edge and collapses the transient solver's
-timestep (observed on ngspice-46; a per-deck retry at a perturbed
+the decision-relevant dispersion they produce. The differential AC anchors
+are the input-referred preamp RMS and the steering-pair-plus-tail gate-referred
+RMS at the preamp output common mode. Each independent source in an input or
+gate pair receives its pair's differential RMS divided by √2. Calibration
+measures both sides and the difference for each pair before the run proceeds.
+
+At `Vindiff=0` the primary statistic is the pick-off standard deviation
+divided by the calibrated gain. Its central 90% bootstrap interval uses order
+statistics 50 and 950 of 1,000 resamples. The separate decision-transition
+cross-check uses repeated decisions at ±0.75 and ±1.5 times the pick-off
+estimate. Both statistics sample the same white-source model. Their agreement
+can check the estimators but cannot bound omitted PMOS noise.
+The update interval is 0.37 ns. At 0.5 ns the update grid coincides with the
+reset-to-evaluate edge and collapses the transient timestep (a perturbed
 interval covers other pathological coincidences). Modeling boundaries
 are stated in each record: the cross-coupled PMOS pair's noise during
 exponential separation (divided by the growing regenerative gain) and
@@ -929,6 +927,12 @@ A multi-corner grid must go through the batch route above, not a local loop.
 
 ## Committed records
 
+The pre-December noise results below are historical. The AC records used an
+extra √2 multiplier and the clocked records used the full differential RMS on
+each side. Their pick-off interval spans the central 90% (order statistics
+50 and 950 of 1,000). Current measurements and calibration are in
+[characterization report §2](../characterization-report.md#2-input-referred-noise).
+
 **The aggregated view across all five target-spec rows is
 [`sim/characterization-report.md`](../characterization-report.md)** (issue #86,
 T1 item 8): every row's ratification status and bounds, its measured figure at
@@ -1099,7 +1103,7 @@ All at the same DR-004 topology (netlist-identical, campaign commit
   0.0000 mV. Note `sf`/-40C breaches the 2 mV stretch figure by 1%
   (target still cleared 2.5x); recorded, not legislated (DR-005).
 - `noise-tran` regeneration-inclusive noise --
-  `records/20260922-192722-e23c509.md` (`tt`/27C: **0.1362 mV**, 95% CI
+  `records/20260922-192722-e23c509.md` (`tt`/27C: **0.1362 mV**, central 90% bootstrap interval
   [0.1216, 0.1493], decision cross-check 0.1342 mV -- agrees),
   `records/20260922-205857-ebea4e2.md` (`ss`/-40C: **0.1213 mV**, CI
   [0.1084, 0.1335]; cross-check honestly not measurable at this corner --
@@ -1255,7 +1259,7 @@ its own face:
   several times slower than the schematic ones, and the counterpart's
   (128 + 256) = 384 noise-seeded transients do not fit a shared dispatch host
   held to two concurrent `ngspice` processes.
-- **The ratio is INSIDE the confidence interval.** The post-layout 95% CI is
+- **The ratio is INSIDE the confidence interval.** The post-layout central 90% bootstrap interval is
   [0.1224, 0.1641] mV and the schematic figure (0.1362 mV) sits within it. So
   this record establishes the post-layout figure *and its uncertainty*; it does
   **not** establish that this quantity moved between schematic and layout.
@@ -1300,7 +1304,7 @@ the AC lower bound left only 1.06x target margin.
 | Quantity | Value |
 |---|---|
 | Regeneration-inclusive input-referred sigma (pick-off MC, N=32) | **0.2540 mV rms differential** |
-| 95% CI | [0.1961, 0.3009] mV |
+| central 90% bootstrap interval | [0.1961, 0.3009] mV |
 | vs. ratified `<= 1.0 mV` **target** | **3.94x** margin (3.32x at the CI's upper bound) |
 | vs. `<= 0.6 mV` stretch figure | 2.36x (1.99x at the CI's upper bound) -- but see below |
 | AC loop-broken **lower bound**, same corner (unchanged) | 0.9423 mV rms |
@@ -1360,7 +1364,7 @@ host costs, neither previously recorded here, set it:
   (128 + 256) is over a host-day.
 
 The smaller sample is handled by reading **every** disposition above against
-the conservative end of the 95% CI, never the point estimate -- and the
+the conservative end of the central 90% bootstrap interval, never the point estimate -- and the
 closure holds there too (3.32x direct, 1.011x under the double-count). The
 record reports **no schematic-to-layout ratio**, because no committed
 schematic-level `noise-tran` record exists at this corner; it says that
@@ -1368,7 +1372,7 @@ instead of inventing one, the same convention the post-layout `noise` records
 use at their six counterpart-less corners.
 
 **A resolved corner-dependence finding.** 0.2540 mV at `fs`/125C against
-0.1448 mV at `tt`/27C is **1.754x**, and the two 95% CIs ([0.1961, 0.3009]
+0.1448 mV at `tt`/27C is **1.754x**, and the two central 90% bootstrap intervals ([0.1961, 0.3009]
 against [0.1224, 0.1641]) **do not overlap** -- so unlike that record's
 schematic-to-layout ratio, this corner-to-corner difference *is* resolved at
 these sample sizes. It degrades faster with corner than the AC sub-model's own
@@ -1417,13 +1421,13 @@ line. That is the correct behaviour, the convention the post-layout `noise`
 records use at six of their seven corners, and what #83's `fs`/125C record
 already does.
 
-| Corner | Schematic (N=128) | Post-layout (N=32) | Ratio | Post-layout 95% CI | Cross-check |
+| Corner | Schematic (N=128) | Post-layout (N=32) | Ratio | Post-layout central 90% bootstrap interval | Cross-check |
 |---|---|---|---|---|---|
 | `ss`/-40C | 0.1213 mV | **0.1382 mV** | 1.139x | [0.1046, 0.1666] | degenerate -- resolvable-overdrive floor, as on the schematic side |
 | `ff`/125C | 0.1754 mV | **0.1956 mV** | 1.115x | [0.1606, 0.2212] | **0.2175 mV -- MEASURABLE** |
 
 **No single one of these ratios is resolved, and all three that exist point the
-same way.** The schematic figure sits *inside* the post-layout 95% CI at
+same way.** The schematic figure sits *inside* the post-layout central 90% bootstrap interval at
 `ss`/-40C, at `ff`/125C and at `tt`/27C alike, so no corner on its own
 establishes that the layout moved this quantity. What the three corners
 together add is a **sign**: 1.063x (`tt`/27C), 1.139x (`ss`/-40C), 1.115x
@@ -1485,7 +1489,7 @@ Two consequences for anyone scoping the remaining corners:
 The `ss`/-40C corner carries **two** records for this reason, and both are
 committed. `20260926-100015-b64004b` is an N=16/2 run made while the host was
 loaded, so that the corner would have *some* post-layout figure; it read
-0.0955 mV (95% CI [0.0646, 0.1149]), a 0.788x ratio. When the host quietened
+0.0955 mV (central 90% bootstrap interval [0.0646, 0.1149]), a 0.788x ratio. When the host quietened
 the corner was re-run at N=32/4 as `20260926-110218-b64004b`, which
 `--supersedes` it and reads 0.1382 mV / 1.139x. The pair is kept rather than
 quietly dropped because it *is* the item-3 measurement in miniature: at one
@@ -1511,7 +1515,7 @@ already does. `test_noise_tran_skew_corners_say_no_counterpart_exists`
 (`sim/tests/test_comparator_decision.py:782`) already pinned this for all four
 corners with no counterpart; these three needed no code change to satisfy it.
 
-| Corner | Post-layout sigma (N=32) | 95% CI | Cross-check | Record |
+| Corner | Post-layout sigma (N=32) | central 90% bootstrap interval | Cross-check | Record |
 |---|---|---|---|---|
 | `sf`/-40C | **0.0929 mV** | [0.0718, 0.1094] | degenerate -- all-one-way decisions at both overdrive signs | `records/20260926-193923-e8c407f.md` |
 | `sf`/125C | **0.1682 mV** | [0.1362, 0.1903] | degenerate -- all-one-way decisions at both overdrive signs | `records/20260926-195443-e8c407f.md` |

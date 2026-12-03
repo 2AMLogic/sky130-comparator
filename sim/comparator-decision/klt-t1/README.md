@@ -67,16 +67,14 @@ figures are not compliance requirements and are compared in prose only.
   `20261122-123556-a22c816.md` … `.../20261122-123604-a22c816.md`).
 - **`report-noise.json`** (body = `run.py::_noise_deck`'s loop-broken DR-004
   preamp sub-model). Graded measurement is the `expr`
-  `inoise_total*sqrt(2)*1000` — ngspice's own band-integrated input-referred
-  total over the swept 1 kHz–1 GHz band, ×√2 for the differential estimate,
-  the same arithmetic the committed AC records use. A second, ungraded
-  `measurements[].noise` band entry cross-checks it through klt's own
-  integrator; on the `dec 20` grid the two agree only to ~2 % (klt's band
-  value is a trapezoid approximation on a log-spaced grid; the graded value
-  is ngspice's own integral, which is also what the records quote). Worst
-  corner `fs`/125 °C: **0.8057 mV** against ≤ 1.0 mV (1.24×). This is the
-  row's conservative lower-bound basis; the regeneration-inclusive basis and
-  its DR-006 history are the item-6 gap above.
+  `inoise_total*1000` in mV. A unit differential reference drives +0.5
+  and −0.5 V around the same common mode. ngspice integrates the differential
+  input-referred noise from 1 kHz to 1 GHz. The ungraded
+  `inoise_band_v` measurement uses klt's trapezoidal integration on the
+  log-spaced grid. All seven schematic corners pass the 1.0 mV AC limit.
+  The largest result is 0.5696999 mV at `fs`/125 °C (1.76× margin).
+  The earlier 0.8057 mV used the historical √2 multiplier. The clocked
+  measurement and its omitted PMOS sources are described in the item-6 gap.
 
 ## Item 6 — offset sigma as `klt yield` reports over a fresh N=200 campaign
 

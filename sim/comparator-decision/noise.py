@@ -241,7 +241,7 @@ def run_noise(
         print(f"  op: TAILP={op_tailp:.4f}V OUTP1={op_outp1:.4f}V OUTN1={op_outn1:.4f}V")
         if gain_at_fstart is not None:
             print(f"  differential output gain at {NOISE_FSTART_HZ:g} Hz ({drive} drive) = {gain_at_fstart:.6f} V/V")
-        print(f"  inoise_total (differential, {drive} drive) = {differential * 1000:.6f} mV rms")
+        print(f"  inoise_total (differential, {drive} drive) = {differential * 1000:.7f} mV rms")
         print(f"  onoise_total (differential output v(outp1,outn1)) = {onoise * 1000:.6f} mV rms")
     return NoiseResult(
         differential_rms_v=differential,
