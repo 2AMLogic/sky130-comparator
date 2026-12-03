@@ -17,7 +17,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/_shared.py",
         "passed": true,
-        "content_hash": "sha256:c23a2fe501c46e710dde2cce4a25e003ef9dc0041d69456bdbc944f4cdb5d0ab"
+        "content_hash": "sha256:6577ae62dba52c72dab84911edb9c9fdf9c35d212cae903effb1cb56a25237f7"
       },
       {
         "check": "present",
@@ -66,7 +66,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/reset.py",
         "passed": true,
-        "content_hash": "sha256:c008e0845cd8cc59363d1b55094a4805d2f5285dd3ea6e1a63d6aec58be0cd22"
+        "content_hash": "sha256:bf8be89c9cd382821e384652993a7b98b41f4b9e15c698bb30b3666efa24bd16"
       },
       {
         "check": "present",

@@ -683,9 +683,8 @@ def kickback_subset_justification(corner: str, temp_c: float) -> str:
 
 
 def subset_corner_campaign_reason() -> str:
-    """Why an `offset`/`regen` record may run one PVT point, and why the
-    full ratified PVT corner sweep and Monte Carlo campaign remain open
-    work.
+    """Why an `offset`/`regen` record runs one PVT point rather than the
+    full ratified PVT corner sweep or Monte Carlo campaign.
 
     offset.py and regen.py used to carry byte-identical copies of this
     justification, and both asserted the campaign was waiting on the
@@ -696,37 +695,37 @@ def subset_corner_campaign_reason() -> str:
     new record re-published the claim #246 / PR #258 retired (issue #284;
     that pass swept the string "target-spec table is DRAFT", which shares
     no substring with this wording, which is how both copies survived it).
-    The real open reason is coverage. One helper instead of two copies, so
-    the next wording change cannot leave a straggler behind.
+    One helper instead of two copies, so the next wording change cannot
+    leave a straggler behind.
 
     Issue #486: the #284 restatement then went stale the same way, because
-    it also asserted two project-status facts -- that the Supply/power row
-    had never been measured (false since the #134 schematic campaign) and
-    that T1 sign-off item 5 could not be graded pending #188 (false once
-    #188 closed and `manifests/t1-signoff-report.json` graded it). A record
-    is append-only evidence, so every status fact baked into it is a fact
-    the tree will eventually contradict. What this text keeps is only what
-    is guarded: the ratification state, which
+    it asserted project-status facts -- that the Supply/power row had
+    never been measured (false since the #134 schematic campaign), that T1
+    sign-off item 5 could not be graded pending #188 (false once #188
+    closed and `manifests/t1-signoff-report.json` graded it), and whether
+    aggregate full-corner verification across the repository had finished
+    (a project-wide conclusion a single run cannot establish). A record is
+    append-only evidence, so every unguarded status fact baked into it is
+    a fact the tree will eventually contradict. What this text keeps is
+    what this run itself covered plus the guarded ratification state that
     `TestRatificationProseMatchesReadmeTable` cross-checks against the
-    README table. For everything else it names the two live reports and
-    restates nothing from them.
+    README table; for aggregate measurements and full-corner verification
+    it points at the two live reports without restating their conclusions.
     """
     return (
         "**subset-corner justification**: single-point characterization of "
         "this repo's own design at the stated corner, per issue #24's "
-        "acceptance criteria; a full ratified PVT corner sweep and Monte "
-        "Carlo campaign remain open work -- open on coverage, not on "
-        "ratification: four of the target-spec table's five rows are "
-        "RATIFIED (DR-002: Offset sigma, Input-referred noise, Kickback; "
-        "DR-005: Decision time vs. overdrive) and these drivers already "
-        "grade against those ratified constants, so what remains open is "
-        "Supply/power coverage (the one DRAFT/OPEN row -- no ratified "
-        "bound; the energy-per-decision measurements are in "
-        "`sim/characterization-report.md`) and the full-corner coverage "
-        "T1 sign-off item 5 (full corner verification vs a ratified spec) "
-        "requires, which is still incomplete -- that item's grade and its "
-        "declared gaps are in `manifests/t1-signoff-report.json`, not "
-        "restated here"
+        "acceptance criteria; this run covers only that single PVT point, "
+        "not a full ratified PVT corner sweep or Monte Carlo campaign: "
+        "four of the target-spec table's five rows are RATIFIED (DR-002: "
+        "Offset sigma, Input-referred noise, Kickback; DR-005: Decision "
+        "time vs. overdrive) and these drivers grade against those "
+        "ratified constants, excluding Supply/power coverage (the one "
+        "DRAFT/OPEN row -- no ratified bound; the energy-per-decision "
+        "measurements are in `sim/characterization-report.md`). See "
+        "`manifests/t1-signoff-report.json`, T1 sign-off item 5 (full "
+        "corner verification vs a ratified spec), for full-corner "
+        "verification"
     )
 
 

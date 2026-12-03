@@ -986,22 +986,24 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
     and `sim/` records are append-only evidence: every new record
     re-published the claim #246 / PR #258 retired (that pass swept the
     string "target-spec table is DRAFT", which shares no substring with
-    these wordings, so all three sites survived it). The restatement keeps
-    "remains open work" -- the campaign is still open -- and re-cuts
-    only the reason: coverage, not ratification.
+    these wordings, so all three sites survived it).
 
-    Issue #486 retired two further status claims from the same clauses,
-    each true when written and false by the time the next record re-published
-    it: Supply/power having "no measurement" (the #134 schematic campaign
-    has measured energy per decision at every graded PVT point) and T1
-    sign-off item 5 "not being gradeable yet (issue #188)" (#188 closed;
-    `manifests/t1-signoff-report.json` now grades that item). A record is
-    append-only evidence, so the fix is not a reworded status but no status
-    at all: the live writers keep the ratification state -- which
-    `TestRatificationProseMatchesReadmeTable` cross-checks against the
-    README table -- and point at the characterization and sign-off reports
-    for everything else. `STALE_CLAIM_RE` keeps the retired claims out of
-    every live module the way `RETIRED_CLAIM_RE` keeps out the #284 one."""
+    Issue #486 retired the unguarded project-status claims from the same
+    clauses, each true when written and false once project evidence moved
+    on: Supply/power having "no measurement" (the #134 schematic campaign
+    measured energy per decision at every graded PVT point), T1 sign-off
+    item 5 "not being gradeable yet (issue #188)" (#188 closed;
+    `manifests/t1-signoff-report.json` now grades that item), and project-
+    wide assertions that full-corner verification or the PVT/Monte Carlo
+    campaign is incomplete or open work (a conclusion a single offset,
+    regeneration, or reset run cannot establish). A record is append-only
+    evidence, so the fix is no unguarded project status at all: the live
+    writers describe what the run itself covered, keep the ratification
+    state -- which `TestRatificationProseMatchesReadmeTable` cross-checks
+    against the README table -- and point at the characterization and
+    sign-off reports for aggregate results. `STALE_CLAIM_RE` keeps those
+    project-status claims out of every live module the way
+    `RETIRED_CLAIM_RE` keeps out the #284 one."""
 
     RETIRED_CLAIM_RE = re.compile(
         r"blocked on (the top-level README )?target-spec"
@@ -1013,14 +1015,27 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
         r"no measurement"
         r"|not being gradeable"
         r"|issue #188"
+        r"|still incomplete"
+        r"|remains? open work"
+        r"|what remains open"
+        r"|declared gaps?"
+        r"|partial_coverage"
+        r"|\bunmet\b"
     )
 
     # The two live reports a subset-corner justification refers a reader to
     # instead of restating their content (repo-relative paths, as the record
-    # text spells them).
+    # text spells them), and the exact sign-off pointer all three writers
+    # emit for aggregate full-corner verification.
     LIVE_REPORTS = (
         "sim/characterization-report.md",
         "manifests/t1-signoff-report.json",
+    )
+
+    FULL_CORNER_POINTER = (
+        "See `manifests/t1-signoff-report.json`, T1 sign-off item 5 "
+        "(full corner verification vs a ratified spec), for full-corner "
+        "verification"
     )
 
     @staticmethod
@@ -1056,34 +1071,40 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
     def test_helper_restates_reason_without_retired_claim(self):
         text = " ".join(cd_run.subset_corner_campaign_reason().split())
         self.assertNotRegex(text, self.RETIRED_CLAIM_RE)
-        # ...and still says the campaign remains open work ("remains open
-        # work" must survive every edit: the campaign is still open).
-        self.assertIn("remain open work", text)
-        # the correct reason, and only that: coverage, not ratification
+        self.assertIn(
+            "this run covers only that single PVT point, not a full ratified "
+            "PVT corner sweep or Monte Carlo campaign",
+            text,
+        )
         self.assertIn("Supply/power", text)
         self.assertIn("no ratified bound", text)
-        self.assertIn("item 5", text)
-        # issue #486: neither stale status claim survives, and the record
-        # refers to the two live reports rather than restating their status.
+        self.assertIn(self.FULL_CORNER_POINTER, text)
+        # issue #486: no unguarded project-status claim survives, and the
+        # record points to the two live reports for aggregate results.
         self.assertNotRegex(text, self.STALE_CLAIM_RE)
         for report in self.LIVE_REPORTS:
             self.assertIn(report, text)
 
     def test_stale_claim_regex_bites_on_the_retired_wording(self):
         """Negative control for the scan below: `STALE_CLAIM_RE` matches
-        the pre-#486 wording, quoted here from the affected revision (both
-        the shared helper's and reset.py's clause), so a green
-        `test_no_live_module_reintroduces_the_stale_claims` cannot be a
-        regex that matches nothing."""
+        both the pre-#486 wording and the unguarded project-wide completion
+        claims ("still incomplete", "remains open work", "declared gaps"),
+        so a green `test_no_live_module_reintroduces_the_stale_claims`
+        cannot be a regex that matches nothing."""
         for retired in (
             "Supply/power coverage (the one DRAFT/OPEN row -- no ratified "
-            "bound and no measurement yet) and T1 sign-off item 5 (full "
-            "corner verification vs a ratified spec) not being gradeable "
-            "yet (issue #188; see issue #3 item 5)",
-            "the target-spec table's Supply/power row is still DRAFT/OPEN: "
-            "no ratified bound and no measurement) and on T1 sign-off item "
-            "5 (full corner verification vs a ratified spec) not being "
-            "gradeable yet (issue #188), not on ratification",
+            "bound and no measurement yet)",
+            "T1 sign-off item 5 (full corner verification vs a ratified "
+            "spec) not being gradeable yet (issue #188; see issue #3 item 5)",
+            "a full ratified PVT corner sweep and Monte Carlo campaign "
+            "remain open work",
+            "it is not the full ratified PVT matrix, which remains open work",
+            "so what remains open is Supply/power coverage",
+            "and the full-corner coverage T1 sign-off item 5 (full corner "
+            "verification vs a ratified spec) requires, which is still "
+            "incomplete",
+            "that item's grade and its declared gaps are in "
+            "`manifests/t1-signoff-report.json`",
         ):
             self.assertRegex(retired, self.STALE_CLAIM_RE)
 
@@ -1105,7 +1126,13 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
             "reset.py's subset-corner justification moved or vanished",
         )
         self.assertNotRegex(clause[0], self.RETIRED_CLAIM_RE)
-        self.assertIn("remains open work", clause[0])
+        self.assertNotRegex(clause[0], self.STALE_CLAIM_RE)
+        self.assertIn(
+            "this run covers those sampled corners rather than the full "
+            "ratified PVT matrix",
+            clause[0],
+        )
+        self.assertIn(self.FULL_CORNER_POINTER, clause[0])
 
     def test_no_live_module_reintroduces_the_retired_claim(self):
         for path in sorted((SIM_DIR / "comparator-decision").glob("*.py")):
@@ -1125,12 +1152,13 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
     `offset.write_offset_bisect_evidence`, `regen.write_regen_evidence`,
     `reset.write_reset_evidence` -- with the record plumbing mocked out,
     and holds each line to three properties: it names the points that were
-    really sampled, it keeps the subset-corner rationale (the campaign
-    "remains open work", and reset's own reason for spanning both
-    temperature extremes against both process skews), and it carries
-    neither stale power / sign-off claim, pointing at the two live reports
-    instead. A writer that stopped calling the helper, or wrapped it in a
-    stale clause of its own, fails here rather than in the next record."""
+    really sampled and what the run itself covered, it keeps reset's own
+    reason for spanning both temperature extremes against both process
+    skews and the guarded ratification wording, and it carries no unguarded
+    project-wide power or sign-off status claim, pointing at the two live
+    reports instead. A writer that stopped calling the helper, or wrapped
+    it in a stale clause of its own, fails here rather than in the next
+    record."""
 
     def setUp(self):
         cd_run.set_dut_provenance("schematic")
@@ -1186,9 +1214,9 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
     def _assert_rationale_without_stale_claims(self, line):
         guard = TestSubsetCornerCampaignReason
         self.assertIn("subset-corner justification", line)
-        self.assertRegex(line, r"remains? open work")
         self.assertNotRegex(line, guard.STALE_CLAIM_RE)
         self.assertNotRegex(line, guard.RETIRED_CLAIM_RE)
+        self.assertIn(guard.FULL_CORNER_POINTER, line)
         for report in guard.LIVE_REPORTS:
             self.assertIn(report, line)
 
@@ -1210,6 +1238,11 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
                 "**subset-corner justification**: single-point "
                 "characterization"),
             line)
+        self.assertIn(
+            "this run covers only that single PVT point, not a full ratified "
+            "PVT corner sweep or Monte Carlo campaign",
+            line,
+        )
         self._assert_rationale_without_stale_claims(line)
 
     def test_regen_record_names_its_point(self):
@@ -1225,6 +1258,11 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
                 "**subset-corner justification**: single-point "
                 "characterization"),
             line)
+        self.assertIn(
+            "this run covers only that single PVT point, not a full ratified "
+            "PVT corner sweep or Monte Carlo campaign",
+            line,
+        )
         self._assert_rationale_without_stale_claims(line)
 
     def test_reset_record_names_its_points_and_keeps_its_own_reason(self):
@@ -1242,6 +1280,11 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
         self.assertIn(
             "deliberately spans both temperature extremes against both the "
             "slow and the fast process skew, plus the nominal point", line)
+        self.assertIn(
+            "this run covers those sampled corners rather than the full "
+            "ratified PVT matrix",
+            line,
+        )
         self._assert_rationale_without_stale_claims(line)
 
     def test_the_referenced_reports_exist_and_item_5_is_real(self):
