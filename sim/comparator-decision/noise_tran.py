@@ -209,6 +209,14 @@ def _run_many_ts_retry(builds, scratch_dir: Path, workers: int = 1) -> dict[str,
     return results
 
 
+def per_side_rms_from_differential(differential_rms_v: float) -> float:
+    """Per-side RMS for an equal, independent TRNOISE pair whose differential
+    variance equals the stage's differential AC anchor:
+    Var(n_p - n_n) = Var(n_p) + Var(n_n) = 2 * sigma_side^2 = sigma_diff^2,
+    so sigma_side = sigma_diff / sqrt(2) (issue #503)."""
+    return differential_rms_v / math.sqrt(2.0)
+
+
 def _trnoise_calibration_deck(na: float, ts: float) -> str:
     """Measure the actual injected time-domain std of a TRNOISE(na, ts, 0, 0)
     source on this ngspice build -- ngspice's manual states the parameter
@@ -231,6 +239,51 @@ def _trnoise_calibration_deck(na: float, ts: float) -> str:
         ".endc",
         ".end",
     ]) + "\n"
+
+
+def _trnoise_pair_calibration_deck(na: float, ts: float) -> str:
+    """Verify both per-side and DIFFERENTIAL RMS of an equal, independent
+    pair of TRNOISE(na, ts, 0, 0) sources directly in ngspice (issue #503).
+
+    Two independent sources drive 1-ohm resistors onto n1 and n2; ngspice
+    reports std(v(n1)), std(v(n2)), std(v(n1) - v(n2)), and their sample
+    correlation so each pair's achieved differential RMS is measured rather
+    than assumed from a single-source run."""
+    npts = 100000
+    return "\n".join([
+        f"* trnoise pair injection calibration -- na={na} ts={ts}",
+        ".options rndseed=41",
+        f"V1 n1 0 DC 0 TRNOISE({na:g} {ts:g} 0 0)",
+        f"V2 n2 0 DC 0 TRNOISE({na:g} {ts:g} 0 0)",
+        "R1 n1 0 1",
+        "R2 n2 0 1",
+        ".control",
+        f"tran {ts:g} {npts * ts:g}",
+        "let m1 = mean(v(n1))",
+        "let m2 = mean(v(n2))",
+        "let s1 = sqrt(mean((v(n1)-m1)*(v(n1)-m1)))",
+        "let s2 = sqrt(mean((v(n2)-m2)*(v(n2)-m2)))",
+        "let d = v(n1) - v(n2)",
+        "let md = mean(d)",
+        "let sd = sqrt(mean((d-md)*(d-md)))",
+        "let corr = mean((v(n1)-m1)*(v(n2)-m2))/(s1*s2)",
+        "echo cal_std_p=$&s1",
+        "echo cal_std_n=$&s2",
+        "echo cal_std_diff=$&sd",
+        "echo cal_corr=$&corr",
+        ".endc",
+        ".end",
+    ]) + "\n"
+
+
+def _parse_pair_calibration_log(log_text: str) -> dict[str, float]:
+    out: dict[str, float] = {}
+    for line in log_text.splitlines():
+        s = line.strip()
+        for key in ("cal_std_p", "cal_std_n", "cal_std_diff", "cal_corr"):
+            if s.startswith(f"{key}="):
+                out[key] = float(s.split("=", 1)[1].strip())
+    return out
 
 
 def run_trnoise_calibration(quiet: bool = False) -> float:
@@ -317,22 +370,41 @@ def _noise_tran_dut_block() -> list[str]:
 
 def _latch_noise_deck(
     info: pdk.PdkInfo, corner: str, temp_c: float, gate_cm_v: float, cl_ff: float,
+    *, drive: str = "balanced",
 ) -> str:
-    """AC `.noise` deck for the latch front-end's gate-referred noise (stage
-    2 above): steering pair + strong tail re-emitted verbatim from the
-    committed fragment (gates moved to driven nodes), linearized at the
-    preamp's own static output common mode with CLKT at VDD."""
+    """AC `.noise` deck for the latch front-end's differential gate-referred
+    noise (stage 2 above): steering pair + strong tail re-emitted verbatim
+    from the committed fragment (gates on driven nodes), linearized at the
+    preamp's own static output common mode with CLKT at VDD. Uses a balanced
+    +0.5/-0.5 differential reference (`Vdiff` AC 1) by default (issue #503),
+    matching `_noise_deck` so `inoise_total` is directly the differential
+    gate-referred rms."""
+    if drive not in ("balanced", "single-ended"):
+        raise ValueError(f"unknown latch AC noise drive {drive!r}")
     block, (gate_p, gate_n) = _latch_front_end_block()
+    if drive == "balanced":
+        stim_lines = [
+            "Vdiff VDIFF 0 dc 0 AC 1",
+            "Vcm VCM_NODE 0 dc {vcmo}",
+            f"Evstp {gate_p} VCM_NODE VDIFF 0 0.5",
+            f"Evstn {gate_n} VCM_NODE VDIFF 0 -0.5",
+        ]
+        ref_src = "Vdiff"
+    else:
+        stim_lines = [
+            f"Vstp {gate_p} 0 dc {{vcmo}} AC 1",
+            f"Vstn {gate_n} 0 dc {{vcmo}}",
+        ]
+        ref_src = "Vstp"
     return "\n".join([
         *_deck_preamble(
             info, corner, temp_c,
             f"* comparator-decision latch front-end gate-referred noise -- "
-            f"corner={corner} temp={temp_c}C gate_cm={gate_cm_v:.4f}V (issue #41)",
+            f"corner={corner} temp={temp_c}C gate_cm={gate_cm_v:.4f}V drive={drive} (issues #41, #503)",
             params=f" vcmo = {gate_cm_v:.6f}",
         ),
         "Vclkfix CLKT 0 dc {vdd_val}",
-        f"Vstp {gate_p} 0 dc {{vcmo}} AC 1",
-        f"Vstn {gate_n} 0 dc {{vcmo}}",
+        *stim_lines,
         "",
         "* steering pair + strong tail, verbatim device lines (gates on the",
         "* driven GST_* nodes -- the same node-replacement helper the reset",
@@ -349,7 +421,7 @@ def _latch_noise_deck(
         "* noiseless loads: ideal inductors DC-bias the drains at VDD while",
         f"* presenting their band as open; shunt caps ({cl_ff:g}fF) shape only",
         "* onoise's bandwidth -- caps are noiseless, so inoise_total (the",
-        "* gate-referred figure) is load-insensitive (verified 5f-40fF).",
+        "* differential gate-referred figure) is load-insensitive (verified 5f-40fF).",
         "Lp OUTP VDD 1",
         "Ln OUTN VDD 1",
         f"Cp OUTP 0 {cl_ff:g}f",
@@ -359,7 +431,7 @@ def _latch_noise_deck(
         "option sparse",
         "op",
         "print v(TAIL2) v(OUTP) v(OUTN)",
-        f"noise v(OUTP,OUTN) Vstp dec 20 {NOISE_FSTART_HZ:g} {NOISE_FSTOP_HZ:g} 20",
+        f"noise v(OUTP,OUTN) {ref_src} dec 20 {NOISE_FSTART_HZ:g} {NOISE_FSTOP_HZ:g} 20",
         "print inoise_total onoise_total",
         ".endc",
         ".end",
@@ -368,39 +440,45 @@ def _latch_noise_deck(
 
 @dataclass
 class LatchNoiseResult:
-    gate_rms_v: float
+    gate_differential_rms_v: float
     op_tail2_v: float
     log_text: str
     corner: str
     temp_c: float
     gate_cm_v: float
     cl_ff: float
+    onoise_rms_v: float = float("nan")
+    drive: str = "balanced"
 
 
 def run_latch_noise(
     corner: str = "tt", temp_c: float = 27.0, gate_cm_v: float = 1.18,
     cl_ff: float = LATCH_NOISE_CL_FF, quiet: bool = False,
+    *, drive: str = "balanced",
 ) -> LatchNoiseResult:
     info = pdk.resolve_or_raise()
     with tempfile.TemporaryDirectory(prefix="comparator-decision-lnoise-") as scratch:
         scratch_dir = Path(scratch)
-        deck = _latch_noise_deck(info, corner, temp_c, gate_cm_v, cl_ff)
+        deck = _latch_noise_deck(info, corner, temp_c, gate_cm_v, cl_ff, drive=drive)
         log_text = _shared._run(deck, scratch_dir, "latch_noise")
-    op_tail2 = gate_rms = float("nan")
+    op_tail2 = gate_rms = onoise = float("nan")
     for line in log_text.splitlines():
         s = line.strip()
         if s.startswith("v(tail2)"):
             op_tail2 = float(s.split("=")[1])
         elif s.startswith("inoise_total"):
             gate_rms = float(s.split("=")[1])
+        elif s.startswith("onoise_total"):
+            onoise = float(s.split("=")[1])
     if not quiet:
         print(
-            f"  latch front-end (gate-referred, {corner}/{temp_c}C): "
-            f"inoise_total = {gate_rms * 1000:.4f} mV rms (op TAIL2={op_tail2:.4f}V)"
+            f"  latch front-end (differential gate-referred, {drive} drive, {corner}/{temp_c}C): "
+            f"inoise_total = {gate_rms * 1000:.6f} mV rms (op TAIL2={op_tail2:.4f}V)"
         )
     return LatchNoiseResult(
-        gate_rms_v=gate_rms, op_tail2_v=op_tail2, log_text=log_text,
+        gate_differential_rms_v=gate_rms, op_tail2_v=op_tail2, log_text=log_text,
         corner=corner, temp_c=temp_c, gate_cm_v=gate_cm_v, cl_ff=cl_ff,
+        onoise_rms_v=onoise, drive=drive,
     )
 
 
@@ -529,11 +607,13 @@ class NoiseTranResult:
     na_gate: float
     cal_achieved_input_rms_v: float
     cal_achieved_gate_rms_v: float
+    cal_achieved_input_diff_rms_v: float
+    cal_achieved_gate_diff_rms_v: float
     gain_v_per_v: float
     gain_cal_points: list[tuple[float, float]]
     pickoff_diffs: list[float]          # v(OUTP)-v(OUTN) at pick-off, per seed
     sigma_pickoff_mv: float
-    sigma_pickoff_ci95_mv: tuple[float, float]
+    sigma_pickoff_ci90_mv: tuple[float, float]
     decision_points: list[dict]         # per |vod| point: {v_mv, plus_ones, minus_ones, unresolved, m}
     sigma_decision_mv: float            # inverse-variance-weighted mean over pairs
     logs: dict[str, str] = field(default_factory=dict)
@@ -591,7 +671,12 @@ class NoiseTranResult:
 # resumed chunk reuses the identical injection amplitudes rather than
 # re-deriving them, and the record's netlist snapshot (built from `na_input`
 # / `na_gate`) is bit-identical to the unchunked one's.
-NOISE_TRAN_CAMPAIGN_SCHEMA = 1
+# Schema 2 (issue #503): per-side TRNOISE amplitudes are derived as
+# differential_rms / sqrt(2) from balanced-drive AC anchors for both preamp
+# inputs and steering gates, so a resumed run can never combine schema-1
+# (un-divided) decks with schema-2 decks.
+NOISE_TRAN_CAMPAIGN_SCHEMA = 2
+INJECTION_NORMALIZATION = "diff_over_sqrt2_per_side"
 NOISE_TRAN_INCOMPLETE_EXIT = 3
 
 
@@ -694,6 +779,7 @@ def run_noise_tran(
             "seeds_per_point": int(seeds_per_point),
             "dut": dut_provenance(),
             "netlist_sha256": evidence.sha256_file(_dut_fragment()),
+            "injection_normalization": INJECTION_NORMALIZATION,
         },
         chunk_decks=chunk_decks, chunk_seconds=chunk_seconds, quiet=quiet,
     )
@@ -705,45 +791,74 @@ def run_noise_tran(
         # --- AC / calibration preamble (stages 1-3 + the injection-rms
         # verification decks). Persisted as ONE unit: it is what fixes the
         # injected amplitudes, so a resumed chunk MUST reuse it verbatim
-        # rather than re-derive it, and the three logs a record embeds come
+        # rather than re-derive it, and the four logs a record embeds come
         # from here.
         preamble = campaign.load_preamble()
+        if preamble is not _shared._MISSING:
+            if preamble.get("injection_normalization") != INJECTION_NORMALIZATION:
+                raise RuntimeError(
+                    f"--resume-dir {campaign.root} holds a preamble from a DIFFERENT "
+                    f"injection normalization ({preamble.get('injection_normalization')!r} "
+                    f"vs {INJECTION_NORMALIZATION!r}) -- use a fresh --resume-dir"
+                )
         if preamble is _shared._MISSING:
-            # Stage 1: preamp input-referred rms + its op point (gate CM for stage 2).
+            # Stage 1: preamp differential input-referred rms + its op point (gate CM for stage 2).
             preamp = noise.run_noise(corner=corner, temp_c=temp_c, quiet=quiet)
-            # Stage 2: latch front-end gate-referred rms, biased at the preamp's own CM.
+            logs["preamp_noise"] = preamp.log_text
+            # Stage 2: latch front-end differential gate-referred rms, biased at the preamp's own CM.
             gate_cm = preamp.op_outp1_v
             latch = run_latch_noise(corner=corner, temp_c=temp_c, gate_cm_v=gate_cm, quiet=quiet)
             logs["latch_noise"] = latch.log_text
-            # Stage 3: calibrate TRNOISE std-per-na, then scale the two amplitudes.
+            # Stage 3: calibrate TRNOISE std-per-na, then derive independent per-side
+            # amplitudes so each pair's differential variance equals its AC anchor:
+            # Var(n_p - n_n) = 2 * sigma_side^2 = sigma_diff^2 -> sigma_side = sigma_diff / sqrt(2).
             factor = run_trnoise_calibration(quiet=quiet)
-            na_input = preamp.single_ended_rms_v / factor
-            na_gate = latch.gate_rms_v / factor
+            target_input_side_v = per_side_rms_from_differential(preamp.differential_rms_v)
+            target_gate_side_v = per_side_rms_from_differential(latch.gate_differential_rms_v)
+            na_input = target_input_side_v / factor
+            na_gate = target_gate_side_v / factor
             if not quiet:
                 print(
-                    f"  injection amplitudes: input na={na_input:g}V "
-                    f"(target {preamp.single_ended_rms_v * 1000:.4f} mV rms/side), "
-                    f"gate na={na_gate:g}V (target {latch.gate_rms_v * 1000:.4f} mV rms/side)"
+                    f"  injection amplitudes (per-side = diff / sqrt(2)): "
+                    f"input na={na_input:g}V (target {target_input_side_v * 1000:.4f} mV/side -> "
+                    f"{preamp.differential_rms_v * 1000:.4f} mV diff), "
+                    f"gate na={na_gate:g}V (target {target_gate_side_v * 1000:.4f} mV/side -> "
+                    f"{latch.gate_differential_rms_v * 1000:.4f} mV diff)"
                 )
-            # Injection-rms verification decks: the same trnoise sources into a
-            # 1-ohm load, one for each amplitude, so the record can state
-            # achieved-vs-target injection rms directly.
+            # Pair injection-rms verification decks: two independent trnoise
+            # sources into 1-ohm loads, one pair per amplitude, measuring both
+            # per-side std and achieved differential std(v(n1)-v(n2)) directly.
             for tag, na in (("input", na_input), ("gate", na_gate)):
-                cal_log = _trnoise_calibration_deck(na, NOISE_TRAN_TS)
-                vlog = _shared._run(cal_log, scratch_dir, f"injcal_{tag}")
+                cal_deck = _trnoise_pair_calibration_deck(na, NOISE_TRAN_TS)
+                vlog = _shared._run(cal_deck, scratch_dir, f"injcal_{tag}")
                 logs[f"injcal_{tag}"] = vlog
-            achieved = {}
+            achieved: dict[str, float] = {}
+            achieved_diff: dict[str, float] = {}
             for tag in ("input", "gate"):
-                for line in logs[f"injcal_{tag}"].splitlines():
-                    if line.strip().startswith("cal_std="):
-                        achieved[tag] = float(line.split("=")[1].strip())
+                parsed = _parse_pair_calibration_log(logs[f"injcal_{tag}"])
+                if "cal_std_p" in parsed and "cal_std_n" in parsed:
+                    achieved[tag] = 0.5 * (parsed["cal_std_p"] + parsed["cal_std_n"])
+                elif "cal_std_p" in parsed:
+                    achieved[tag] = parsed["cal_std_p"]
+                if "cal_std_diff" in parsed:
+                    achieved_diff[tag] = parsed["cal_std_diff"]
+            if not quiet:
+                print(
+                    f"  pair calibration achieved diff: "
+                    f"input {achieved_diff.get('input', float('nan')) * 1000:.4f} mV "
+                    f"(target {preamp.differential_rms_v * 1000:.4f} mV), "
+                    f"gate {achieved_diff.get('gate', float('nan')) * 1000:.4f} mV "
+                    f"(target {latch.gate_differential_rms_v * 1000:.4f} mV)"
+                )
             campaign.store_preamble({
+                "injection_normalization": INJECTION_NORMALIZATION,
                 "preamp": dataclasses.asdict(preamp),
                 "latch": dataclasses.asdict(latch),
                 "trnoise_factor": factor,
                 "na_input": na_input,
                 "na_gate": na_gate,
                 "achieved": achieved,
+                "achieved_diff": achieved_diff,
                 "logs": {k: v for k, v in logs.items()},
             })
         else:
@@ -753,6 +868,7 @@ def run_noise_tran(
             na_input = preamble["na_input"]
             na_gate = preamble["na_gate"]
             achieved = preamble["achieved"]
+            achieved_diff = preamble["achieved_diff"]
             logs.update(preamble["logs"])
             if not quiet:
                 print(
@@ -814,9 +930,9 @@ def run_noise_tran(
         sigma_pickoff_v = (
             statistics.pstdev([d / gain for d in pickoff_diffs]) if n_pickoff > 1 else float("nan")
         )
-        # Bootstrap 95% CI on the input-referred sigma (normal-approx SE is
-        # available in closed form; bootstrap also captures the small-sample
-        # skew -- 1000 resamples, stdlib random).
+        # Central 90% bootstrap interval on the input-referred sigma: order
+        # statistics 50 and 950 of 1,000 resamples (0-based indices 49 and 949,
+        # 5th and 95th percentiles -- stdlib random; issue #503).
         import random as _random
         rng = _random.Random(20260922)
         referred = [d / gain for d in pickoff_diffs]
@@ -829,7 +945,8 @@ def run_noise_tran(
         if not quiet:
             print(
                 f"  pick-off MC: N={n_pickoff} -> sigma_in = {sigma_pickoff_v * 1000:.4f} mV "
-                f"(95% CI [{ci[0]:.4f}, {ci[1]:.4f}] mV)"
+                f"(central 90% bootstrap interval [{ci[0]:.4f}, {ci[1]:.4f}] mV; "
+                f"order statistics 50 and 950 of 1,000)"
             )
 
         # Statistic (b): decision-transition cross-check at +/-k*sigma_hat.
@@ -920,10 +1037,12 @@ def run_noise_tran(
         trnoise_factor=factor, na_input=na_input, na_gate=na_gate,
         cal_achieved_input_rms_v=achieved.get("input", float("nan")),
         cal_achieved_gate_rms_v=achieved.get("gate", float("nan")),
+        cal_achieved_input_diff_rms_v=achieved_diff.get("input", float("nan")),
+        cal_achieved_gate_diff_rms_v=achieved_diff.get("gate", float("nan")),
         gain_v_per_v=gain, gain_cal_points=gain_cal_points,
         pickoff_diffs=pickoff_diffs,
         sigma_pickoff_mv=sigma_pickoff_v * 1000,
-        sigma_pickoff_ci95_mv=ci,
+        sigma_pickoff_ci90_mv=ci,
         decision_points=decision_points,
         sigma_decision_mv=sigma_decision,
         logs=logs,
@@ -1009,9 +1128,9 @@ def two_statistics_line(result: NoiseTranResult) -> str:
         f"- **Two statistics, one claim**: (a) pick-off MC at Vindiff=0, "
         f"N={len(result.pickoff_diffs)} seeds, gain "
         f"{result.gain_v_per_v:.4f} V/V -> input-referred sigma "
-        f"**{result.sigma_pickoff_mv:.4f} mV** (95% CI "
-        f"[{result.sigma_pickoff_ci95_mv[0]:.4f}, "
-        f"{result.sigma_pickoff_ci95_mv[1]:.4f}] mV)"
+        f"**{result.sigma_pickoff_mv:.4f} mV** (central 90% bootstrap interval "
+        f"[{result.sigma_pickoff_ci90_mv[0]:.4f}, "
+        f"{result.sigma_pickoff_ci90_mv[1]:.4f}] mV; order statistics 50 and 950 of 1,000)"
     )
     if result.sigma_decision_mv == result.sigma_decision_mv:
         seeds = result.decision_points[0]["m"] if result.decision_points else 0
@@ -1019,10 +1138,9 @@ def two_statistics_line(result: NoiseTranResult) -> str:
             f"{head}; (b) decision-transition cross-check at "
             f"+/-{NOISE_TRAN_DECIDE_PAIRS} sigma_hat, {seeds} "
             f"seeds/point -> sigma **{result.sigma_decision_mv:.4f} mV**. "
-            f"(b)'s agreeing with (a) within (b)'s coarser CI is the evidence "
-            f"that the regenerative phase adds no material noise term beyond "
-            f"the injected device noise -- the regeneration-inclusiveness this "
-            f"record exists to establish."
+            f"(b) is reported separately as a decision-threshold cross-check "
+            f"of the same injected-source transient model (which omits "
+            f"cross-coupled and reset PMOS noise; see Methodology)."
         )
     return (
         f"{head}. (b) The decision-transition cross-check is NOT MEASURABLE at "
@@ -1046,31 +1164,40 @@ def write_noise_tran_evidence(
             result.na_input, result.na_gate, "noise_tran_pickoff",
         ),
     )
-    for name in ("latch_noise", "injcal_input", "injcal_gate"):
+    for name in ("preamp_noise", "latch_noise", "injcal_input", "injcal_gate"):
         if name in result.logs:
             evidence.write_new_text(runs_dir / f"{name}.log", result.logs[name])
+
+    target_input_side_v = per_side_rms_from_differential(result.preamp.differential_rms_v)
+    target_gate_side_v = per_side_rms_from_differential(result.latch.gate_differential_rms_v)
 
     lines: list[str] = []
     a = lines.append
     lines += _record_header(record_id)
     a(f"- **Corner matrix run**: process=['{result.corner}'], temperature_c=[{result.temp_c}], supply_v=[{VDD}] (1 point)")
     a(
-        f"- **Noise methodology**: `tran-noise-mc` (issue #41), REGENERATION-"
-        f"INCLUSIVE by equivalent-source injection -- per-side TRNOISE sources "
-        f"at the comparator inputs (preamp input-referred rms from the AC "
-        f"`noise` sub-command: {result.preamp.single_ended_rms_v * 1000:.4f} mV) "
-        f"and in series with the steering gates (latch front-end gate-referred "
-        f"rms from a new steering+tail AC sub-model: {result.latch.gate_rms_v * 1000:.4f} mV, "
+        f"- **Noise methodology**: `tran-noise-mc` (issues #41, #503), clocked "
+        f"equivalent-source injection into the FULL committed fragment -- "
+        f"independent equal per-side TRNOISE sources at the comparator inputs "
+        f"(balanced-drive preamp AC diff anchor: {result.preamp.differential_rms_v * 1000:.4f} mV rms; "
+        f"per-side target diff/sqrt(2) = {target_input_side_v * 1000:.4f} mV rms/side) "
+        f"and in series with the steering gates (balanced-drive steering+tail AC diff anchor: "
+        f"{result.latch.gate_differential_rms_v * 1000:.4f} mV rms; "
+        f"per-side target diff/sqrt(2) = {target_gate_side_v * 1000:.4f} mV rms/side, "
         f"load-cap insensitivity verified), propagated through the FULL committed "
-        f"fragment's real clocked evaluate trajectory. Injected rms calibrated "
+        f"fragment's real clocked evaluate trajectory. For an equal independent pair "
+        f"Var(n_p - n_n) = 2 * sigma_side^2 = sigma_diff^2. Injected rms calibrated "
         f"empirically against this ngspice build's TRNOISE semantics "
-        f"(std = {result.trnoise_factor:.4f} x na; achieved "
-        f"{result.cal_achieved_input_rms_v * 1000:.4f} mV input / "
-        f"{result.cal_achieved_gate_rms_v * 1000:.4f} mV gate vs the AC targets), "
+        f"(std = {result.trnoise_factor:.4f} x na; pair-calibrated achieved diff "
+        f"{result.cal_achieved_input_diff_rms_v * 1000:.4f} mV input / "
+        f"{result.cal_achieved_gate_diff_rms_v * 1000:.4f} mV gate vs the AC diff targets), "
         f"correlation time {NOISE_TRAN_TS:g}s (~the 1GHz AC band's Nyquist "
-        f"interval). Stated residual omissions: the cross-coupled PMOS pair's "
-        f"noise during exponential separation (divided by the growing "
-        f"regenerative gain) and the reset PMOS (off in evaluate)."
+        f"interval). Modeled noise sources: preamp devices (+ extracted preamp "
+        f"parasitics) and steering pair + latch tail (+ extracted latch front-end "
+        f"parasitics). Stated unmodeled/omitted noise sources: the cross-coupled "
+        f"regenerative PMOS pair (`XM_LATP_P`/`XM_LATP_N`), the reset PMOS pair "
+        f"(`XM_RST_P`/`XM_RST_N`), and clock-shaper devices (`XR_CLKS`/`XM_CLKCAP`) "
+        f"have no injected transient noise sources in this model."
     )
     a(two_statistics_line(result))
     if _shared.dut_provenance() == "extracted":
@@ -1119,32 +1246,34 @@ def write_noise_tran_evidence(
     a("")
     a("## Injection calibration")
     a("")
-    a("| Injected term | AC target (mV rms/side) | achieved (mV rms/side) |")
-    a("|---|---|---|")
+    a("| Injected term | AC diff target (mV rms) | per-side target (diff / sqrt(2), mV rms) | achieved per-side (mV rms) | achieved diff (mV rms) |")
+    a("|---|---|---|---|---|")
     a(
-        f"| preamp, at comparator inputs | {result.preamp.single_ended_rms_v * 1000:.4f} | "
-        f"{result.cal_achieved_input_rms_v * 1000:.4f} |"
+        f"| preamp, at comparator inputs | {result.preamp.differential_rms_v * 1000:.4f} | "
+        f"{target_input_side_v * 1000:.4f} | {result.cal_achieved_input_rms_v * 1000:.4f} | "
+        f"{result.cal_achieved_input_diff_rms_v * 1000:.4f} |"
     )
     a(
-        f"| latch front-end, in series with steering gates | {result.latch.gate_rms_v * 1000:.4f} | "
-        f"{result.cal_achieved_gate_rms_v * 1000:.4f} |"
+        f"| latch front-end, in series with steering gates | {result.latch.gate_differential_rms_v * 1000:.4f} | "
+        f"{target_gate_side_v * 1000:.4f} | {result.cal_achieved_gate_rms_v * 1000:.4f} | "
+        f"{result.cal_achieved_gate_diff_rms_v * 1000:.4f} |"
     )
     a("")
     a("## AC anchors (this corner)")
     a("")
     a("| Quantity | Value |")
     a("|---|---|")
-    a(f"| Preamp single-ended input-referred (AC `noise` sub-command, 1kHz-1GHz) | {result.preamp.single_ended_rms_v * 1000:.4f} mV rms |")
-    a(f"| Latch front-end gate-referred (steering+tail sub-model, same band, gate CM {result.latch.gate_cm_v:.4f}V, op TAIL2 {result.latch.op_tail2_v:.4f}V) | {result.latch.gate_rms_v * 1000:.4f} mV rms |")
+    a(f"| Preamp differential input-referred (AC `noise` sub-command, balanced drive, 1kHz-1GHz) | {result.preamp.differential_rms_v * 1000:.6f} mV rms |")
+    a(f"| Latch front-end differential gate-referred (steering+tail sub-model, balanced drive, same band, gate CM {result.latch.gate_cm_v:.4f}V, op TAIL2 {result.latch.op_tail2_v:.4f}V) | {result.latch.gate_differential_rms_v * 1000:.6f} mV rms |")
     a(f"| Pick-off gain (ideal-device calibration) | {result.gain_v_per_v:.4f} V/V |")
     a("")
     a("## Pick-off Monte Carlo (statistic (a))")
     a("")
-    a("| N | sigma input-referred (mV) | 95% CI (mV) |")
+    a("| N | sigma input-referred (mV) | central 90% bootstrap interval (order statistics 50 and 950 of 1,000, mV) |")
     a("|---|---|---|")
     a(
         f"| {len(result.pickoff_diffs)} | {result.sigma_pickoff_mv:.4f} | "
-        f"[{result.sigma_pickoff_ci95_mv[0]:.4f}, {result.sigma_pickoff_ci95_mv[1]:.4f}] |"
+        f"[{result.sigma_pickoff_ci90_mv[0]:.4f}, {result.sigma_pickoff_ci90_mv[1]:.4f}] |"
     )
     a("")
     a("## Decision-transition cross-check (statistic (b))")
@@ -1180,9 +1309,10 @@ def write_noise_tran_evidence(
         f"- **Ratified bound comparison (DR-002)**: the Input-referred noise "
         f"row is RATIFIED at <= {NOISE_TARGET_MV:g} mV rms differential "
         f"(target) / <= {NOISE_STRETCH_MV:g} mV (stretch). This record's "
-        f"regeneration-inclusive pick-off sigma {diff_rms_pickoff:.4f} mV "
-        f"(differential; the per-side injections are independent, the same "
-        f"convention the sqrt(2) AC estimate uses) "
+        f"clocked pick-off sigma {diff_rms_pickoff:.4f} mV "
+        f"(differential; each equal independent per-side pair is calibrated to "
+        f"diff/sqrt(2) so its differential RMS matches the balanced AC anchor, "
+        f"omitting cross-coupled and reset PMOS noise) "
         f"{'clears' if diff_rms_pickoff <= NOISE_TARGET_MV else 'DOES NOT clear'} the target bound"
         + (
             f" and {'clears' if diff_rms_pickoff <= NOISE_STRETCH_MV else 'DOES NOT yet clear'} "

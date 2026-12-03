@@ -202,7 +202,11 @@ class TestNoiseDeckPreampSubModel(unittest.TestCase):
 
     def test_noise_deck_measures_at_the_preamp_outputs(self):
         deck = cd_run._noise_deck(self.info, "tt", 27.0)
-        self.assertIn("noise v(outp1,outn1) Vinp", deck)
+        self.assertIn("Vdiff VDIFF 0 dc 0 AC 1", deck)
+        self.assertIn(f"Vcm VCM_NODE 0 dc {cd_run.VCM}", deck)
+        self.assertIn("Evinp VINP VCM_NODE VDIFF 0 0.5", deck)
+        self.assertIn("Evinn VINN VCM_NODE VDIFF 0 -0.5", deck)
+        self.assertIn("noise v(outp1,outn1) Vdiff", deck)
         self.assertIn("print v(TAILP) v(OUTP1) v(OUTN1)", deck)
 
 
@@ -281,8 +285,11 @@ class TestLatchNoiseDeck(unittest.TestCase):
     def test_gate_bias_and_noise_analysis_shape(self):
         deck = cd_run._latch_noise_deck(self.info, "tt", 27.0, 1.18, 10.0)
         self.assertIn("vcmo = 1.180000", deck)  # gate CM bias param
-        self.assertIn("dc {vcmo} AC 1", deck)   # input reference source
-        self.assertIn(f"noise v(OUTP,OUTN) Vstp dec 20 "
+        self.assertIn("Vdiff VDIFF 0 dc 0 AC 1", deck)
+        self.assertIn("Vcm VCM_NODE 0 dc {vcmo}", deck)
+        self.assertIn("Evstp GST_P VCM_NODE VDIFF 0 0.5", deck)
+        self.assertIn("Evstn GST_N VCM_NODE VDIFF 0 -0.5", deck)
+        self.assertIn(f"noise v(OUTP,OUTN) Vdiff dec 20 "
                       f"{cd_run.NOISE_FSTART_HZ:g} {cd_run.NOISE_FSTOP_HZ:g}", deck)
 
 
@@ -510,8 +517,8 @@ class TestDutProvenance(unittest.TestCase):
         cd_run.set_dut_provenance("extracted")
         deck = cd_run._noise_deck(self.info, "tt", 27.0)
         self.assertIn(cd_run.PEX_PREAMP_FRAGMENT.read_text(), deck)
-        # Same loop break, same probe as the schematic sub-model.
-        self.assertIn("noise v(outp1,outn1) Vinp", deck)
+        # Same loop break, same balanced differential probe as the schematic sub-model.
+        self.assertIn("noise v(outp1,outn1) Vdiff", deck)
         for absent in ("XM_STN_P", "XM_STN_N", "XM_TAIL2",
                        "XM_LATP_P", "XM_LATP_N", "XM_RST_P", "XM_RST_N",
                        "XR_CLKS", "XM_CLKCAP"):
@@ -520,9 +527,9 @@ class TestDutProvenance(unittest.TestCase):
     def test_extracted_noise_record_preserves_both_output_voltages_and_tool_pin(self):
         cd_run.set_dut_provenance("extracted")
         result = cd_run.noise.NoiseResult(
-            single_ended_rms_v=0.00046, differential_rms_v=0.00065,
+            differential_rms_v=0.00046,
             op_tailp_v=0.18, op_outp1_v=1.203299, op_outn1_v=1.208241,
-            log_text="", corner="ff", temp_c=125.0,
+            log_text="", corner="ff", temp_c=125.0, onoise_rms_v=0.0012,
         )
         with tempfile.TemporaryDirectory() as scratch:
             runs = Path(scratch)
@@ -714,15 +721,15 @@ class TestPostLayoutTerminalMoves(unittest.TestCase):
         # extracted leg resistance between the drive and the channel.
         self.assertIn("R_OUTP1__t4_OUTP1", deck)
         self.assertIn("R_OUTN1__t4_OUTN1", deck)
-        self.assertIn("Vstp OUTP1 0 dc", deck)
-        self.assertIn("Vstn OUTN1 0 dc", deck)
+        self.assertIn("Evstp OUTP1 VCM_NODE VDIFF 0 0.5", deck)
+        self.assertIn("Evstn OUTN1 VCM_NODE VDIFF 0 -0.5", deck)
         self.assertNotIn("GST_P", deck)
 
     def test_schematic_latch_sub_model_still_drives_the_gst_nodes(self):
         cd_run.set_dut_provenance("schematic")
         deck = cd_run._latch_noise_deck(self.info, "tt", 27.0, 1.18, 10.0)
-        self.assertIn("Vstp GST_P 0 dc", deck)
-        self.assertIn("Vstn GST_N 0 dc", deck)
+        self.assertIn("Evstp GST_P VCM_NODE VDIFF 0 0.5", deck)
+        self.assertIn("Evstn GST_N VCM_NODE VDIFF 0 -0.5", deck)
 
 
 class TestDegenerateCrossCheckReason(unittest.TestCase):
@@ -769,9 +776,11 @@ class TestDegenerateCrossCheckReason(unittest.TestCase):
             corner="tt", temp_c=27.0, preamp=None, latch=None,
             trnoise_factor=0.86, na_input=5.4e-4, na_gate=3.6e-4,
             cal_achieved_input_rms_v=4.66e-4, cal_achieved_gate_rms_v=3.1e-4,
+            cal_achieved_input_diff_rms_v=4.66e-4 * math.sqrt(2.0),
+            cal_achieved_gate_diff_rms_v=3.1e-4 * math.sqrt(2.0),
             gain_v_per_v=30.46, gain_cal_points=[],
             pickoff_diffs=[0.0] * 64, sigma_pickoff_mv=0.1506,
-            sigma_pickoff_ci95_mv=(0.1294, 0.1678),
+            sigma_pickoff_ci90_mv=(0.1294, 0.1678),
             decision_points=points, sigma_decision_mv=sigma_decision_mv,
         )
 
@@ -1005,8 +1014,24 @@ class _FakeNgspiceDecks:
 
     def __call__(self, deck_text: str, scratch_dir: Path, log_name: str) -> str:
         self.calls.append(log_name)
-        if log_name.startswith(("injcal", "trncal")):
+        if log_name.startswith("trncal"):
             return "cal_std=8.6e-04\n"
+        if log_name.startswith("injcal"):
+            # Extract na from the deck's TRNOISE(na ts 0 0) line so calibration
+            # logs reflect the requested per-side and differential amplitudes.
+            na = 1e-3
+            for line in deck_text.splitlines():
+                if "TRNOISE(" in line:
+                    na = float(line.split("TRNOISE(", 1)[1].split()[0])
+                    break
+            side = 0.86 * na
+            diff_std = side * math.sqrt(2.0)
+            return (
+                f"cal_std_p={side:.12g}\n"
+                f"cal_std_n={side:.12g}\n"
+                f"cal_std_diff={diff_std:.12g}\n"
+                f"cal_corr=0.001\n"
+            )
         if log_name.startswith("gaincal_"):
             vindiff_mv = float(log_name[len("gaincal_"):-len("mV")])
             diff = self.GAIN_V_PER_V * vindiff_mv / 1000.0
@@ -1047,13 +1072,15 @@ def _stubbed_noise_tran(fake: _FakeNgspiceDecks):
     real csv extractors, against `fake`.
     """
     preamp = cd_run.NoiseResult(
-        single_ended_rms_v=1.2e-4, differential_rms_v=1.2e-4 * 2 ** 0.5,
+        differential_rms_v=4.0e-4,
         op_tailp_v=0.9, op_outp1_v=1.18, op_outn1_v=1.18,
         log_text="fake preamp noise log", corner="tt", temp_c=27.0,
+        onoise_rms_v=1.2e-3,
     )
     latch = cd_run.LatchNoiseResult(
-        gate_rms_v=3.4e-4, op_tail2_v=0.2, log_text="fake latch noise log",
+        gate_differential_rms_v=3.4e-4, op_tail2_v=0.2, log_text="fake latch noise log",
         corner="tt", temp_c=27.0, gate_cm_v=1.18, cl_ff=cd_run.LATCH_NOISE_CL_FF,
+        onoise_rms_v=1.4e-2,
     )
     with contextlib.ExitStack() as stack:
         patch = stack.enter_context
@@ -1841,6 +1868,205 @@ class TestOffsetResumableCampaign(unittest.TestCase):
     def test_chunk_flags_still_refused_for_other_modes(self):
         with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
             cd_run.main(["regen", "--resume-dir", "x"])
+
+
+class TestAcNoiseNormalizationAndGrading(unittest.TestCase):
+    """Issue #503 AC 1: balanced differential AC drive, no extra sqrt(2)
+    scaling of `inoise_total`, and pre-rounding bound grading."""
+
+    def setUp(self):
+        self.info = FakePdkInfo()
+        self.addCleanup(cd_run.set_dut_provenance, "schematic")
+
+    def test_balanced_drive_uses_single_reference_with_half_and_minus_half(self):
+        deck = cd_run._noise_deck(self.info, "tt", 27.0)
+        self.assertIn("Vdiff VDIFF 0 dc 0 AC 1", deck)
+        self.assertIn(f"Vcm VCM_NODE 0 dc {cd_run.VCM}", deck)
+        self.assertIn("Evinp VINP VCM_NODE VDIFF 0 0.5", deck)
+        self.assertIn("Evinn VINN VCM_NODE VDIFF 0 -0.5", deck)
+        self.assertIn("noise v(outp1,outn1) Vdiff dec 20", deck)
+        self.assertNotIn("Vinp VINP 0 dc", deck)
+
+    def test_vinp_only_drive_available_for_comparison_and_unknown_rejected(self):
+        deck = cd_run._noise_deck(self.info, "tt", 27.0, drive="vinp-only")
+        self.assertIn(f"Vinp VINP 0 dc {cd_run.VCM} AC 1", deck)
+        self.assertIn(f"Vinn VINN 0 dc {cd_run.VCM}", deck)
+        self.assertIn("noise v(outp1,outn1) Vinp dec 20", deck)
+        with self.assertRaises(ValueError):
+            cd_run._noise_deck(self.info, "tt", 27.0, drive="invalid")
+
+    def test_run_noise_uses_inoise_total_directly_without_sqrt2(self):
+        fake_log = (
+            "v(tailp) = 2.328000e-01\n"
+            "v(outp1) = 1.142645e+00\n"
+            "v(outn1) = 1.147609e+00\n"
+            "inoise_total = 6.000216e-04\n"
+            "onoise_total = 1.224311e-03\n"
+        )
+        with unittest.mock.patch.object(cd_run.pdk, "resolve_or_raise", lambda: self.info), \
+                unittest.mock.patch.object(cd_run._shared, "_run", lambda *a, **kw: fake_log):
+            res = cd_run.noise.run_noise(corner="ff", temp_c=125.0, quiet=True)
+        self.assertAlmostEqual(res.differential_rms_v, 6.000216e-4, places=12)
+        self.assertAlmostEqual(res.onoise_rms_v, 1.224311e-3, places=12)
+        self.assertEqual(res.drive, "balanced")
+
+    def test_grade_noise_bounds_checks_exact_equality_and_unrounded_ff_value(self):
+        # Exact equality clears both bounds.
+        self.assertEqual(cd_run.noise.grade_noise_bounds(0.6e-3), (True, True))
+        self.assertEqual(cd_run.noise.grade_noise_bounds(1.0e-3), (True, False))
+        self.assertEqual(cd_run.noise.grade_noise_bounds(1.000001e-3), (False, False))
+        # Archived ff/125C raw inoise_total = 0.6000216 mV rounds to 0.6000 mV
+        # at 4 decimals, yet MUST grade as breaching <= 0.6 mV before rounding.
+        self.assertEqual(cd_run.noise.grade_noise_bounds(6.000216e-4), (True, False))
+        # Archived tt/27C raw inoise_total = 0.4633452 mV clears both.
+        self.assertEqual(cd_run.noise.grade_noise_bounds(4.633452e-4), (True, True))
+
+    def test_write_noise_evidence_grades_before_rounding_and_drops_sqrt2(self):
+        cd_run.set_dut_provenance("extracted")
+        result = cd_run.noise.NoiseResult(
+            differential_rms_v=6.000216e-4,
+            op_tailp_v=0.2328, op_outp1_v=1.142645, op_outn1_v=1.147609,
+            log_text="", corner="ff", temp_c=125.0, onoise_rms_v=1.224311e-3,
+        )
+        with tempfile.TemporaryDirectory() as scratch:
+            runs = Path(scratch)
+            with unittest.mock.patch.object(cd_run.noise, "_begin_dut_record",
+                    return_value=(self.info, "test", "sha", runs / "record.md", runs)), \
+                    unittest.mock.patch.object(cd_run.noise, "_finalize_record") as finish:
+                cd_run.noise.write_noise_evidence(result)
+        text = "\n".join(finish.call_args.args[0])
+        self.assertIn("DOES NOT yet clear the stretch bound", text)
+        self.assertIn("0.600022 mV", text)
+        self.assertNotIn("sqrt(2) x", text)
+
+
+class TestNoiseTranInjectionCalibrationAndInterval(unittest.TestCase):
+    """Issue #503 AC 2 & AC 3: per-side TRNOISE amplitudes derived as
+    diff / sqrt(2) independently for preamp inputs and steering gates,
+    pair differential calibration, schema bump against mixed resumes, and
+    central 90% bootstrap interval labeling."""
+
+    def setUp(self):
+        self.addCleanup(cd_run.set_dut_provenance, "schematic")
+
+    def test_per_side_rms_variance_sums_to_differential_variance(self):
+        for diff_v in (4.033674e-4, 6.626940e-4, 3.933350e-4):
+            side_v = cd_run.noise_tran.per_side_rms_from_differential(diff_v)
+            self.assertAlmostEqual(2.0 * side_v * side_v, diff_v * diff_v, places=15)
+
+    def test_pair_calibration_deck_measures_both_sides_and_difference(self):
+        deck = cd_run.noise_tran._trnoise_pair_calibration_deck(5e-4, cd_run.noise_tran.NOISE_TRAN_TS)
+        self.assertEqual(deck.count("TRNOISE("), 2)
+        self.assertIn("cal_std_p=", deck)
+        self.assertIn("cal_std_n=", deck)
+        self.assertIn("cal_std_diff=", deck)
+        self.assertIn("cal_corr=", deck)
+
+    def test_run_noise_tran_scales_both_pairs_by_inv_sqrt2_and_injects_into_both_deck_types(self):
+        seen_decks: dict[str, str] = {}
+        fake = _FakeNgspiceDecks()
+
+        def recording_fake(deck_text: str, scratch_dir: Path, log_name: str) -> str:
+            seen_decks[log_name] = deck_text
+            return fake(deck_text, scratch_dir, log_name)
+
+        buf = io.StringIO()
+        with _stubbed_noise_tran(recording_fake), contextlib.redirect_stdout(buf):
+            res = cd_run.run_noise_tran(
+                corner="tt", temp_c=27.0, n_pickoff=6, seeds_per_point=2, quiet=False,
+            )
+        expected_in_side = 4.0e-4 / math.sqrt(2.0)
+        expected_gate_side = 3.4e-4 / math.sqrt(2.0)
+        self.assertAlmostEqual(res.na_input, expected_in_side / 0.86, places=12)
+        self.assertAlmostEqual(res.na_gate, expected_gate_side / 0.86, places=12)
+        # Achieved differential RMS matches the AC differential anchors (within
+        # the 6-sig-fig `%g` formatting of `na` in the SPICE deck).
+        self.assertAlmostEqual(res.cal_achieved_input_diff_rms_v, 4.0e-4, places=9)
+        self.assertAlmostEqual(res.cal_achieved_gate_diff_rms_v, 3.4e-4, places=9)
+        # Both pick-off and decision decks received the calibrated amplitudes.
+        self.assertIn(f"TRNOISE({res.na_input:g} ", seen_decks["po_0"])
+        self.assertIn(f"TRNOISE({res.na_gate:g} ", seen_decks["po_0"])
+        dec_name = next(k for k in seen_decks if k.startswith("dec_"))
+        self.assertIn(f"TRNOISE({res.na_input:g} ", seen_decks[dec_name])
+        self.assertIn(f"TRNOISE({res.na_gate:g} ", seen_decks[dec_name])
+        # CLI output labels the pick-off bootstrap as central 90% (50/950 of 1,000).
+        out = buf.getvalue()
+        self.assertIn("central 90% bootstrap interval", out)
+        self.assertIn("50 and 950 of 1,000", out)
+        self.assertNotIn("95% CI", out)
+
+    def test_write_noise_tran_evidence_reports_diff_targets_and_central_90_interval(self):
+        fake = _FakeNgspiceDecks()
+        with _stubbed_noise_tran(fake):
+            res = cd_run.run_noise_tran(
+                corner="tt", temp_c=27.0, n_pickoff=6, seeds_per_point=2, quiet=True,
+            )
+        with tempfile.TemporaryDirectory() as scratch:
+            runs = Path(scratch)
+            with unittest.mock.patch.object(cd_run.noise_tran, "_begin_dut_record",
+                    return_value=(FakePdkInfo(), "test", "sha", runs / "record.md", runs)), \
+                    unittest.mock.patch.object(cd_run.noise_tran, "_finalize_record") as finish:
+                cd_run.noise_tran.write_noise_tran_evidence(res)
+            self.assertTrue((runs / "preamp_noise.log").is_file())
+            self.assertTrue((runs / "latch_noise.log").is_file())
+            self.assertTrue((runs / "injcal_input.log").is_file())
+            self.assertTrue((runs / "injcal_gate.log").is_file())
+        text = "\n".join(finish.call_args.args[0])
+        self.assertIn("central 90% bootstrap interval", text)
+        self.assertIn("50 and 950 of 1,000", text)
+        self.assertNotIn("95% CI", text)
+        self.assertIn("AC diff target", text)
+        self.assertIn("achieved diff", text)
+        self.assertIn("decision-transition cross-check", text)
+
+    def test_campaign_schema_bump_refuses_pre_reconciliation_resume_dir(self):
+        self.assertGreaterEqual(cd_run.noise_tran.NOISE_TRAN_CAMPAIGN_SCHEMA, 2)
+        with tempfile.TemporaryDirectory(prefix="noise-tran-oldschema-") as tmp:
+            old_dir = Path(tmp)
+            (old_dir / "decks").mkdir()
+            (old_dir / "campaign.json").write_text(json.dumps({
+                "corner": "tt",
+                "temp_c": 27.0,
+                "n_pickoff": 6,
+                "seeds_per_point": 2,
+                "dut": "schematic",
+                "netlist_sha256": cd_run.noise_tran.evidence.sha256_file(cd_run._dut_fragment()),
+                "schema": 1,
+            }))
+            with _stubbed_noise_tran(_FakeNgspiceDecks()):
+                with self.assertRaisesRegex(RuntimeError, "DIFFERENT campaign"):
+                    cd_run.run_noise_tran(
+                        corner="tt", temp_c=27.0, n_pickoff=6, seeds_per_point=2,
+                        quiet=True, resume_dir=old_dir,
+                    )
+
+    def test_stale_preamble_normalization_is_refused(self):
+        with tempfile.TemporaryDirectory(prefix="noise-tran-badpre-") as tmp:
+            rdir = Path(tmp)
+            (rdir / "decks").mkdir()
+            (rdir / "campaign.json").write_text(json.dumps({
+                "corner": "tt",
+                "temp_c": 27.0,
+                "n_pickoff": 6,
+                "seeds_per_point": 2,
+                "dut": "schematic",
+                "netlist_sha256": cd_run.noise_tran.evidence.sha256_file(cd_run._dut_fragment()),
+                "injection_normalization": cd_run.noise_tran.INJECTION_NORMALIZATION,
+                "schema": cd_run.noise_tran.NOISE_TRAN_CAMPAIGN_SCHEMA,
+            }))
+            (rdir / "preamble.json").write_text(json.dumps({
+                "injection_normalization": "legacy_unscaled",
+            }))
+            with _stubbed_noise_tran(_FakeNgspiceDecks()):
+                with self.assertRaisesRegex(RuntimeError, "DIFFERENT injection normalization"):
+                    cd_run.run_noise_tran(
+                        corner="tt", temp_c=27.0, n_pickoff=6, seeds_per_point=2,
+                        quiet=True, resume_dir=rdir,
+                    )
+
+    def test_drive_flag_only_accepted_for_noise_mode(self):
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            cd_run.main(["regen", "--drive", "balanced"])
 
 
 if __name__ == "__main__":

@@ -216,6 +216,12 @@ def main(argv: list[str] | None = None) -> int:
         help="power: supply voltage in V for a supply-endpoint point "
         f"(default: the nominal {_shared.VDD} V). Refused for every other mode.",
     )
+    ap.add_argument(
+        "--drive", choices=noise.NOISE_DRIVES, default=None,
+        help="noise: AC input drive convention (`balanced` default: +0.5/-0.5 Vdiff "
+        "around VCM; `vinp-only`: legacy 1 V AC on VINP alone for comparison). "
+        "Refused for every other mode.",
+    )
     ap.add_argument("--seed", type=int, default=1, help="offset: MC base seed")
     ap.add_argument("--n", type=int, default=16, help="offset / noise-tran: MC sample count")
     ap.add_argument(
@@ -293,6 +299,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.vdd is not None and args.mode != "power":
         ap.error(f"--vdd only applies to `power`, not `{args.mode}`")
 
+    if args.drive is not None and args.mode != "noise":
+        ap.error(f"--drive only applies to `noise`, not `{args.mode}`")
+
     chunk_flags = [
         name for name, given in (
             ("--resume-dir", bool(args.resume_dir)),
@@ -345,7 +354,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if result.converged else 1
 
     if args.mode == "noise":
-        result = noise.run_noise(corner=args.corner, temp_c=args.temp, quiet=args.quiet)
+        result = noise.run_noise(
+            corner=args.corner, temp_c=args.temp, quiet=args.quiet,
+            drive=args.drive or "balanced",
+        )
         if args.record:
             path = noise.write_noise_evidence(result, note=args.note, supersedes=args.supersedes)
             print(f"wrote {path}")

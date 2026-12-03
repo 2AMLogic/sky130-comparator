@@ -61,20 +61,35 @@ from harness import evidence, pdk  # noqa: E402
 # inherits them. This remains a deliberate LOWER BOUND on the true
 # regeneration-inclusive noise, per the port source's own DR-004.
 #
-# The AC stimulus is single-ended (Vinp gets AC=1, Vinn stays pure DC), and
-# ngspice's `inoise_total` (referred back through Vinp) is reported as a
-# single-ended input-referred rms noise voltage. For a symmetric
-# differential pair with uncorrelated per-side noise contributions, the
-# standard diff-pair noise-doubling result gives differential-input-referred
-# variance = 2x the single-ended value, i.e.
-# rms_differential = sqrt(2) * rms_single_ended -- applied here as a named,
-# flagged approximation, not re-derived from scratch.
+# The AC stimulus (issue #503) uses a BALANCED differential reference: one
+# AC=1 reference source `Vdiff` applies +0.5 V to `VINP` and -0.5 V to `VINN`
+# around the DC bias `VCM` via ideal noiseless VCVSes (`Evinp`/`Evinn`), so
+# `v(VINP) - v(VINN) = 1 V AC` with zero AC common-mode excitation. ngspice's
+# `.noise v(outp1,outn1) Vdiff` sums every noisy device across both branches
+# (and all extracted parasitics) at the differential output `v(outp1,outn1)`
+# and refers that total back to the 1 V differential input `Vdiff`.
+# `inoise_total` is therefore ALREADY the differential input-referred rms
+# noise voltage -- no extra sqrt(2) factor is applied. (Historically, this
+# bench drove `Vinp` alone with AC=1 and multiplied `inoise_total` by sqrt(2),
+# double-counting the two branches by 2x in variance; on the symmetric
+# schematic circuit, `Vinp`-only and balanced drive produce identical
+# `inoise_total`, while on the slightly asymmetric extracted netlist,
+# `Vinp`-only mixes in +0.5 * A_{cm->dm}, shifting the extracted gain by
+# ~0.1-0.2%.)
 
 # The DR-002-ratified Input-referred noise row's bounds -- recorded here so
 # the record states its own comparison against the ratified row (values cite
 # DR-002 Decision 2: target <= 1.0 mV rms, stretch <= 0.6 mV rms, differential).
 NOISE_TARGET_MV = 1.0
 NOISE_STRETCH_MV = 0.6
+NOISE_DRIVES = ("balanced", "vinp-only")
+
+
+def grade_noise_bounds(differential_rms_v: float) -> tuple[bool, bool]:
+    """Grade differential input-referred noise RMS (in V) against DR-002's
+    target and stretch bounds after converting V to mV and BEFORE rounding."""
+    rms_mv = differential_rms_v * 1000.0
+    return rms_mv <= NOISE_TARGET_MV, rms_mv <= NOISE_STRETCH_MV
 
 VBIAS_NOTE = (
     "reduced sub-model of the DR-004 static preamplifier: preamp tail "
@@ -133,16 +148,33 @@ def _noise_sub_model_lines() -> list[str]:
     ]
 
 
-def _noise_deck(info: pdk.PdkInfo, corner: str, temp_c: float) -> str:
+def _noise_deck(
+    info: pdk.PdkInfo, corner: str, temp_c: float, *, drive: str = "balanced",
+) -> str:
+    if drive not in NOISE_DRIVES:
+        raise ValueError(f"unknown AC noise drive {drive!r}; expected one of {NOISE_DRIVES}")
     note = VBIAS_NOTE_PEX if _shared.dut_provenance() == "extracted" else VBIAS_NOTE
+    if drive == "balanced":
+        stim_lines = [
+            "Vdiff VDIFF 0 dc 0 AC 1",
+            f"Vcm VCM_NODE 0 dc {VCM}",
+            "Evinp VINP VCM_NODE VDIFF 0 0.5",
+            "Evinn VINN VCM_NODE VDIFF 0 -0.5",
+        ]
+        ref_src = "Vdiff"
+    else:
+        stim_lines = [
+            f"Vinp VINP 0 dc {VCM} AC 1",
+            f"Vinn VINN 0 dc {VCM}",
+        ]
+        ref_src = "Vinp"
     lines = [
         *_deck_preamble(
             info, corner, temp_c,
-            f"* comparator-decision input-referred noise ({note}) "
-            f"corner={corner} temp={temp_c}C supply={VDD}V (issue #9)",
+            f"* comparator-decision input-referred noise ({note}; drive={drive}) "
+            f"corner={corner} temp={temp_c}C supply={VDD}V (issues #9, #503)",
         ),
-        f"Vinp VINP 0 dc {VCM} AC 1",
-        f"Vinn VINN 0 dc {VCM}",
+        *stim_lines,
         "",
         *_noise_sub_model_lines(),
         "",
@@ -153,7 +185,7 @@ def _noise_deck(info: pdk.PdkInfo, corner: str, temp_c: float) -> str:
         "option sparse",
         "op",
         "print v(TAILP) v(OUTP1) v(OUTN1)",
-        f"noise v(outp1,outn1) Vinp dec 20 {NOISE_FSTART_HZ:g} {NOISE_FSTOP_HZ:g} 20",
+        f"noise v(outp1,outn1) {ref_src} dec 20 {NOISE_FSTART_HZ:g} {NOISE_FSTOP_HZ:g} 20",
         "print inoise_total onoise_total",
         ".endc",
         ".end",
@@ -163,7 +195,6 @@ def _noise_deck(info: pdk.PdkInfo, corner: str, temp_c: float) -> str:
 
 @dataclass
 class NoiseResult:
-    single_ended_rms_v: float
     differential_rms_v: float
     op_tailp_v: float
     op_outp1_v: float
@@ -171,17 +202,22 @@ class NoiseResult:
     log_text: str
     corner: str
     temp_c: float
+    onoise_rms_v: float = float("nan")
+    drive: str = "balanced"
 
 
-def run_noise(corner: str = "tt", temp_c: float = 27.0, quiet: bool = False) -> NoiseResult:
+def run_noise(
+    corner: str = "tt", temp_c: float = 27.0, quiet: bool = False,
+    *, drive: str = "balanced",
+) -> NoiseResult:
     info = pdk.resolve_or_raise()
     with tempfile.TemporaryDirectory(prefix="comparator-decision-noise-") as scratch:
         scratch_dir = Path(scratch)
-        deck = _noise_deck(info, corner, temp_c)
+        deck = _noise_deck(info, corner, temp_c, drive=drive)
         log_text = _shared._run(deck, scratch_dir, "noise")
 
     op_tailp = op_outp1 = op_outn1 = float("nan")
-    single_ended = float("nan")
+    differential = onoise = float("nan")
     for line in log_text.splitlines():
         s = line.strip()
         if s.startswith("v(tailp)"):
@@ -191,25 +227,38 @@ def run_noise(corner: str = "tt", temp_c: float = 27.0, quiet: bool = False) -> 
         elif s.startswith("v(outn1)"):
             op_outn1 = float(s.split("=")[1])
         elif s.startswith("inoise_total"):
-            single_ended = float(s.split("=")[1])
-    differential = single_ended * (2 ** 0.5)
+            differential = float(s.split("=")[1])
+        elif s.startswith("onoise_total"):
+            onoise = float(s.split("=")[1])
     if not quiet:
         print(f"  op: TAILP={op_tailp:.4f}V OUTP1={op_outp1:.4f}V OUTN1={op_outn1:.4f}V")
-        print(f"  inoise_total (single-ended) = {single_ended * 1000:.4f} mV rms")
-        print(f"  differential estimate (x sqrt(2)) = {differential * 1000:.4f} mV rms")
+        print(f"  inoise_total (differential, {drive} drive) = {differential * 1000:.6f} mV rms")
+        print(f"  onoise_total (differential output v(outp1,outn1)) = {onoise * 1000:.6f} mV rms")
     return NoiseResult(
-        single_ended_rms_v=single_ended, differential_rms_v=differential,
+        differential_rms_v=differential,
         op_tailp_v=op_tailp, op_outp1_v=op_outp1, op_outn1_v=op_outn1,
         log_text=log_text, corner=corner, temp_c=temp_c,
+        onoise_rms_v=onoise, drive=drive,
     )
 
 
 def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = "") -> Path:
     info, record_id, netlist_sha, record_path, runs_dir = _begin_dut_record(
         "corners",
-        netlist_text_fn=lambda info: _noise_deck(info, result.corner, result.temp_c),
+        netlist_text_fn=lambda info: _noise_deck(
+            info, result.corner, result.temp_c, drive=result.drive,
+        ),
     )
     evidence.write_new_text(runs_dir / "noise.log", result.log_text)
+
+    clears_target, clears_stretch = grade_noise_bounds(result.differential_rms_v)
+    diff_mv = result.differential_rms_v * 1000.0
+    drive_desc = (
+        "balanced differential drive (`Vdiff` AC 1 via noiseless +0.5/-0.5 VCVSes around VCM; "
+        "`noise v(outp1,outn1) Vdiff`)"
+        if result.drive == "balanced" else
+        "single-ended input drive (`Vinp` AC 1, `Vinn` DC at VCM; `noise v(outp1,outn1) Vinp`)"
+    )
 
     lines: list[str] = []
     a = lines.append
@@ -237,7 +286,12 @@ def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = 
     a(f"- **Corner matrix run**: process=['{result.corner}'], temperature_c=[{result.temp_c}], supply_v=[{VDD}] (1 point)")
     a(
         f"- **Noise methodology**: `ac-based`, integration bandwidth "
-        f"{NOISE_FSTART_HZ:g}Hz-{NOISE_FSTOP_HZ:g}Hz. REDUCED SUB-MODEL, not "
+        f"{NOISE_FSTART_HZ:g}Hz-{NOISE_FSTOP_HZ:g}Hz, {drive_desc}. "
+        f"ngspice sums all noisy devices in both preamp branches (and extracted "
+        f"parasitics) into `onoise_total` at `v(outp1,outn1)` and refers that "
+        f"total to the 1 V differential input reference, so `inoise_total` is "
+        f"directly the differential input-referred noise rms with no extra "
+        f"branch-doubling factor (issue #503). REDUCED SUB-MODEL, not "
         f"the full comparator_core.spice fragment: "
         f"{VBIAS_NOTE_PEX if _shared.dut_provenance() == 'extracted' else VBIAS_NOTE}. This is a "
         "named, flagged simplification (excludes the cross-coupled latch "
@@ -256,13 +310,16 @@ def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = 
     a(f"| Op point: v(TAILP) | {result.op_tailp_v:.4f} V | {result.corner}/{result.temp_c}C/{VDD}V |")
     a(f"| Op point: v(OUTP1) | {result.op_outp1_v:.6f} V | {result.corner}/{result.temp_c}C/{VDD}V |")
     a(f"| Op point: v(OUTN1) | {result.op_outn1_v:.6f} V | {result.corner}/{result.temp_c}C/{VDD}V |")
+    if result.onoise_rms_v == result.onoise_rms_v:
+        a(
+            f"| Differential output noise (`onoise_total` at `v(outp1,outn1)`) | "
+            f"{result.onoise_rms_v * 1000:.6f} mV rms ({result.onoise_rms_v:.6e} V) | "
+            f"{result.corner}/{result.temp_c}C/{VDD}V |"
+        )
     a(
-        f"| Single-ended input-referred noise (`inoise_total`, referred through Vinp) | "
-        f"{result.single_ended_rms_v * 1000:.4f} mV rms | {result.corner}/{result.temp_c}C/{VDD}V |"
-    )
-    a(
-        f"| **Differential input-referred noise estimate** (`sqrt(2) x` single-ended, "
-        f"diff-pair noise-doubling approximation) | **{result.differential_rms_v * 1000:.4f} mV rms** | "
+        f"| **Differential input-referred noise** (`inoise_total`, {result.drive} drive, "
+        f"no extra branch-doubling factor) | **{diff_mv:.4f} mV rms** "
+        f"(unrounded {diff_mv:.6f} mV / {result.differential_rms_v:.6e} V) | "
         f"{result.corner}/{result.temp_c}C/{VDD}V |"
     )
     a("")
@@ -274,15 +331,15 @@ def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = 
     a(
         f"- **Ratified bound comparison (DR-002)**: the Input-referred noise "
         f"row is RATIFIED at <= {NOISE_TARGET_MV:g} mV rms differential "
-        f"(target) / <= {NOISE_STRETCH_MV:g} mV rms (stretch). This record's "
-        f"{result.differential_rms_v * 1000:.4f} mV rms differential estimate "
-        f"(a LOWER BOUND, see Methodology) "
-        f"{'clears' if result.differential_rms_v * 1000 <= NOISE_TARGET_MV else 'DOES NOT clear'} "
+        f"(target) / <= {NOISE_STRETCH_MV:g} mV rms (stretch). Graded before "
+        f"rounding ({diff_mv:.6f} mV rms differential, a LOWER BOUND, see Methodology), "
+        f"this record "
+        f"{'clears' if clears_target else 'DOES NOT clear'} "
         f"the target bound"
         + (
-            f" and {'clears' if result.differential_rms_v * 1000 <= NOISE_STRETCH_MV else 'DOES NOT yet clear'} "
+            f" and {'clears' if clears_stretch else 'DOES NOT yet clear'} "
             f"the stretch bound."
-            if result.differential_rms_v * 1000 <= NOISE_TARGET_MV else
+            if clears_target else
             " -- new information for the decision records to weigh, never "
             "silently superseding DR-002's disposition."
         )
