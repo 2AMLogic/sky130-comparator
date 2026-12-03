@@ -696,23 +696,37 @@ def subset_corner_campaign_reason() -> str:
     new record re-published the claim #246 / PR #258 retired (issue #284;
     that pass swept the string "target-spec table is DRAFT", which shares
     no substring with this wording, which is how both copies survived it).
-    The real open reasons are coverage and gradeability. One helper
-    instead of two copies, so the next wording change cannot leave a
-    straggler behind.
+    The real open reason is coverage. One helper instead of two copies, so
+    the next wording change cannot leave a straggler behind.
+
+    Issue #486: the #284 restatement then went stale the same way, because
+    it also asserted two project-status facts -- that the Supply/power row
+    had never been measured (false since the #134 schematic campaign) and
+    that T1 sign-off item 5 could not be graded pending #188 (false once
+    #188 closed and `manifests/t1-signoff-report.json` graded it). A record
+    is append-only evidence, so every status fact baked into it is a fact
+    the tree will eventually contradict. What this text keeps is only what
+    is guarded: the ratification state, which
+    `TestRatificationProseMatchesReadmeTable` cross-checks against the
+    README table. For everything else it names the two live reports and
+    restates nothing from them.
     """
     return (
         "**subset-corner justification**: single-point characterization of "
         "this repo's own design at the stated corner, per issue #24's "
         "acceptance criteria; a full ratified PVT corner sweep and Monte "
-        "Carlo campaign remain open work -- open on coverage and on "
-        "gradeability, not on ratification: four of the target-spec table's "
-        "five rows are RATIFIED (DR-002: Offset sigma, Input-referred "
-        "noise, Kickback; DR-005: Decision time vs. overdrive) and these "
-        "drivers already grade against those ratified constants, so what "
-        "remains open is Supply/power coverage (the one DRAFT/OPEN row -- "
-        "no ratified bound and no measurement yet) and T1 sign-off item 5 "
-        "(full corner verification vs a ratified spec) not being gradeable "
-        "yet (issue #188; see issue #3 item 5)"
+        "Carlo campaign remain open work -- open on coverage, not on "
+        "ratification: four of the target-spec table's five rows are "
+        "RATIFIED (DR-002: Offset sigma, Input-referred noise, Kickback; "
+        "DR-005: Decision time vs. overdrive) and these drivers already "
+        "grade against those ratified constants, so what remains open is "
+        "Supply/power coverage (the one DRAFT/OPEN row -- no ratified "
+        "bound; the energy-per-decision measurements are in "
+        "`sim/characterization-report.md`) and the full-corner coverage "
+        "T1 sign-off item 5 (full corner verification vs a ratified spec) "
+        "requires, which is still incomplete -- that item's grade and its "
+        "declared gaps are in `manifests/t1-signoff-report.json`, not "
+        "restated here"
     )
 
 
