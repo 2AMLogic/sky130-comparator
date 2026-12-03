@@ -200,10 +200,16 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
     def setUp(self):
         cd_run.set_dut_provenance("schematic")
 
-    def _render(self, module, writer, *args):
+    @staticmethod
+    def _render(module, writer, *args):
         """Run `writer(*args)` with `_begin_dut_record`, `_record_header`
         and `_finalize_record` mocked out and the per-point logs discarded,
-        and return the lines it handed to `_finalize_record`."""
+        and return the lines it handed to `_finalize_record`.
+
+        Works in either DUT provenance: an extracted-mode writer also
+        compares against its schematic-level record through
+        `_shared.simulation_versions`, which needs a resolved PDK, so that
+        seam is stubbed as well."""
         captured = {}
 
         def fake_finalize(lines, *a, **k):
@@ -220,6 +226,9 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
                 module, "_record_header", lambda rid, **k: []))
             patch(unittest.mock.patch.object(
                 module, "_finalize_record", fake_finalize))
+            patch(unittest.mock.patch.object(
+                module._shared, "simulation_versions",
+                lambda info: ("sky130A @ fixture", "ngspice-fixture")))
             patch(unittest.mock.patch.object(
                 module.evidence, "write_new_text", lambda *a, **k: None))
             writer(*args)
@@ -351,6 +360,75 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
         self.assertEqual(len(reset_clause), 1)
         for text in (cd_run.subset_corner_campaign_reason(), reset_clause[0]):
             self.assertIn(f"({titles[0].lower()})", " ".join(text.split()))
+
+
+EXTRACTED_COUNTERFACTUAL_PREFIX = (
+    "- **How the counterfactual is made post-layout**"
+)
+FIXED_RESISTANCE_RE = re.compile(r"\d\s*(?:[km]?ohms?\b|Ω)", re.IGNORECASE)
+EDIT_COUNT_RE = re.compile(
+    r"\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)"
+    r"\s+(?:\w+\s+)?(?:tokens?|lines?|edits?)\b",
+    re.IGNORECASE,
+)
+
+
+class TestResetExtractedCounterfactualParagraph(unittest.TestCase):
+    """Issue #514: the post-layout paragraph of a `reset` record restated
+    the steering sources' extracted series resistance ("310.07 ohm each")
+    and counted the edit it describes ("exactly two tokens"). The committed
+    fragment's two star-leg resistors are 290.638685436 ohm, so every record
+    the writer minted described an extraction that no longer existed, and
+    nothing failed. The paragraph now states the rule -- each steering
+    source moves from `TAIL2` to `GND` keeping its extracted resistance,
+    and every finger of a split device moves -- and points at the fragment
+    for the values.
+
+    This renders `write_reset_evidence` in extracted mode with the record
+    writer fixture above and holds that one paragraph to two properties: it
+    describes the move, and it carries no resistance value and no edit
+    count. The bite tests prove the guards match the retired wording, which
+    stays readable in the append-only committed records."""
+
+    def setUp(self):
+        self.addCleanup(cd_run.set_dut_provenance, "schematic")
+        cd_run.set_dut_provenance("extracted")
+
+    @property
+    def paragraph(self):
+        hits = [
+            ln for ln in TestSubsetCornerRecordLinesOmitStaleClaims._render(
+                cd_run.reset, cd_run.reset.write_reset_evidence,
+                TestSubsetCornerRecordLinesOmitStaleClaims._reset_points())
+            if ln.startswith(EXTRACTED_COUNTERFACTUAL_PREFIX)
+        ]
+        self.assertEqual(
+            len(hits), 1,
+            "expected exactly one post-layout counterfactual field")
+        return " ".join(hits[0].split())
+
+    def test_paragraph_describes_the_move_and_points_at_the_fragment(self):
+        self.assertIn("from `TAIL2` to `GND`", self.paragraph)
+        self.assertIn("extracted series resistance", self.paragraph)
+        self.assertIn("every finger", self.paragraph)
+        self.assertIn("`layout/comparator.pex.spice`", self.paragraph)
+
+    def test_paragraph_carries_no_resistance_value_or_edit_count(self):
+        self.assertNotRegex(self.paragraph, FIXED_RESISTANCE_RE)
+        self.assertNotRegex(self.paragraph, EDIT_COUNT_RE)
+
+    def test_resistance_guard_bites_on_the_retired_wording(self):
+        for retired in ("(310.07 ohm each, value unchanged)",
+                        "series resistance (75.87 / 97.49 ohm)"):
+            with self.subTest(retired=retired):
+                self.assertRegex(retired, FIXED_RESISTANCE_RE)
+
+    def test_edit_count_guard_bites_on_the_retired_wording(self):
+        for retired in ("the two decks differ by exactly two tokens",
+                        "the whole injection is two changed tokens",
+                        "edits exactly 2 lines"):
+            with self.subTest(retired=retired):
+                self.assertRegex(retired, EDIT_COUNT_RE)
 
 
 class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
