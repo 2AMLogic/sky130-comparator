@@ -10,8 +10,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 *(held: champion ratification hold)*
 - **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring *(held: champion ratification hold)*
-- **#470**: docs: record DR-010 ratification in the status field used by signoff *(held: champion ratification hold)*
-- **#471**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
+- **#494**: chore(loom): resync installed Loom to v0.20.77 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -42,7 +41,6 @@ _None._
 Issues currently being built (`loom:building`).
 
 - **#253**: Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records
-- **#303**: Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable
 - **#380**: DR-011 does not document the Status-token emphasis allowance the gate implements
 
 ## PRs Awaiting Review
@@ -58,8 +56,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 — closes #253 *(held: champion ratification hold)*
 - **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring — closes #380 *(held: champion ratification hold)*
-- **#470**: docs: record DR-010 ratification in the status field used by signoff — closes #303 *(held: champion ratification hold)*
-- **#471**: chore(loom): resync installed Loom to v0.20.70 *(held: champion merge-risk hold)*
+- **#494**: chore(loom): resync installed Loom to v0.20.77 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -89,14 +86,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 5 |
+| Operator merge-risk holds | 4 |
 | Very important | 0 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 4 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 5 |
+| Approved PRs awaiting merge | 4 |
 | Curated | 8 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |

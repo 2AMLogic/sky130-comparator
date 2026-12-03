@@ -11,6 +11,9 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-03
 
+- **PR #470**: docs: record DR-010 ratification in the status field used by signoff
+- **PR #495**: test: scope generic grading terms to subset-corner records
+- **Issue #490** (closed): Scope the subset-corner stale-claim test to record wording
 - **PR #487**: fix: drop stale power and sign-off claims from subset-corner record text
 - **Issue #486** (closed): Remove stale power and signoff claims from corner-matrix record text
 - **PR #492**: refactor: dedupe scanners/mutators and trim selftest boilerplate in five CI gates
