@@ -1,0 +1,266 @@
+# DR-013: AC noise normalization, clocked injection reconciliation, and DR-006 disposition
+
+- **Status**: proposed
+- **Date**: 2026-12-03
+- **Decided by**: *not yet decided* — proposed by issue #503's Builder pass;
+  ratification or rejection is an operator decision. Nothing in this record
+  changes any ratified bound or compliance status until its status becomes
+  `ratified`.
+- **Relates to**: [DR-002](DR-002-target-spec-ratification.md) §2,
+  [DR-006](DR-006-post-layout-noise-headroom-reopened.md) (Decision §4 and
+  Amendment 1), issue #503.
+
+## Context
+
+The EE review of PR #288 and issue #503 identified three methodological defects
+in the noise evidence supporting [DR-006](DR-006-post-layout-noise-headroom-reopened.md)
+and its Amendment 1:
+
+1. **AC loop-broken noise (`run.py noise`) applied an extra $\sqrt{2}$ factor
+   on top of an already differential `inoise_total`.**
+   The archived AC bench (`sim/comparator-decision/noise.py`) applied `AC 1`
+   to `Vinp` alone (`Vinn` DC at `VCM = 0.9 V`) and probed
+   `noise v(outp1,outn1) Vinp` over `1 kHz–1 GHz`. Because ngspice's
+   `onoise_total` at `v(outp1,outn1)` already sums every noisy device across
+   both preamp branches (and all extracted parasitics), and a 1 V AC source on
+   `Vinp` alone already applies $v_{\text{id}} = v(\text{VINP}) - v(\text{VINN}) = 1\text{ V}$
+   differential (plus $+0.5\text{ V}$ AC common mode), `inoise_total` is
+   already the differential input-referred RMS noise voltage. Multiplying
+   `inoise_total` by $\sqrt{2}$ double-counted branch noise by $2\times$ in
+   variance ($+41.4\%$ in RMS).
+
+   Reproducible balanced-drive replays (`Vdiff` AC 1 driving `+0.5` on `VINP`
+   and `-0.5` on `VINN` around `VCM = 0.9 V` via ideal noiseless VCVSes
+   `Evinp`/`Evinn`; `noise v(outp1,outn1) Vdiff` over `1 kHz–1 GHz`) verify
+   this directly on ngspice-47 / sky130A `f6eeac7`:
+   - **Symmetric schematic preamp (`tt`/27 °C)**: `inoise_total` is identical
+     to 7 significant digits between `Vinp`-only (`0.4033674 mV`, archived log
+     `sim/comparator-decision/corners/20261121-033551-4d73da9/noise.log`) and
+     balanced drive (`0.4033674 mV`, replay record
+     `sim/comparator-decision/records/20261203-211254-a4c07c57.md`), with
+     identical `onoise_total = 1.202271 mV` and low-frequency differential gain
+     `9.693432 V/V` (zero $A_{\text{cm}\to\text{dm}}$ by symmetry).
+   - **Extracted post-layout preamp (`layout/comparator.pex-preamp.spice`)**:
+     layout asymmetry gives a small non-zero $A_{\text{cm}\to\text{dm}}$, so
+     the legacy `Vinp`-only drive slightly overestimates gain by 0.14–0.18% and
+     underestimates `inoise_total` by 0.14–0.18% relative to pure balanced
+     differential drive while `onoise_total` is identical to 7 significant
+     digits at all seven corners. At the marginal `ff`/125 °C corner, the
+     low-frequency gain shifts from `8.383752 V/V` (`Vinp`-only) to
+     `8.377916 V/V` (balanced), moving `inoise_total` from `0.6000216 mV` to
+     `0.6009033 mV` (`+0.88 µV`, `+0.147%`).
+
+   | Corner (extracted unless noted) | Historical $\sqrt{2}\times$ record (mV) | Archived `Vinp`-only raw log (mV) | Balanced-drive replay (mV) | Balanced vs. `Vinp`-only | vs. $\le 0.6$ mV stretch (pre-rounding) | Balanced replay record (supersedes) |
+   |---|---|---|---|---|---|---|
+   | `tt`/27 °C (schematic) | 0.5704 | 0.4033674 | 0.4033674 | 0.000% | clears | `20261203-211254-a4c07c57` (`20261121-033551-4d73da9`) |
+   | `sf`/−40 °C | 0.4877 | 0.3448680 | 0.3454311 | +0.163% | clears | `20261203-211630-f93187d` (`20261122-123607-a22c816`) |
+   | `ss`/−40 °C | 0.5409 | 0.3824870 | 0.3831288 | +0.168% | clears | `20261203-211507-f93187d` (`20261122-123605-a22c816`) |
+   | `fs`/−40 °C | 0.5426 | 0.3837098 | 0.3843984 | +0.179% | clears | `20261203-211641-f93187d` (`20261122-123609-a22c816`) |
+   | `tt`/27 °C | 0.6553 | 0.4633452 | 0.4640473 | +0.152% | **clears** (was breached) | `20261203-211444-f93187d` (`20261122-123557-a22c816`) |
+   | `ff`/125 °C | 0.8486 | 0.6000216 | **0.6009033** | +0.147% | **breached** (both unscaled & balanced) | `20261203-211551-f93187d` (`20261122-123606-a22c816`) |
+   | `sf`/125 °C | 0.8555 | 0.6049002 | **0.6057585** | +0.142% | **breached** | `20261203-211612-f93187d` (`20261122-123608-a22c816`) |
+   | `fs`/125 °C | 0.9372 | 0.6626940 | **0.6636048** | +0.137% | **breached** (1.51$\times$ under 1.0 mV target) | `20261203-211738-f93187d` (`20261122-123610-a22c816`) |
+
+   All seven extracted raw archived logs live in
+   `sim/comparator-decision/corners/20261122-08*-0e27f80/noise.log`; all eight
+   balanced-drive replays carry archived decks (`netlist-snapshots/`) and raw
+   logs (`corners/`) on sky130A `f6eeac7` / ngspice-47.
+
+2. **Clocked transient noise (`run.py noise-tran`) injected $\sqrt{2}\times$ too
+   much differential RMS on both the preamp inputs and the steering gates.**
+   Both AC anchors — preamp `noise` and the steering+tail latch front-end
+   sub-model (`_latch_noise_deck`, verified identically under balanced drive:
+   `0.2688604 mV` schematic `tt`/27 °C; `0.3943827 mV` balanced vs
+   `0.3933350 mV` `Vstp`-only at extracted `fs`/125 °C) — already yield total
+   **differential** input/gate-referred RMS. Because `noise-tran` injects two
+   equal, independent `TRNOISE` sources per pair (`Vinp`/`Vinn` and
+   `Vstp`/`Vstn`), $\text{Var}(n_p - n_n) = \text{Var}(n_p) + \text{Var}(n_n) = 2\sigma_{\text{side}}^2$,
+   so matching a differential target $\sigma_{\text{diff}}$ requires
+   $\sigma_{\text{side}} = \sigma_{\text{diff}} / \sqrt{2}$ per side.
+   Historically, `noise_tran.py` injected $\sigma_{\text{diff}}$ on *each* side
+   of both pairs, producing $\sqrt{2}\,\sigma_{\text{diff}}$ differential RMS
+   ($2\times$ noise variance).
+
+   With per-side targets derived as $\sigma_{\text{diff}}/\sqrt{2}$ and
+   verified directly with two-source ngspice-47 pair calibration decks
+   (`injcal_input.log` / `injcal_gate.log` under
+   `sim/comparator-decision/corners/20261203-211953-f93187d/`):
+   - **Preamp input pair**: balanced AC diff target `0.6636 mV` $\to$
+     per-side target `0.4692 mV` $\to$ achieved per-side `0.4665 mV`
+     (`corr = 0.0030`), achieved differential RMS **`0.6588 mV`**.
+   - **Steering gate pair**: balanced AC diff target `0.3944 mV` $\to$
+     per-side target `0.2789 mV` $\to$ achieved per-side `0.2791 mV`
+     (`corr = 0.0003`), achieved differential RMS **`0.3947 mV`**.
+
+   Re-running the extracted `fs`/125 °C closure case
+   (`run.py noise-tran --dut extracted --corner fs --temp 125 --n 32 --seeds-per-point 4`,
+   record [`20261203-211953-f93187d.md`](../../sim/comparator-decision/records/20261203-211953-f93187d.md),
+   superseding `20261122-123628-a22c816`):
+   - **Statistic (a) — Pick-off MC (`N = 32`, gain `18.9031 V/V`)**:
+     $\sigma = \mathbf{0.1230\text{ mV rms differential}}$, central 90%
+     bootstrap interval **`[0.0983, 0.1427] mV`** (order statistics 50 and 950
+     of 1,000), down from the historical un-divided `0.1951 mV`
+     (`[0.1455, 0.2378] mV`).
+   - **Statistic (b) — Decision-transition cross-check (`4` seeds/sign/point)**:
+     $\sigma = \mathbf{0.0802\text{ mV}}$ from `k = 0.75` (`|Vod| = 0.0922 mV`,
+     `+Vod 4/4`, `-Vod 1/4`, `0` unresolved); `k = 1.5` (`|Vod| = 0.1845 mV`,
+     `+Vod 4/4`, `-Vod 0/4`) is degenerate (all-correct).
+
+3. **Pick-off bootstrap interval label and omitted PMOS noise sources.**
+   `noise_tran.py` takes sorted bootstrap values `boot[49]` and `boot[949]`
+   (1-based order statistics 50 and 950 of 1,000 resamples — the 5th and 95th
+   percentiles), which is a **central 90% bootstrap interval**, not the
+   `95% CI` label printed by historical records and DR-006 Amendment 1.
+   Separately, `noise-tran` models noise from the **preamp** (`XM_PTAIL`,
+   `XM_PINP`/`XM_PINN`, `XR_LP`/`XR_LN`, `XM_C1P`/`XM_C1N`, plus extracted
+   preamp parasitics) and the **latch steering pair and tail**
+   (`XM_STN_P`/`XM_STN_N`, `XM_TAIL2`, plus extracted latch front-end
+   parasitics), propagated through the full clocked evaluate trajectory, while
+   **omitting** device noise from the **cross-coupled regenerative PMOS pair**
+   (`XM_LATP_P`/`XM_LATP_N`), the **reset PMOS pair** (`XM_RST_P`/`XM_RST_N`),
+   and the **clock shaper** (`XR_CLKS`/`XM_CLKCAP`).
+
+## Separate Assessment of DR-006's Two Dispositions
+
+### 1. Target bound ($\le 1.0$ mV rms differential) — DR-006 Amendment 1 closure
+
+- **What supports target compliance**:
+  - **Restored AC lower-bound headroom across all seven extracted corners.**
+    At the binding `fs`/125 °C corner, the corrected balanced-drive AC lower
+    bound is **`0.6636 mV rms`** (`20261203-211738-f93187d`), giving
+    **`1.51×`** margin under `1.0 mV` and a quadrature allowance of
+    $\sqrt{1.0^2 - 0.6636^2} = \mathbf{0.748\text{ mV rms}}$ for all unmodeled
+    latch/regeneration noise — $2.14\times$ larger than the `0.350 mV`
+    (`0.335 mV` in DR-006) allowance that caused DR-006 to re-open the row.
+  - **Reconciled clocked preamp+steering+tail noise at `fs`/125 °C.**
+    Record `20261203-211953-f93187d` measures pick-off $\sigma = \mathbf{0.1230\text{ mV rms}}$
+    (**`8.13×`** margin under `1.0 mV`; **`7.01×`** at the upper bound of the
+    central 90% bootstrap interval, `0.1427 mV`). Even under DR-006 Amendment 1's
+    deliberately double-counted quadrature sum with the AC lower bound,
+    $\sqrt{0.6636^2 + 0.1427^2} = 0.6788\text{ mV rms}$ (`1.47×` under `1.0 mV`).
+- **What is omitted and what evidence is still missing for an unqualified
+  full-device regeneration-inclusive closure**:
+  1. **Unmodeled cross-coupled and reset PMOS noise.** `XM_LATP_P`/`XM_LATP_N`
+     (active during exponential regeneration) and `XM_RST_P`/`XM_RST_N` (off
+     in evaluate, setting reset-instant $kT/C$ on `OUTP`/`OUTN`) carry no
+     injected noise sources in `noise-tran` because ngspice lacks BSIM4
+     transient device noise. While both contributions are divided by the
+     preamp+steering gain when referred to the comparator input, neither has a
+     directly simulated upper bound in this repo.
+  2. **Coarse decision-transition cross-check (statistic (b)).** At 4
+     seeds/sign/point (`20261203-211953-f93187d`), only one of two overdrive
+     pairs (`k = 0.75`) is non-degenerate (`4/4` vs `1/4` $\to$ `0.0802 mV`),
+     so statistic (b) does not provide high-confidence independent
+     corroboration of statistic (a).
+  3. **Sample size and interval coverage.** `N = 32` pick-off seeds provides a
+     central 90% bootstrap interval (`[0.0983, 0.1427] mV`), not a 95% CI, and
+     only `fs`/125 °C has been re-run under the reconciled `diff/sqrt(2)`
+     amplitudes; the other six extracted corners and three schematic corners
+     remain on historical (un-divided, ~$\sqrt{2}\times$ conservative) records.
+  4. **White-band PSD approximation.** `TRNOISE` uses a white Gaussian update
+     grid (`ts = 0.37 ns`) matched to the `1 kHz–1 GHz` integrated RMS rather
+     than shaped $1/f$ + thermal device PSDs.
+
+### 2. Stretch bound ($\le 0.6$ mV rms differential) — DR-006 Decision §4
+
+- The historical **4-of-7** AC stretch breach count (`tt`/27 °C, `ff`/125 °C,
+  `sf`/125 °C, `fs`/125 °C) was an artifact of the extra $\sqrt{2}$ multiplier
+  pulling `tt`/27 °C (`0.4640 mV`) above `0.6 mV`.
+- Graded before rounding on the verified balanced-drive AC convention (and
+  equivalently on the unscaled archived `Vinp`-only logs), the extracted AC
+  lower bound breaches `≤ 0.6 mV` at **three of seven** corners — specifically
+  all three **125 °C hot corners**: `ff`/125 °C (`0.600903 mV`), `sf`/125 °C
+  (`0.605758 mV`), and `fs`/125 °C (`0.663605 mV`) — and clears at the four
+  remaining corners (`sf`/−40 °C `0.345431 mV`, `ss`/−40 °C `0.383129 mV`,
+  `fs`/−40 °C `0.384398 mV`, and `tt`/27 °C `0.464047 mV`).
+- **The stretch breach stands.** Removing the $\sqrt{2}$ double-count does not
+  make the AC stretch pass; it narrows the breach from 4 of 7 to 3 of 7 (all
+  hot corners). Per `CLAUDE.md`, the `≤ 0.6 mV` stretch bound is unchanged and
+  is not erased by the clocked `noise-tran` figure.
+
+## Decision (proposed)
+
+1. **Keep the ratified bounds unchanged**: target $\le 1.0$ mV rms differential
+   and stretch $\le 0.6$ mV rms differential (DR-002 §2). Nothing is relaxed.
+2. **Adopt balanced `+0.5 / -0.5` differential AC drive with direct
+   `inoise_total` (no extra $\sqrt{2}$) and per-side `diff / sqrt(2)`
+   `TRNOISE` calibration as the standing measurement convention** for
+   `run.py noise` and `run.py noise-tran`, with pick-off bootstrap intervals
+   labeled explicitly as **central 90% bootstrap intervals (order statistics 50
+   and 950 of 1,000)**.
+3. **Update DR-006 Decision §4's AC stretch breach count from 4 of 7 to
+   3 of 7** (the three 125 °C corners: `ff`/125 °C, `sf`/125 °C, `fs`/125 °C;
+   `tt`/27 °C clears at `0.4640 mV`), graded before rounding against the
+   balanced-drive records `20261203-211444-f93187d` through
+   `20261203-211738-f93187d`.
+4. **Qualify DR-006 Amendment 1's `≤ 1.0 mV` target closure** — operator
+   decision between two explicit options on ratification:
+   - **Option A (recommended — qualified closure retained)**: retain
+     `RATIFIED-and-clear` for the `≤ 1.0 mV` target on the combined weight of
+     the corrected `0.6636 mV` post-layout AC lower bound (`1.51×` margin,
+     `0.748 mV` quadrature headroom) and the reconciled `0.1230 mV` clocked
+     preamp+steering+tail pick-off measurement (`0.1427 mV` upper 90%
+     bootstrap bound, `7.01×` margin), while explicitly renaming the clocked
+     basis from unqualified "regeneration-inclusive" to **"clocked
+     equivalent-source (preamp + steering pair + tail; cross-coupled and reset
+     PMOS noise omitted)"** wherever cited.
+   - **Option B (re-open pending PMOS bound & larger-M cross-check)**: move the
+     target compliance basis back to `RATIFIED, basis OPEN` until (i) a
+     quantified upper bound on the omitted cross-coupled and reset PMOS noise
+     contributions is added and (ii) a larger-sample (`M >= 64`
+     seeds/sign/point) decision-transition cross-check at extracted `fs`/125 °C
+     corroborates the pick-off statistic.
+
+## Alternatives considered
+
+- **Reissue AC records solely by removing $\sqrt{2}$ from the archived
+  `Vinp`-only logs without balanced-drive replay.** Rejected as the primary
+  basis: on the asymmetric extracted layout, `Vinp`-only drive mixes in
+  $+0.5\,A_{\text{cm}\to\text{dm}}$, leaving `ff`/125 °C sitting at
+  `0.6000216 mV` — just 21.6 nV over the stretch bound. Replaying all seven
+  extracted corners and schematic `tt`/27 °C under balanced `+0.5 / -0.5`
+  drive resolves the gain convention cleanly (`ff`/125 °C = `0.6009033 mV`),
+  while the unscaled archived logs are tabulated alongside for full auditability.
+- **Claim the `≤ 0.6 mV` stretch now clears based on the `0.1230 mV` clocked
+  `noise-tran` measurement.** Rejected: `CLAUDE.md` forbids using a different
+  method (especially one that omits cross-coupled/reset PMOS noise and uses a
+  white-band proxy) to erase a recorded AC lower-bound breach at three hot
+  corners.
+- **Re-run all six other extracted corners and three schematic corners of
+  `noise-tran` in this issue.** Deferred: `fs`/125 °C is the binding closure
+  corner named by DR-006 Decision §3 and issue #503; historical `noise-tran`
+  records at the other corners are explicitly flagged wherever cited as
+  pre-reconciliation ($\sqrt{2}\times$ over-injected, conservative) with
+  central 90% bootstrap intervals.
+
+## Spec lines affected
+
+- If ratified, `README.md` target-spec table, **Input-referred noise** row
+  (Status and Basis cells) would update to reflect the 3-of-7 AC stretch breach
+  count, the `0.6636 mV` balanced AC worst corner, the `0.1230 mV` (`[0.0983,
+  0.1427] mV` central 90% interval) reconciled `fs`/125 °C clocked figure, and
+  whichever of Option A or Option B the operator selects. **Until this record
+  is ratified, no line of `README.md` or `DR-006` is changed.**
+- `sim/characterization-report.md` §2 links this proposed record and the new
+  append-only evidence records (`20261203-211254-a4c07c57`,
+  `20261203-211444-f93187d`–`20261203-211738-f93187d`,
+  `20261203-211953-f93187d`).
+
+## Consequences
+
+- **No ratified spec bound changes.** `DR-006` stays untouched (append-only);
+  any ratification of Option A or Option B will be recorded by ratifying this
+  DR (or an explicit follow-on amendment).
+- **Resumable `noise-tran` schema bumped (`1 -> 2`).** Any in-flight pre-#503
+  resume directory is refused loudly so old (un-divided) and new
+  (`diff/sqrt(2)`) decks can never be mixed.
+- **Cross-pollination (`CLAUDE.md`).** The sibling `2AMLogic/sky130-sar-adc`
+  comparator AC noise bench carries the same `Vinp`-only `AC 1` + `× sqrt(2)`
+  normalization noted in PR #288 EE review finding F5; that finding belongs on
+  the `sky130-sar-adc` tracker rather than being edited here.
+- **Remaining historical clocked records.** The three schematic `noise-tran`
+  records (`20261121-091933/094511/100659-4d73da9`) and six non-`fs`/125 °C
+  extracted `noise-tran` records (`20261122-123625..123631-a22c816` excluding
+  `123628`) remain historical pre-reconciliation measurements (injected at
+  $\sqrt{2}\times$ differential RMS, with 50th/950th bootstrap order statistics
+  printed as "95% CI") until re-run under schema 2.

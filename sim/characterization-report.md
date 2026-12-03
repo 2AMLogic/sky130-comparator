@@ -44,10 +44,14 @@ by how much, and past which stated tolerance — is recorded in
   ratified, its *compliance basis* was **RE-OPENED** by
   [DR-006](../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md),
   and **DR-006 Amendment 1 has since re-closed the target-bound basis** on the
-  regeneration-inclusive `fs`/125 °C measurement that record named as its own
-  closure condition. Its ≤ 0.6 mV **stretch** figure is still recorded as
-  breached at four of seven corners on the AC basis — recorded, not relaxed,
-  and not a compliance requirement.
+  clocked `fs`/125 °C measurement that record named as its own
+  closure condition (reconciled by proposed
+  [DR-013](../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md)
+  to note the omitted cross-coupled/reset PMOS noise sources and restored AC
+  headroom). Its ≤ 0.6 mV **stretch** figure is recorded as breached at three
+  of seven corners on the corrected balanced-drive AC basis (down from the
+  historical four of seven caused by an extra √2 factor) — recorded, not
+  relaxed, and not a compliance requirement.
 - **Freshness is enforced, not asserted.** See
   [Freshness enforcement](#freshness-enforcement) at the end: a drifted report
   or a drifted evidence record makes T1 item 8 grade non-`met`.
@@ -98,20 +102,21 @@ bound on the supply-network contribution**, not a best estimate of it. See
 | # | Row | Status | Target | Stretch | Worst measured (post-layout unless noted) | Target met? | Stretch met? |
 |---|---|---|---|---|---|---|---|
 | 1 | Offset sigma | RATIFIED (DR-002; coverage by DR-005) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | 7.5606 mV 3σ (`ff_mm`/27 °C, N=16) | **yes** (1.98×) | yes (1.06×) |
-| 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms regeneration-inclusive (`fs`/125 °C); 0.9372 mV rms on the AC **lower bound**, same corner | **yes** (5.13×; 4.21× at the CI's upper bound) — on the regeneration-inclusive basis; see row 2 | no (breached at 4 of 7 on the AC basis) |
+| 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83); reconciliation proposed ([DR-013](../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md), #503) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1230 mV rms clocked preamp+steering+tail (`fs`/125 °C, reconciled); 0.6636 mV rms on the balanced AC **lower bound**, same corner | **yes** (8.13×; 7.01× at the central 90 % bootstrap upper bound) — on the clocked preamp+steering+tail basis (PMOS noise omitted; see row 2 & DR-013) | no (breached at 3 of 7 on the balanced AC basis; historical √2-scaled count was 4 of 7) |
 | 3 | Decision time vs. overdrive | RATIFIED (DR-005) | ≤ 1.5 ns @ 50 mV | ≤ 0.8 ns @ 50 mV | 0.7575 ns (`fs`/125 °C) | **yes** (1.98×) | yes, but 1.06× |
 | 4 | Kickback | RATIFIED (DR-002 bound; DR-004 first compliant design) | ≤ 5 mV into 1 kΩ | ≤ 2 mV | 2.7204 mV (`sf`/−40 °C) | **yes** (1.84×) | no (breached at 5 of 7 — down from 6 of 7; `ff`/125 °C now clears at 1.9604 mV) |
 | 5 | Supply / power | **DRAFT / OPEN** (DR-002) | *(draft)* ≤ 50 µW avg at a TBD clock rate | *(draft)* ≤ 20 µW | ~95 µW static at 1.8 V | **no ratified bound exists** | — |
 
-Row 2's "target met?" cell says "yes" only on the **regeneration-inclusive**
-basis, and only since #83. Until then it deliberately did not: every measured
-figure cleared the ratified target bound, but DR-006 had retired the argument
-the ratification rested on. The measurement DR-006 named has now been made, so
-the row's target compliance rests on a direct regeneration-inclusive figure at
-the binding corner rather than on a lower bound plus a headroom argument. Two
-qualifiers survive and both matter: a statement citing the **AC lower-bound**
-figure instead still carries that figure's 1.07× worst-corner margin, and the
-stretch column is still "no". The row's full disposition is in
+Row 2's "target met?" cell says "yes" on the **clocked equivalent-source**
+basis (`noise-tran`, modeling preamp + steering pair + latch tail; omitting
+cross-coupled and reset PMOS noise), first closed by DR-006 Amendment 1 (#83)
+and reconciled in #503 / proposed
+[DR-013](../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md).
+Removing the historical √2 double-counting on the **AC lower bound** also
+restores its worst-corner (`fs`/125 °C) margin from 1.07× to **1.51×**
+(0.6636 mV rms, leaving 0.748 mV rms quadrature headroom under 1.0 mV), while
+the stretch column stays "no" (3 of 7 hot corners breach ≤ 0.6 mV). The row's
+full disposition and proposed DR-013 options are in
 [row 2](#2-input-referred-noise) and must be read before the row is cited.
 
 ---
@@ -273,161 +278,146 @@ report carries. DR-012 lists it among the movements past stated tolerance.
 
 ## 2. Input-referred noise
 
-- **Status**: bounds RATIFIED by [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md) §2. Compliance basis RE-OPENED by [DR-006](../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md) (2026-09-25), then **the target-bound basis RE-CLOSED by that record's Amendment 1** (2026-09-26, issue #83) on the regeneration-inclusive `fs`/125 °C measurement it named as its own closure condition. The ≤ 0.6 mV stretch figure's four-of-seven AC breach is unchanged.
-- **Bounds**: target ≤ 1.0 mV rms differential, stretch ≤ 0.6 mV rms differential. **Unchanged** — DR-006 and its Amendment 1 both changed the disposition of the *claim*, not the numbers.
-- **Two methods, deliberately**: `run.py noise` is an AC `.noise` analysis on a loop-broken sub-model and is a **lower bound by construction** (it excludes the regeneration phase's own noise). `run.py noise-tran` is the regeneration-inclusive transient-noise Monte Carlo (ngspice has no device-noise transient, so noise is injected as equivalent sources and propagated through the real clocked evaluate trajectory).
+- **Status**: bounds RATIFIED by [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md) §2. Compliance basis RE-OPENED by [DR-006](../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md) (2026-09-25), then **the target-bound basis RE-CLOSED by that record's Amendment 1** (2026-09-26, issue #83). Proposed [DR-013](../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md) (2026-12-03, issue #503; **proposed**, pending operator ratification) reconciles the AC and clocked normalizations, updates the AC stretch breach count from 4 of 7 to **3 of 7** (the three 125 °C corners), corrects the pick-off bootstrap interval label to **central 90 %**, and explicitly qualifies the target closure for omitted cross-coupled and reset PMOS noise.
+- **Bounds**: target ≤ 1.0 mV rms differential, stretch ≤ 0.6 mV rms differential. **Unchanged** — neither DR-006 nor proposed DR-013 relaxes any bound.
+- **Two methods, deliberately**: `run.py noise` is an AC `.noise` analysis on a loop-broken preamp sub-model using balanced `+0.5 / -0.5` differential drive (`Vdiff` AC 1 around `VCM = 0.9 V`, `noise v(outp1,outn1) Vdiff`, no extra √2 factor) and is a **lower bound by construction** (it excludes everything past the preamp outputs). `run.py noise-tran` is a clocked transient-noise Monte Carlo (ngspice has no device-noise transient, so equal independent per-side `TRNOISE` sources calibrated to `diff / √2` inject the preamp and steering-pair+tail AC anchors into the full clocked evaluate trajectory, **omitting** cross-coupled regenerative PMOS, reset PMOS, and clock-shaper device noise).
 
-### AC loop-broken lower bound — all seven graded corners post-layout
+### AC loop-broken lower bound — all seven graded corners post-layout (balanced-drive replays, #503)
 
-| Corner | Schematic (AC) | Post-layout (AC) | Ratio | vs. ≤ 1.0 mV target | vs. ≤ 0.6 mV stretch | Post-layout record |
+| Corner | Schematic (AC) | Post-layout (AC, balanced) | Ratio | vs. ≤ 1.0 mV target | vs. ≤ 0.6 mV stretch (pre-rounding) | Post-layout record (balanced replay) |
 |---|---|---|---|---|---|---|
-| `sf`/−40 °C | *(no AC counterpart)* | 0.4877 mV rms | — | 2.05× | clears | `sim/comparator-decision/records/20261122-123607-a22c816.md` |
-| `ss`/−40 °C | *(no AC counterpart)* | 0.5409 mV rms | — | 1.85× | clears | `sim/comparator-decision/records/20261122-123605-a22c816.md` |
-| `fs`/−40 °C | *(no AC counterpart)* | 0.5426 mV rms | — | 1.84× | clears | `sim/comparator-decision/records/20261122-123609-a22c816.md` |
-| `tt`/27 °C | 0.5704 mV rms | 0.6553 mV rms | **1.149×** | 1.53× | **breached** | `sim/comparator-decision/records/20261122-123557-a22c816.md` |
-| `ff`/125 °C | *(no AC counterpart)* | 0.8486 mV rms | — | 1.18× | **breached** | `sim/comparator-decision/records/20261122-123606-a22c816.md` |
-| `sf`/125 °C | *(no AC counterpart)* | 0.8555 mV rms | — | 1.17× | **breached** | `sim/comparator-decision/records/20261122-123608-a22c816.md` |
-| `fs`/125 °C | *(no AC counterpart)* | **0.9372 mV rms** | — | **1.07×** | **breached** | `sim/comparator-decision/records/20261122-123610-a22c816.md` |
+| `sf`/−40 °C | *(no AC counterpart)* | 0.3454 mV rms (0.345431 mV) | — | 2.89× | clears | `sim/comparator-decision/records/20261203-211630-f93187d.md` |
+| `ss`/−40 °C | *(no AC counterpart)* | 0.3831 mV rms (0.383129 mV) | — | 2.61× | clears | `sim/comparator-decision/records/20261203-211507-f93187d.md` |
+| `fs`/−40 °C | *(no AC counterpart)* | 0.3844 mV rms (0.384398 mV) | — | 2.60× | clears | `sim/comparator-decision/records/20261203-211641-f93187d.md` |
+| `tt`/27 °C | 0.4034 mV rms (0.403367 mV) | 0.4640 mV rms (0.464047 mV) | **1.150×** | 2.15× | **clears** (was breached under √2) | `sim/comparator-decision/records/20261203-211444-f93187d.md` |
+| `ff`/125 °C | *(no AC counterpart)* | 0.6009 mV rms (0.600903 mV) | — | 1.66× | **breached** | `sim/comparator-decision/records/20261203-211551-f93187d.md` |
+| `sf`/125 °C | *(no AC counterpart)* | 0.6058 mV rms (0.605758 mV) | — | 1.65× | **breached** | `sim/comparator-decision/records/20261203-211612-f93187d.md` |
+| `fs`/125 °C | *(no AC counterpart)* | **0.6636 mV rms** (0.663605 mV) | — | **1.51×** | **breached** | `sim/comparator-decision/records/20261203-211738-f93187d.md` |
 
-The single schematic-level AC figure is `tt`/27 °C, 0.5704 mV rms
-(`sim/comparator-decision/records/20261121-033551-4d73da9.md`) — **reproduced
-exactly by the re-qualification**, like every other deterministic schematic
-figure. The seven post-layout AC figures each moved −0.2 % to −0.5 % against
-the superseded 0.42 µm-era set: the extraction/pin bundle moved this quantity
-barely at all, and the row's shape — hot corners binding, ≈ 1.9× worse at
-125 °C than −40 °C — is unchanged. **Six of the seven post-layout corners carry
-no ratio, by construction**: DR-005's corner campaign measured `noise-tran` at
-the non-`tt` corners, not this AC sub-model, so there is no committed
-schematic-level AC counterpart to difference against. Each record states that
-rather than inventing a ratio.
+The single schematic-level AC figure is `tt`/27 °C, **0.4034 mV rms**
+(unrounded `0.4033674 mV`, balanced-drive replay
+`sim/comparator-decision/records/20261203-211254-a4c07c57.md`, superseding the
+historical √2-scaled `0.5704 mV` record `20261121-033551-4d73da9`). All eight
+records above are **balanced-drive replays** (`Vdiff` AC 1 via noiseless
+`+0.5 / -0.5` VCVSes around `VCM = 0.9 V`) on sky130A `f6eeac7` / ngspice-47,
+each superseding its November `√2`-scaled `Vinp`-only predecessor. Compared
+against the raw unscaled `inoise_total` values in the archived November
+`Vinp`-only logs (`20261122-08*-0e27f80/noise.log`), `onoise_total` is
+identical to 7 significant figures at every corner, schematic `tt`/27 °C
+`inoise_total` is identical (`0.4033674 mV`, 0.000% discrepancy), and the
+asymmetric extracted preamp shifts by +0.14 % to +0.18 % under pure balanced
+drive (`tt` 0.463345 → 0.464047 mV; `ff`/125 °C 0.600022 → 0.600903 mV;
+`sf`/125 °C 0.604900 → 0.605758 mV; `fs`/125 °C 0.662694 → 0.663605 mV).
+Graded before rounding, **3 of 7** extracted corners breach the ≤ 0.6 mV
+stretch under both unscaled `Vinp`-only and balanced drive (`ff`/125 °C,
+`sf`/125 °C, `fs`/125 °C), down from the historical **4 of 7** caused by the
+extra √2 factor pulling `tt`/27 °C above 0.6 mV. **Six of the seven post-layout
+corners carry no ratio, by construction**: DR-005's corner campaign measured
+`noise-tran` at the non-`tt` corners, not this AC sub-model, so there is no
+committed schematic-level AC counterpart to difference against.
 
-### Regeneration-inclusive (`noise-tran`), decision-referred
+### Clocked transient noise (`noise-tran`, preamp + steering pair + tail; PMOS noise omitted)
 
-| Corner | Provenance | σ (mV) | 95 % CI | N (pick-off) | Decision-transition cross-check | Record |
+Every pick-off interval below is a **central 90 % bootstrap interval** (sorted
+order statistics 50 and 950 of 1,000 resamples — historical records below
+printed the label "95% CI" for those same 50th/950th percentiles). Statistic
+(b) (decision-transition cross-check) is reported separately in its own column.
+Only the binding `fs`/125 °C post-layout closure case has been re-run under the
+reconciled per-side `diff / √2` TRNOISE calibration (`#503`); the other nine
+rows are **historical pre-reconciliation** measurements whose per-side
+injections were un-divided ($\approx \sqrt{2}\times$ conservative in RMS).
+
+| Corner | Provenance & calibration | σ pick-off (mV) | Central 90 % bootstrap interval (50th/950th of 1,000) | N (pick-off) | Decision-transition cross-check (statistic (b)) | Record |
 |---|---|---|---|---|---|---|
-| `tt`/27 °C | schematic | 0.1457 | [0.1322, 0.1585] | 128 | 0.1401 mV — agrees | `sim/comparator-decision/records/20261121-091933-4d73da9.md` |
-| `ss`/−40 °C | schematic | 0.1292 | [0.1144, 0.1416] | 128 | not measurable (overdrives below the corner's resolvable floor) | `sim/comparator-decision/records/20261121-094511-4d73da9.md` |
-| `ff`/125 °C | schematic | 0.1554 | [0.1410, 0.1688] | 128 | 0.1693 mV — agrees | `sim/comparator-decision/records/20261121-100659-4d73da9.md` |
-| `tt`/27 °C | **post-layout** | **0.1420** | [0.1231, 0.1596] | 64 | 0.2496 mV — **disagrees** (1.8×; 4 seeds/point) | `sim/comparator-decision/records/20261122-123625-a22c816.md` |
-| **`fs`/125 °C** | **post-layout** | **0.1951** | [0.1455, 0.2378] | 32 | 0.2409 mV — coarse agreement (1.2×) | `sim/comparator-decision/records/20261122-123628-a22c816.md` |
-| **`ss`/−40 °C** | **post-layout** | **0.1051** | [0.0766, 0.1252] | 32 | not measurable (every pair degenerate — resolvable-overdrive floor) | `sim/comparator-decision/records/20261122-123626-a22c816.md` |
-| **`ff`/125 °C** | **post-layout** | **0.1560** | [0.1205, 0.1810] | 32 | 0.3672 mV — **disagrees** (2.4×) | `sim/comparator-decision/records/20261122-123627-a22c816.md` |
-| **`sf`/−40 °C** | **post-layout** | **0.1013** | [0.0797, 0.1166] | 32 | not measurable (every pair degenerate — all-one-way) | `sim/comparator-decision/records/20261122-123629-a22c816.md` |
-| **`sf`/125 °C** | **post-layout** | **0.1852** | [0.1376, 0.2219] | 32 | 0.1244 mV — **disagrees** (0.67×) | `sim/comparator-decision/records/20261122-123630-a22c816.md` |
-| **`fs`/−40 °C** | **post-layout** | **0.1119** | [0.0848, 0.1314] | 32 | 0.5266 mV — **disagrees** (4.7×) | `sim/comparator-decision/records/20261122-123631-a22c816.md` |
+| **`fs`/125 °C** | **post-layout (reconciled `diff/√2`, #503)** | **0.1230** | [0.0983, 0.1427] | 32 | 0.0802 mV (`k=0.75` only; `k=1.5` degenerate; 4 seeds/point) | `sim/comparator-decision/records/20261203-211953-f93187d.md` |
+| `tt`/27 °C | schematic *(historical, pre-#503 √2× injection)* | 0.1457 | [0.1322, 0.1585] | 128 | 0.1401 mV — agrees (64 seeds/point) | `sim/comparator-decision/records/20261121-091933-4d73da9.md` |
+| `ss`/−40 °C | schematic *(historical, pre-#503 √2× injection)* | 0.1292 | [0.1144, 0.1416] | 128 | not measurable (overdrives below the corner's resolvable floor) | `sim/comparator-decision/records/20261121-094511-4d73da9.md` |
+| `ff`/125 °C | schematic *(historical, pre-#503 √2× injection)* | 0.1554 | [0.1410, 0.1688] | 128 | 0.1693 mV — agrees (64 seeds/point) | `sim/comparator-decision/records/20261121-100659-4d73da9.md` |
+| `tt`/27 °C | post-layout *(historical, pre-#503 √2× injection)* | 0.1420 | [0.1231, 0.1596] | 64 | 0.2496 mV — **disagrees** (1.8×; 4 seeds/point) | `sim/comparator-decision/records/20261122-123625-a22c816.md` |
+| `ss`/−40 °C | post-layout *(historical, pre-#503 √2× injection)* | 0.1051 | [0.0766, 0.1252] | 32 | not measurable (every pair degenerate — resolvable-overdrive floor) | `sim/comparator-decision/records/20261122-123626-a22c816.md` |
+| `ff`/125 °C | post-layout *(historical, pre-#503 √2× injection)* | 0.1560 | [0.1205, 0.1810] | 32 | 0.3672 mV — **disagrees** (2.4×; 4 seeds/point) | `sim/comparator-decision/records/20261122-123627-a22c816.md` |
+| `sf`/−40 °C | post-layout *(historical, pre-#503 √2× injection)* | 0.1013 | [0.0797, 0.1166] | 32 | not measurable (every pair degenerate — all-one-way) | `sim/comparator-decision/records/20261122-123629-a22c816.md` |
+| `sf`/125 °C | post-layout *(historical, pre-#503 √2× injection)* | 0.1852 | [0.1376, 0.2219] | 32 | 0.1244 mV — **disagrees** (0.67×; 4 seeds/point) | `sim/comparator-decision/records/20261122-123630-a22c816.md` |
+| `fs`/−40 °C | post-layout *(historical, pre-#503 √2× injection)* | 0.1119 | [0.0848, 0.1314] | 32 | 0.5266 mV — **disagrees** (4.7×; 4 seeds/point) | `sim/comparator-decision/records/20261122-123631-a22c816.md` |
 
-All seven graded corners carry a post-layout `noise-tran` record, as before.
-The re-qualification moved this row's figures more than any other: two
-post-layout values fell **past their superseded records' stated 95 % CIs**
-(`fs`/125 °C 0.2540 → 0.1951 mV, old CI lower bound 0.1961; `ff`/125 °C
-0.1956 → 0.1560 mV, old CI lower bound 0.1606), the two `sf` corners rose
-9–10 % (`sf`/−40 °C 0.0929 → 0.1013 mV, +9.0 %; `sf`/125 °C 0.1682 →
-0.1852 mV, +10.1 %; the other cold skew, `fs`/−40 °C, rose 3.2 %), and the
-schematic figures at `tt`/27 °C and `ss`/−40 °C moved 6–7 % upward
-(`tt`/27 °C 0.1362 → 0.1457 mV, +7.0 %; `ss`/−40 °C 0.1213 → 0.1292 mV,
-+6.5 %; one schematic figure, `ff`/125 °C 0.1754 → 0.1554 mV, also fell
-past its old CI).
-DR-012 lists each. The pick-off statistic (a) remains the primary figure in
-every record; the cross-check column (b) is stated at its own face below.
+**Reconciled `fs`/125 °C closure run (`20261203-211953-f93187d`, superseding
+`20261122-123628-a22c816`).** Calibrating each equal independent `TRNOISE`
+pair to `diff / √2` per side so its pair-calibrated differential RMS matches
+its balanced AC anchor (preamp input pair: target `0.6636 mV` diff /
+`0.4692 mV`/side $\to$ achieved `0.6588 mV` diff / `0.4665 mV`/side; steering
+gate pair: target `0.3944 mV` diff / `0.2789 mV`/side $\to$ achieved
+`0.3947 mV` diff / `0.2791 mV`/side) reduces the `fs`/125 °C pick-off σ from
+the historical `0.1951 mV` (`[0.1455, 0.2378] mV`) to **0.1230 mV rms
+differential** (central 90 % bootstrap interval **`[0.0983, 0.1427] mV`**,
+`N = 32` seeds, gain `18.9031 V/V`). Its decision-transition cross-check
+(statistic (b), 4 seeds/sign/point) gives **0.0802 mV** from the single
+non-degenerate `k = 0.75` pair (`+Vod 4/4`, `-Vod 1/4`, 0 unresolved; `k = 1.5`
+was degenerate `4/4` vs `0/4`).
 
-**The cross-check no longer corroborates the pick-off at the extracted
-corners, and this report does not smooth that over.** The superseded
-generation's extracted cross-checks either agreed with (a) (`tt`/27 °C,
-`ff`/125 °C within 11 %) or were degenerate for a stated reason. The
-re-qualified records' measurable cross-checks disagree with (a) by factors of
-0.67×–4.7× at four of five corners, and only `fs`/125 °C (1.2×) is anywhere
-near (a). The resolution is in the statistic's own construction: (b) is
-estimated from 4 seeds per sign per point, where a single additional decision
-flip moves the pair sigma by tens of percent — its resolution is far coarser
-than (a)'s CI, and at `fs`/−40 °C the 0.5266 mV figure rests on a 1/4-vs-0/4
-split. Two corners are degenerate for the reasons their records derive
-(`ss`/−40 °C: the overdrives sit below the corner's resolvable floor;
-`sf`/−40 °C: all 16 runs resolved and every one decided the same way — a
-deterministic term larger than the sigma-scaled overdrives, row 1's systematic
-offset, is setting the outcome). The honest state is: **the
-regeneration-inclusive claim rests on the pick-off statistic; the
-decision-transition cross-check, at its committed 4-seeds/point budget, no
-longer independently corroborates it post-layout, and raising it to a sample
-size that could is open work** (the same full-N/chunked-campaign track
-[#100](https://github.com/2AMLogic/sky130-comparator/issues/100) blazed).
-
-**Schematic→post-layout ratios, where both exist — now two of three below 1.**
-`tt`/27 °C 0.974×, `ss`/−40 °C 0.814×, `ff`/125 °C 1.004×. At `tt` and `ff` the
-schematic figure sits inside the post-layout CI; at `ss`/−40 °C it sits just
-*above* the post-layout CI's upper bound (0.1292 vs 0.1252) — the first corner
-where this report's basis establishes a *negative* schematic→layout change on
-this row, in the direction of the layout being quieter. With two corners below
-1 and one at 1, the old "suggestive positive penalty" reading is gone; what
-replaces it is "unresolved, small in either direction", which is what these
-sample sizes support.
-
-**Corner-dependence on the regeneration-inclusive basis: no longer resolved.**
-`fs`/125 °C (0.1951 mV) against `tt`/27 °C (0.1420 mV) is 1.374×, but their
-95 % CIs **overlap** ([0.1455, 0.2378] vs [0.1231, 0.1596]) at these sample
-sizes — the superseded records' non-overlapping-CI corner separation did not
-survive the re-measurement, and the honest statement is that the worst-corner
-ordering (`fs`/125 °C highest, the cold skews lowest) is suggestive, not
-established. The basis still covers all seven graded corners: 0.1013 mV
-(`sf`/−40 °C), 0.1051 mV (`ss`/−40 °C), 0.1119 mV (`fs`/−40 °C), 0.1420 mV
-(`tt`/27 °C), 0.1560 mV (`ff`/125 °C), 0.1852 mV (`sf`/125 °C), 0.1951 mV
-(`fs`/125 °C). The hot corners still bind this row on the regeneration-inclusive
-basis exactly as they do on the AC one — that qualitative shape is the one part
-of the old corner story that survived.
+**The cross-check remains coarse at 4 seeds/point, and the remaining nine
+historical `noise-tran` records cannot be directly ratioed against the
+reconciled `fs`/125 °C figure.** At 4 seeds/sign/point a single decision flip
+shifts the pair σ by tens of percent, so statistic (b) does not independently
+corroborate statistic (a) post-layout. The other six extracted corners and
+three schematic corners remain on historical pre-#503 records (injected at
+$\sqrt{2}\times$ differential RMS, therefore conservative; their records also
+carry the retired "95% CI" label for the 50th/950th bootstrap order
+statistics). Raising statistic (b) to corroborating sample size and re-running
+the non-binding corners under schema 2 remain open work.
 
 ### Verdict — read this before citing the row
 
-**Every measured figure clears the ratified ≤ 1.0 mV target bound, and the
-row's target compliance rests on a direct regeneration-inclusive measurement at
-the binding corner rather than on a lower bound plus a headroom argument.**
-DR-006's disposition and its Amendment 1, restated against the current records:
+**Every measured figure clears the ratified ≤ 1.0 mV target bound, and
+proposed [DR-013](../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md)
+reconciles DR-006 and its Amendment 1 against the corrected records (status:
+`proposed`, pending operator ratification — no ratified bound or status is
+changed here):**
 
 1. The **bounds are unchanged** — target ≤ 1.0 mV rms differential, stretch
    ≤ 0.6 mV rms differential, exactly as DR-002 ratified them. Nothing here is
    relaxed, and nothing failed.
-2. DR-006 moved the row's **compliance basis RATIFIED-and-clear → RATIFIED,
-   basis OPEN**. The bound stayed ratified; what was re-opened is the claim
-   that the measured evidence establishes compliance with it. DR-002 §2's
-   headroom argument is **superseded by measurement** and must not be cited as
-   current justification: it reasoned that the excluded regeneration-phase term
-   would have to reach ~0.90 mV rms to threaten the target, and from the
-   post-layout worst corner's 0.9372 mV rms it needs only
-   `sqrt(1.0² − 0.9372²)` = **0.350 mV rms** in quadrature — 2.6× less headroom
-   than the ratification reasoned from, on a figure the methodology states is a
-   **lower** bound.
-3. **The evidence DR-006 named as what would close it again** — a
-   regeneration-inclusive input-referred noise measurement against the extracted
-   netlist at **`fs`/125 °C**, the corner that binds the row — exists on the
-   current pins
-   ([#83](https://github.com/2AMLogic/sky130-comparator/issues/83) made the
-   first one; the campaign re-minted it at `f6eeac7`). The current record,
-   `sim/comparator-decision/records/20261122-123628-a22c816.md`, measures
-   **0.1951 mV rms differential**, which clears the target with **5.13×**
-   margin and **4.21×** at its 95 % CI's upper bound. Stated a second way so
-   the closure does not rest on one arithmetic: even under a deliberately
-   indefensible double-count — adding the *entire* measured figure in
-   quadrature on top of the same corner's 0.9372 mV AC lower bound, which
-   double-counts because both are dominated by the same preamp input-referred
-   source — `sqrt(0.9372² + 0.1951²)` = 0.9573 mV rms is *still* inside the
-   target (1.045×; 0.9669 mV / 1.034× at the CI's upper bound). DR-006's own
-   0.350 mV allowance is not exceeded either (0.1951 mV is 0.56× of it).
-   **The target-bound basis stays RATIFIED-and-clear on the re-qualified
-   evidence.**
-4. **The stretch figure is breached at four of seven corners** on the AC basis
-   (`tt`/27 °C, `ff`/125 °C, `sf`/125 °C, `fs`/125 °C) and cleared at the three
-   cold ones — the same four, with figures moved ≤ 0.5 %. **Unchanged, and
-   explicitly not re-closed by the transient figures**: the transient basis
-   clears the stretch figure at every corner (worst 0.1951 mV, 3.1× under),
-   but the two bases disagree, and per `CLAUDE.md` a different method's number
-   does not erase a recorded breach. Unchanged in kind; not a compliance
-   requirement.
+2. **Corrected AC lower-bound headroom is substantially wider than DR-006's
+   historical premise.** Removing the extra √2 factor and replaying under
+   balanced differential drive drops the binding `fs`/125 °C post-layout AC
+   lower bound from `0.9372 mV` (`1.07×`, only `0.350 mV` quadrature allowance)
+   to **0.6636 mV rms** (`sim/comparator-decision/records/20261203-211738-f93187d.md`),
+   which is **1.51×** under the 1.0 mV target and leaves
+   `sqrt(1.0² − 0.6636²)` = **0.748 mV rms** of quadrature allowance for all
+   unmodeled latch/regeneration noise ($2.14\times$ more allowance than DR-006
+   re-opened on).
+3. **Reconciled clocked closure figure at `fs`/125 °C and explicit PMOS
+   omission qualifier.** Record
+   `sim/comparator-decision/records/20261203-211953-f93187d.md` measures
+   pick-off σ = **0.1230 mV rms differential** (`N = 32`, central 90 %
+   bootstrap interval `[0.0983, 0.1427] mV`; decision-transition cross-check
+   `0.0802 mV` at 4 seeds/point), clearing `≤ 1.0 mV` by **8.13×** (**7.01×**
+   at the 90 % upper bound; even under DR-006 Amendment 1's double-counted
+   quadrature sum with the AC lower bound, `sqrt(0.6636² + 0.1427²) = 0.6788 mV`,
+   `1.47×`). However, this model injects noise only for the **preamp** and the
+   **steering pair + latch tail** — it **omits** noise from the cross-coupled
+   regenerative PMOS pair (`XM_LATP_P`/`XM_LATP_N`), the reset PMOS pair
+   (`XM_RST_P`/`XM_RST_N`), and the clock shaper. Proposed DR-013 puts the
+   operator choice on the record: either retain `RATIFIED-and-clear` with that
+   explicit qualifier (Option A) or re-open pending a quantified bound on
+   omitted PMOS noise plus a larger-M `fs`/125 °C decision-transition
+   cross-check (Option B).
+4. **The stretch figure is breached at three of seven corners on the corrected
+   balanced-drive AC basis** — specifically the three 125 °C hot corners
+   (`ff`/125 °C `0.600903 mV`, `sf`/125 °C `0.605758 mV`, `fs`/125 °C
+   `0.663605 mV`), graded before rounding; `tt`/27 °C (`0.464047 mV`) and the
+   three −40 °C corners clear. (Historical √2-scaled count was 4 of 7; unscaled
+   archived `Vinp`-only logs give the same 3 of 7, with `ff`/125 °C at
+   `0.600022 mV`.) **The stretch breach stands and is explicitly not re-closed
+   by the clocked figures**: the clocked figure clears 0.6 mV, but the two
+   methods differ and `noise-tran` omits PMOS noise; per `CLAUDE.md` a
+   different method's number does not erase a recorded AC breach.
 
-**What still needs a qualifier.** A bare "clears the noise target" *is*
-supportable — provided it cites the regeneration-inclusive basis. What must
-still carry the **1.07× worst-corner qualifier** is any statement that cites the
-**AC lower-bound** figure as the row's basis: that figure is 0.9372 mV rms, and
-what #83 changed is that it is not the row's *only* basis at that corner. The
-cross-check caveat above is part of the row's honest state as of this rebuild
-and must travel with any citation of the regeneration-inclusive basis.
+**What still needs a qualifier.** Any citation of the `≤ 1.0 mV` target closure
+must name both the **1.51×** balanced AC lower-bound margin (`0.6636 mV`) and
+the **omitted cross-coupled/reset PMOS noise** plus **4-seed coarse cross-check**
+caveats on `noise-tran`, and note that proposed
+[DR-013](../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md)
+awaits operator ratification.
 
 ---
 
@@ -695,9 +685,14 @@ one:
   post-layout `noise-tran` figure is N=32–64 pick-off seeds against the
   schematic side's N=128; no individual schematic→layout ratio is resolved,
   and the `fs`/125 °C-vs-`tt`/27 °C corner separation no longer is either.
-- **The ≤ 0.6 mV stretch figure on row 2** stays breached at four of seven
-  corners on the AC basis. Not a compliance requirement, and deliberately not
-  re-closed by the transient figures.
+- **The ≤ 0.6 mV stretch figure on row 2** stays breached at three of seven
+  corners on the balanced-drive AC basis (the three 125 °C hot corners; down
+  from the historical four of seven; proposed DR-013). Not a compliance
+  requirement, and deliberately not re-closed by the clocked figures.
+- **Row 2's omitted PMOS noise and historical non-binding clocked records.**
+  `noise-tran` omits cross-coupled and reset PMOS noise (proposed DR-013), and
+  the nine non-`fs`/125 °C `noise-tran` records remain on historical pre-#503
+  ($\sqrt{2}\times$ over-injected) amplitudes.
 - [#66](https://github.com/2AMLogic/sky130-comparator/issues/66) — the
   layout-induced systematic offset (0.6515–0.6622 mV pick-off-referred across
   the `_mm` set; decision-referred −0.0391 mV at `tt`/27 °C and +1.9141 mV at
@@ -810,24 +805,24 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261121-080454-4d73da9.md` | 1 | `offset-bisect` `ss`/−40 °C, schematic — no single flip; non-decision band [−0.8203, +0.8203] mV |
 | `sim/comparator-decision/records/20261122-123623-a22c816.md` | 1 | `offset-bisect` `tt`/27 °C, post-layout — decision flip −0.0391 mV |
 | `sim/comparator-decision/records/20261122-123624-a22c816.md` | 1 | `offset-bisect` `ss`/−40 °C, post-layout — decision flip +1.9141 mV, the largest systematic term this report carries |
-| `sim/comparator-decision/records/20261121-033551-4d73da9.md` | 2 | `noise` AC `tt`/27 °C, schematic (re-qualified; reproduced exactly) |
-| `sim/comparator-decision/records/20261122-123557-a22c816.md` | 2 | `noise` AC `tt`/27 °C, post-layout — corrected reissue |
-| `sim/comparator-decision/records/20261122-123605-a22c816.md` | 2 | `noise` AC `ss`/−40 °C, post-layout — corrected reissue |
-| `sim/comparator-decision/records/20261122-123606-a22c816.md` | 2 | `noise` AC `ff`/125 °C, post-layout — corrected reissue |
-| `sim/comparator-decision/records/20261122-123607-a22c816.md` | 2 | `noise` AC `sf`/−40 °C, post-layout — corrected reissue |
-| `sim/comparator-decision/records/20261122-123608-a22c816.md` | 2 | `noise` AC `sf`/125 °C, post-layout — corrected reissue |
-| `sim/comparator-decision/records/20261122-123609-a22c816.md` | 2 | `noise` AC `fs`/−40 °C, post-layout — corrected reissue |
-| `sim/comparator-decision/records/20261122-123610-a22c816.md` | 2 | `noise` AC `fs`/125 °C, post-layout — corrected reissue; the corner that binds the row |
-| `sim/comparator-decision/records/20261121-091933-4d73da9.md` | 2 | `noise-tran` `tt`/27 °C, schematic (re-qualified) |
-| `sim/comparator-decision/records/20261121-094511-4d73da9.md` | 2 | `noise-tran` `ss`/−40 °C, schematic (re-qualified) |
-| `sim/comparator-decision/records/20261121-100659-4d73da9.md` | 2 | `noise-tran` `ff`/125 °C, schematic (re-qualified; fell past its superseded record's CI) |
-| `sim/comparator-decision/records/20261122-123625-a22c816.md` | 2 | `noise-tran` `tt`/27 °C, post-layout — corrected reissue (N=64/4) |
-| `sim/comparator-decision/records/20261122-123628-a22c816.md` | 2 | `noise-tran` **`fs`/125 °C, post-layout** — corrected reissue; DR-006's closure condition on the current pins |
-| `sim/comparator-decision/records/20261122-123626-a22c816.md` | 2 | `noise-tran` **`ss`/−40 °C, post-layout** — corrected reissue (N=32/4); the schematic counterpart now sits above its CI |
-| `sim/comparator-decision/records/20261122-123627-a22c816.md` | 2 | `noise-tran` **`ff`/125 °C, post-layout** — corrected reissue; fell past its superseded record's CI |
-| `sim/comparator-decision/records/20261122-123629-a22c816.md` | 2 | `noise-tran` **`sf`/−40 °C, post-layout** — corrected reissue; no schematic-level counterpart exists |
-| `sim/comparator-decision/records/20261122-123630-a22c816.md` | 2 | `noise-tran` **`sf`/125 °C, post-layout** — corrected reissue; no schematic-level counterpart exists |
-| `sim/comparator-decision/records/20261122-123631-a22c816.md` | 2 | `noise-tran` **`fs`/−40 °C, post-layout** — corrected reissue; no schematic-level counterpart exists; its cross-check is the 0.5266 mV row-2 caveat's sharpest case |
+| `sim/comparator-decision/records/20261203-211254-a4c07c57.md` | 2 | `noise` AC `tt`/27 °C, schematic — balanced-drive replay (#503; 0.4034 mV rms, drops √2 double-count) |
+| `sim/comparator-decision/records/20261203-211444-f93187d.md` | 2 | `noise` AC `tt`/27 °C, post-layout — balanced-drive replay (#503; 0.4640 mV rms, clears 0.6 mV stretch) |
+| `sim/comparator-decision/records/20261203-211507-f93187d.md` | 2 | `noise` AC `ss`/−40 °C, post-layout — balanced-drive replay (#503; 0.3831 mV rms) |
+| `sim/comparator-decision/records/20261203-211551-f93187d.md` | 2 | `noise` AC `ff`/125 °C, post-layout — balanced-drive replay (#503; 0.6009 mV rms, breaches 0.6 mV stretch) |
+| `sim/comparator-decision/records/20261203-211630-f93187d.md` | 2 | `noise` AC `sf`/−40 °C, post-layout — balanced-drive replay (#503; 0.3454 mV rms) |
+| `sim/comparator-decision/records/20261203-211612-f93187d.md` | 2 | `noise` AC `sf`/125 °C, post-layout — balanced-drive replay (#503; 0.6058 mV rms, breaches 0.6 mV stretch) |
+| `sim/comparator-decision/records/20261203-211641-f93187d.md` | 2 | `noise` AC `fs`/−40 °C, post-layout — balanced-drive replay (#503; 0.3844 mV rms) |
+| `sim/comparator-decision/records/20261203-211738-f93187d.md` | 2 | `noise` AC `fs`/125 °C, post-layout — balanced-drive replay (#503; 0.6636 mV rms, binding corner, 1.51× under target) |
+| `sim/comparator-decision/records/20261121-091933-4d73da9.md` | 2 | `noise-tran` `tt`/27 °C, schematic *(historical, pre-#503 √2× injection; central 90 % bootstrap interval)* |
+| `sim/comparator-decision/records/20261121-094511-4d73da9.md` | 2 | `noise-tran` `ss`/−40 °C, schematic *(historical, pre-#503 √2× injection; central 90 % bootstrap interval)* |
+| `sim/comparator-decision/records/20261121-100659-4d73da9.md` | 2 | `noise-tran` `ff`/125 °C, schematic *(historical, pre-#503 √2× injection; central 90 % bootstrap interval)* |
+| `sim/comparator-decision/records/20261122-123625-a22c816.md` | 2 | `noise-tran` `tt`/27 °C, post-layout *(historical, pre-#503 √2× injection; N=64/4)* |
+| `sim/comparator-decision/records/20261203-211953-f93187d.md` | 2 | `noise-tran` **`fs`/125 °C, post-layout** — reconciled `diff/√2` pair calibration (#503; 0.1230 mV, central 90 % interval [0.0983, 0.1427] mV; DR-006 / proposed DR-013 closure case) |
+| `sim/comparator-decision/records/20261122-123626-a22c816.md` | 2 | `noise-tran` `ss`/−40 °C, post-layout *(historical, pre-#503 √2× injection; N=32/4)* |
+| `sim/comparator-decision/records/20261122-123627-a22c816.md` | 2 | `noise-tran` `ff`/125 °C, post-layout *(historical, pre-#503 √2× injection; N=32/4)* |
+| `sim/comparator-decision/records/20261122-123629-a22c816.md` | 2 | `noise-tran` `sf`/−40 °C, post-layout *(historical, pre-#503 √2× injection; N=32/4)* |
+| `sim/comparator-decision/records/20261122-123630-a22c816.md` | 2 | `noise-tran` `sf`/125 °C, post-layout *(historical, pre-#503 √2× injection; N=32/4)* |
+| `sim/comparator-decision/records/20261122-123631-a22c816.md` | 2 | `noise-tran` `fs`/−40 °C, post-layout *(historical, pre-#503 √2× injection; N=32/4)* |
 | `sim/comparator-decision/records/20261121-033724-4d73da9.md` | 3 | `regen` `tt`/27 °C, schematic (re-qualified; reproduced exactly) |
 | `sim/comparator-decision/records/20261121-033832-4d73da9.md` | 3 | `regen` `ss`/−40 °C, schematic (re-qualified; 7/8, the +0.50 mV point NON-DECISION) |
 | `sim/comparator-decision/records/20261121-033850-4d73da9.md` | 3 | `regen` `ff`/125 °C, schematic (re-qualified) |

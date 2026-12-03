@@ -11,7 +11,7 @@
     ],
     "report": {
       "path": "sim/characterization-report.md",
-      "content_hash": "sha256:60a24c7d8d13ca00cf9d61016825bac5a1ff6d5c807ad26c56081955f5ceb3de"
+      "content_hash": "sha256:5960a90914fe1170f078c64cd37e8d4869ccc4ccd77e328bfc2d19936a2b08e7"
     },
     "artifacts": [
       {
@@ -79,36 +79,36 @@
         "content_hash": "sha256:951b60fd9b4a3b676ad6171736a168b2f801129805cb200effb6f7b5a94553da"
       },
       {
-        "path": "sim/comparator-decision/records/20261121-033551-4d73da9.md",
-        "content_hash": "sha256:8768eaef018cea5a771400d00464d0deaf0a757d4c600fb750c21129e32db07a"
+        "path": "sim/comparator-decision/records/20261203-211254-a4c07c57.md",
+        "content_hash": "sha256:a3bb5b887b7dce5b7854a8a4b0f1cd81f38c3584f971c00018d69187e443b3f8"
       },
       {
-        "path": "sim/comparator-decision/records/20261122-123557-a22c816.md",
-        "content_hash": "sha256:124c40257c03690080214e11fb545b37c9d4c63d17dc7be6dd385590c648d975"
+        "path": "sim/comparator-decision/records/20261203-211444-f93187d.md",
+        "content_hash": "sha256:3f3210e9727bbe90bec54ce94d4a30a2b2166511dab32d83b6b3251461ee099d"
       },
       {
-        "path": "sim/comparator-decision/records/20261122-123605-a22c816.md",
-        "content_hash": "sha256:ee708af49b5a961cba7d31aff416ffdf066eaac5070d6f24d6ff9c724b721059"
+        "path": "sim/comparator-decision/records/20261203-211507-f93187d.md",
+        "content_hash": "sha256:38f6a179200ed4e3805a30a8fb04fd08f9dca9cce860f091e7cd5a6fe67b4a5c"
       },
       {
-        "path": "sim/comparator-decision/records/20261122-123606-a22c816.md",
-        "content_hash": "sha256:3653bacb18896af286f63f1da01514f98ea6c02e358dc17c95ea7fb321f62e88"
+        "path": "sim/comparator-decision/records/20261203-211551-f93187d.md",
+        "content_hash": "sha256:a08283807bf22b1bf30dc10fc073026aeb487e8852cf1afc229f4de41689a19c"
       },
       {
-        "path": "sim/comparator-decision/records/20261122-123607-a22c816.md",
-        "content_hash": "sha256:62c9098b67ff450b263b40f8bbda5cd205764067d8786d4b04784d7a9f0dc8e6"
+        "path": "sim/comparator-decision/records/20261203-211630-f93187d.md",
+        "content_hash": "sha256:66a14338a3a413afb3fbdf938bf3b9d7e0f7654463c934298890d900e2ecd7e5"
       },
       {
-        "path": "sim/comparator-decision/records/20261122-123608-a22c816.md",
-        "content_hash": "sha256:2735086c42f5b6ffe0f857969e7d095f152128c288cdecf86a22228563fb9cfe"
+        "path": "sim/comparator-decision/records/20261203-211612-f93187d.md",
+        "content_hash": "sha256:fe28e33f0dbc824019f08222d4885846c2206208ad13a6cac81f89f1ea68c00b"
       },
       {
-        "path": "sim/comparator-decision/records/20261122-123609-a22c816.md",
-        "content_hash": "sha256:55e51b0d1c2af286f5c933dde24a74a00e05c6d161c722a3e82f50e0f42ad9f9"
+        "path": "sim/comparator-decision/records/20261203-211641-f93187d.md",
+        "content_hash": "sha256:a37c7ce7790f57297da23ce3134f297a5512bc53c88f56c4f49a77f4c54082d0"
       },
       {
-        "path": "sim/comparator-decision/records/20261122-123610-a22c816.md",
-        "content_hash": "sha256:3eeb8dfb52c039be48d05ad9c45147c77d7a5c296a4cbfd2ea22fd605d220714"
+        "path": "sim/comparator-decision/records/20261203-211738-f93187d.md",
+        "content_hash": "sha256:4002cfbf368304d21aee0d84d6e5d05a92355bddba2e1d214831b88e6a6196ae"
       },
       {
         "path": "sim/comparator-decision/records/20261121-091933-4d73da9.md",
@@ -127,8 +127,8 @@
         "content_hash": "sha256:1dd3f6bbeb78065955ede8e1cd408f13b9f424e1dacfba1c03f64c597e1eceba"
       },
       {
-        "path": "sim/comparator-decision/records/20261122-123628-a22c816.md",
-        "content_hash": "sha256:b830a21d353ca3ab4584b6ccb910520a7b18b63d30ac53abd3b4329ae34c09ec"
+        "path": "sim/comparator-decision/records/20261203-211953-f93187d.md",
+        "content_hash": "sha256:00debe4bc5b8e49dbb2b7f6800abbb129fd641bdf71f32f5779f4ca2e1c6e0ae"
       },
       {
         "path": "sim/comparator-decision/records/20261122-123626-a22c816.md",
