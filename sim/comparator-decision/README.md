@@ -302,7 +302,7 @@ ratification and quote the rows only as the design intent the sizing pass
 aimed at; it is those schematic-derived records the top-level README cites
 as part of the ratified rows' measured basis. Schematic-derived records
 from DR-002 onward -- the timestamped records, as distinct from the
-`klt-pilot-*` notes in `records/`, which carry no `Claim` field --
+`klt-pilot-*` notes in `pilots/`, which carry no `Claim` field --
 state the per-row ratified status in their own `Claim` field (and,
 where a target-spec row is measured directly, a `Ratified bound
 comparison` section). Either way, the grading in this directory
@@ -461,12 +461,12 @@ expressible as the verbatim `.meas` cards a `klt sim` request grades
 That premise is stale: #2478 closed on 2026-09-25 and
 [`#2482`](https://github.com/2AMLogic/klayout-tools/issues/2482) (ordered steps,
 several solves in one corner) closed on 2026-10-09. Issue #211's pilot
-([`records/klt-pilot-kickback-20261106.md`](records/klt-pilot-kickback-20261106.md))
+([`pilots/klt-pilot-kickback-20261106.md`](pilots/klt-pilot-kickback-20261106.md))
 expressed `kickback` as a `klt sim` request (`klt-pilot/`) and ran both legs on
 the batch fleet: `loaded` 1.8736 mV, `ideal` 0.0000 mV against the `run.py`
 baseline 1.8902 mV (indicative only: PDK `f6eeac7` vs `c6d73a35`). So a `klt sim`
 route exists for `kickback`. Issue #219's follow-up pilot
-([`records/klt-pilot-kickback-pex-20261114.md`](records/klt-pilot-kickback-pex-20261114.md))
+([`pilots/klt-pilot-kickback-pex-20261114.md`](pilots/klt-pilot-kickback-pex-20261114.md))
 then showed the route also carries an **extracted** DUT -- both legs ran on the
 fleet with the DUT included from `layout/comparator.pex.spice`, which each
 report's `netlist_closure` records at `scope: "repo"`, giving `loaded`
@@ -474,7 +474,7 @@ report's `netlist_closure` records at `scope: "repo"`, giving `loaded`
 (indicative only: ngspice-47 vs #211's ngspice-46).
 
 Issue #220's pilot
-([`records/klt-pilot-regen-20261114.md`](records/klt-pilot-regen-20261114.md))
+([`pilots/klt-pilot-regen-20261114.md`](pilots/klt-pilot-regen-20261114.md))
 then did the same for **`regen`**, which feeds the ratified Decision-time row.
 A route exists for it too, and needs no change to the circuit body: a
 `measurements[].crossings` entry takes a vector *expression* as its `signal`,
@@ -495,7 +495,7 @@ moves this measurement by 5 % at `ss`/-40 C, which is the library the
 [`klayout-tools#5651`](https://github.com/2AMLogic/klayout-tools/issues/5651).
 
 Issue #221's pilot
-([`records/klt-pilot-noise-20261115.md`](records/klt-pilot-noise-20261115.md))
+([`pilots/klt-pilot-noise-20261115.md`](pilots/klt-pilot-noise-20261115.md))
 then did the same for **`noise`**, the first route through an analysis whose
 results are ngspice **plot scalars** rather than `.meas` values (ngspice has
 no `.MEASURE NOISE`, and `klt` rejects a `.meas noise` card outright). The
@@ -523,7 +523,7 @@ of its scope).
 
 Issue #244 then **quantified** that library on the `kickback`/PEX operating
 point
-([`records/klt-pilot-library-effect-20261115.md`](records/klt-pilot-library-effect-20261115.md)):
+([`pilots/klt-pilot-library-effect-20261115.md`](pilots/klt-pilot-library-effect-20261115.md)):
 the four pilot requests re-run as `*-combinedlib` variants (one changed key
 each, all four legs one `--batch-set` invocation) moved the worst-node
 kickback peak by **+0.89 %** (schematic) and **+0.81 %** (extracted) at
@@ -531,7 +531,7 @@ kickback peak by **+0.89 %** (schematic) and **+0.81 %** (extracted) at
 `run.py` baseline exactly (1.8902 mV); the PEX note's -15.0 % delta becomes
 -14.33 %, so the library is a sized seventh confounder there, not the
 explanation. A follow-up leg made the schematic figure single-variable
-([`records/klt-pilot-library-effect-schematic-ngspice47-20261116.md`](records/klt-pilot-library-effect-schematic-ngspice47-20261116.md),
+([`pilots/klt-pilot-library-effect-schematic-ngspice47-20261116.md`](pilots/klt-pilot-library-effect-schematic-ngspice47-20261116.md),
 issue #283: the committed `ngspice`-lib schematic request re-run on
 ngspice-47, `models.lib` held fixed): the library alone is worth **+0.53 %**
 on the schematic worst-node peak (vs +0.81 % extracted) and the
@@ -764,6 +764,168 @@ any corner (at `ss`/-40C it instead reveals that corner's intrinsic
 symmetric decision floor -- see the records section below). The bisection
 is inherently sequential (each midpoint depends on the previous
 classification), so unlike `regen` there is no `--jobs`.
+
+### Chunked, resumable `noise-tran` campaigns (issue #100)
+
+The issue #89 subsection below states the blocker: a full-N `noise-tran` corner is
+`4 gaincal + N + 4 x seeds-per-point` decks — **388** at N=128/64 — and this
+host kills any single agent command at ~60 minutes, so that corner cannot run
+as one command here. Issue #95 chose a resumable/chunked runner over changing
+execution host or redefining "full N" below 128; issue #100 is that runner.
+**A full-N corner is now a documented SEQUENCE of identical sub-ceiling
+commands**, not one command that cannot finish.
+
+Three flags, `noise-tran` only:
+
+| Flag | What it does |
+|---|---|
+| `--resume-dir DIR` | Persist each deck's derived value under `DIR` as that deck completes; on re-invocation, run only the decks still missing. |
+| `--chunk-decks N` | Stop this invocation cleanly after `N` **campaign** decks — every deck the invocation dispatches, the same all-deck count the stop message and the completed/total pair report. The first four decks of a fresh campaign are the gain calibration (which runs with no noise at all), so a fresh campaign reaches `N - 4` Monte Carlo decks and any `N <= 4` reaches none. Needs `--resume-dir`. |
+| `--chunk-seconds S` | Stop this invocation cleanly once it has been running `S` seconds, checked between decks. Needs `--resume-dir`. The clock starts at campaign setup, so it covers the AC/calibration preamble too. |
+
+**The invocation pattern — dispatch-worker shape, superseded for the
+campaign.** The command below re-runs the *identical* line against a scratch
+directory in the invoking host's `/tmp`. That is the **dispatch-worker**
+shape of the chunked runner, and it is **not the supported execution route**
+for the campaign (issue #127's ruling): a dispatch worker is not a supported
+campaign host, and the ~60-minute ceiling the comment below names is that
+host's cgroup property, not the route's. On the supported route each chunk
+is a `repo-script` batch job and the `--resume-dir` travels between jobs as
+a declared shard output — see [Supported execution route (issue
+#127)](#supported-execution-route-issue-127) above; the flags, the chunk
+budgeting and the exit-code contract are identical, and the resubmitted
+args are likewise identical. The example stays for the machinery it
+documents. Nothing about the command changes between chunks — the scratch
+directory is what carries the progress:
+
+```sh
+# One chunk. Re-run this EXACT line until it exits 0; each invocation
+# self-terminates at 45 min, comfortably inside the ~60-minute ceiling.
+# Still --jobs 1 and still one corner at a time: the one-core cgroup quota
+# (#83) means chunking buys resumability, never throughput.
+SIM_NGSPICE_TIMEOUT_S=900 python3 sim/comparator-decision/run.py noise-tran \
+    --dut extracted --corner ss --temp -40 --n 128 --seeds-per-point 64 \
+    --jobs 1 --resume-dir /tmp/nt-ss-m40 --chunk-seconds 2700 \
+    --record --supersedes <prior-record-id>
+```
+
+| Exit status | Meaning |
+|---|---|
+| `3` | **Incomplete and resumable.** The chunk stopped on its own budget (or would have; a ceiling kill lands here too, minus the message). No record was written. Re-run the same command. |
+| `0` | The campaign completed on this invocation, and this is the invocation that wrote the record. |
+| `1` | The pick-off sigma came out NaN — a real failure, same as before. |
+
+**A record is written exactly once, by whichever invocation completes the last
+deck.** An incomplete campaign — budget-stopped or killed outright — writes
+**none**: `run_noise_tran()` raises `NoiseTranCampaignIncomplete` instead of
+returning a result, so `--record` cannot fire. That preserves the "a killed run
+produces no record" property #89 relied on, and it is the property that
+matters: a partial record would state an N on its face that its own statistics
+were not computed at. Pinned by
+`test_an_interrupted_chunk_writes_no_record_and_leaves_a_resumable_dir`
+(`sim/tests/test_comparator_decision.py`).
+
+**Budgeting the chunks.** At the measured ~35–285 s per deck, a 388-deck corner
+is **~3.8 h to ~30 h** of wall clock, i.e. **6 to 41** chunks at 45 min each —
+the spread is co-tenant load on these shared 8 vCPUs, not the corner. Budget the
+*sequence*, not a chunk: `--chunk-seconds` makes each command's length
+predictable regardless of how many decks fit inside it, which is why it, not
+`--chunk-decks`, is the flag the example uses.
+
+**What the scratch directory holds.**
+
+```
+<resume-dir>/campaign.json    the campaign KEY (see below)
+<resume-dir>/preamble.json    the AC/calibration preamble, persisted whole
+<resume-dir>/decks/<key>.json one derived scalar per completed deck
+```
+
+Per deck, only the one value the statistics consume is kept (`_pickoff_value()`'s
+pick-off difference, or `_decision_from_csv()`'s latched decision), written
+atomically via `os.replace`. Raw per-seed ngspice logs and csvs are **not**
+kept: no record has ever cited one, and 388 of them would make the scratch dir
+the campaign's largest artifact for no evidentiary gain. The three logs a record
+*does* embed (`latch_noise`, `injcal_input`, `injcal_gate`) belong to the
+preamble, which is persisted whole — so a resumed chunk reuses the **identical**
+injection amplitudes rather than re-deriving them, and the record's netlist
+snapshot is bit-identical to an unchunked run's.
+
+**The campaign key, and why a wrong `--resume-dir` is refused rather than
+merged.** `campaign.json` records corner, temperature, `--n`,
+`--seeds-per-point`, DUT provenance, and the DUT fragment's own sha256. Pointing
+a command with a *different* key at an existing directory is an error naming the
+field that differs, not a silent resume — mixing two campaigns' decks into one
+record is exactly the failure mode a resumable runner could otherwise introduce,
+and a fragment that changed underneath a half-finished campaign is not one
+campaign either. Start a new campaign in a fresh directory. (Re-invoking an
+*already complete* campaign re-runs nothing and re-emits the same record.)
+
+**The chunking does not change the result.** Every deck pins its own
+`.option rndseed` derived from its index, and the decision points' overdrives
+are a deterministic function of the completed pick-off set, so a deck's
+contribution does not depend on which invocation ran it. Structurally, the
+chunked and unchunked paths are the *same* code: `NoiseTranCampaign.resolve()`
+is the only difference, and with no `--resume-dir` it dispatches exactly the
+batch `_run_many*` call the un-chunked runner always made.
+`test_a_resumed_campaign_matches_an_unchunked_run_at_the_same_n` pins the
+equivalence at full float precision over every field the record is a function
+of.
+
+**Resume order is stage order**, and one stage genuinely cannot be reordered:
+the decision-transition overdrives are `k * sigma_hat`, and `sigma_hat` needs
+the *whole* pick-off set, so the decision decks have no keys until statistic (a)
+is complete. A chunk that stops inside the pick-off stage simply never names
+them. This is not an extra constraint the chunking adds — it is the existing
+data dependency, made visible.
+
+### Resumable `offset` campaigns (issue #154)
+
+`offset` takes the same three flags as `noise-tran` (`--resume-dir`,
+`--chunk-decks`, `--chunk-seconds`) so a larger-sample extracted-DUT campaign
+(N=200 is `4 + 2 x 200 = 404` decks: gain calibration, mismatch draws and the
+same-seed mismatch-disabled negative control) can run as a sequence of
+identical sub-budget commands on the route in [Supported execution route (issue
+#127)](#supported-execution-route-issue-127), with `--resume-dir` carried
+between jobs as a declared shard output and `--jobs 1`.
+
+- Each deck's pick-off value **and raw ngspice log** are persisted atomically
+  (`tmp` + `os.replace`) as it completes. A truncated/unreadable deck file is
+  treated as missing and re-run; a leftover `.tmp` is inert.
+- `<resume-dir>/campaign.json` is the campaign key: DUT provenance and netlist
+  sha256, PDK and ngspice identities, corner, temperature, N, seed and seed
+  schedule (`seed + i` for draw *i* and its negative control), calibration
+  points and every pick-off/stimulus parameter. A differing key is refused
+  (`RuntimeError`) rather than mixed.
+- Exit status `3` means "incomplete, resumable, no record"; `--record` writes
+  a record only on the invocation that completes the last deck, and the
+  negative control is a campaign stage like any other, so a record cannot
+  exist without it.
+- Chunked and un-chunked runs yield identical results (pinned by
+  `TestOffsetResumableCampaign`).
+
+```sh
+# One chunk; resubmit this EXACT line until it exits 0.
+SIM_NGSPICE_TIMEOUT_S=900 python3 sim/comparator-decision/run.py offset \
+    --dut extracted --corner tt --temp 27 --n 200 --seed 1 --jobs 1 \
+    --resume-dir <scratch>/offset-tt-27 --chunk-seconds 2700 --record
+```
+
+The N=200 extracted-DUT measurements themselves are tracked separately; this
+subsection documents only the runner.
+
+### `power`: supply energy and average power (issue #134)
+
+`power.py` integrates the energy the supply delivers over complete, settled
+clock periods (`E = -VDD * integral(i(Vdd) dt)`; ngspice's `i(Vdd)` is
+negative when the supply delivers) and reports per-period energy, the
+reset/evaluate split, average power (`E / period`) and energy per decision
+(one decision per period). Defaults -- 10 ns period, 50% evaluate duty,
++10 mV differential input, 10 fF per output -- are recorded experiment
+conditions, not a ratified clock rate or load. The first 3 of 8 periods are
+excluded as settling; the run fails if retained-period energy does not
+converge within 1% or if reset + evaluate differs from the full period. It
+selects no spec bound and leaves the DRAFT/OPEN power row unratified.
+A multi-corner grid must go through the batch route above, not a local loop.
 
 ## Committed records
 
@@ -1317,7 +1479,7 @@ Two consequences for anyone scoping the remaining corners:
   magnitude. Closing item 3 of #89 needs either a resumable/chunked runner or a
   different execution host, and that is a scoping fact, not a preference.
   (Issue #95 chose the runner; issue #100 built it — see "Chunked, resumable
-  `noise-tran` campaigns" below for the invocation pattern that replaces the
+  `noise-tran` campaigns" above for the invocation pattern that replaces the
   one command this bullet says cannot run.)
 
 The `ss`/-40C corner carries **two** records for this reason, and both are
@@ -1457,152 +1619,6 @@ measured consequence recorded there, and
 [DR-007](../../spec/decision-records/DR-007-systematic-decision-offset-row.md)
 for the proposed spec disposition (a σ-only Offset sigma row cannot express
 either finding).
-
-### Chunked, resumable `noise-tran` campaigns (issue #100)The subsection above states the blocker: a full-N `noise-tran` corner is
-`4 gaincal + N + 4 x seeds-per-point` decks — **388** at N=128/64 — and this
-host kills any single agent command at ~60 minutes, so that corner cannot run
-as one command here. Issue #95 chose a resumable/chunked runner over changing
-execution host or redefining "full N" below 128; issue #100 is that runner.
-**A full-N corner is now a documented SEQUENCE of identical sub-ceiling
-commands**, not one command that cannot finish.
-
-Three flags, `noise-tran` only:
-
-| Flag | What it does |
-|---|---|
-| `--resume-dir DIR` | Persist each deck's derived value under `DIR` as that deck completes; on re-invocation, run only the decks still missing. |
-| `--chunk-decks N` | Stop this invocation cleanly after `N` **campaign** decks — every deck the invocation dispatches, the same all-deck count the stop message and the completed/total pair report. The first four decks of a fresh campaign are the gain calibration (which runs with no noise at all), so a fresh campaign reaches `N - 4` Monte Carlo decks and any `N <= 4` reaches none. Needs `--resume-dir`. |
-| `--chunk-seconds S` | Stop this invocation cleanly once it has been running `S` seconds, checked between decks. Needs `--resume-dir`. The clock starts at campaign setup, so it covers the AC/calibration preamble too. |
-
-**The invocation pattern — dispatch-worker shape, superseded for the
-campaign.** The command below re-runs the *identical* line against a scratch
-directory in the invoking host's `/tmp`. That is the **dispatch-worker**
-shape of the chunked runner, and it is **not the supported execution route**
-for the campaign (issue #127's ruling): a dispatch worker is not a supported
-campaign host, and the ~60-minute ceiling the comment below names is that
-host's cgroup property, not the route's. On the supported route each chunk
-is a `repo-script` batch job and the `--resume-dir` travels between jobs as
-a declared shard output — see [Supported execution route (issue
-#127)](#supported-execution-route-issue-127) above; the flags, the chunk
-budgeting and the exit-code contract are identical, and the resubmitted
-args are likewise identical. The example stays for the machinery it
-documents. Nothing about the command changes between chunks — the scratch
-directory is what carries the progress:
-
-```sh
-# One chunk. Re-run this EXACT line until it exits 0; each invocation
-# self-terminates at 45 min, comfortably inside the ~60-minute ceiling.
-# Still --jobs 1 and still one corner at a time: the one-core cgroup quota
-# (#83) means chunking buys resumability, never throughput.
-SIM_NGSPICE_TIMEOUT_S=900 python3 sim/comparator-decision/run.py noise-tran \
-    --dut extracted --corner ss --temp -40 --n 128 --seeds-per-point 64 \
-    --jobs 1 --resume-dir /tmp/nt-ss-m40 --chunk-seconds 2700 \
-    --record --supersedes <prior-record-id>
-```
-
-| Exit status | Meaning |
-|---|---|
-| `3` | **Incomplete and resumable.** The chunk stopped on its own budget (or would have; a ceiling kill lands here too, minus the message). No record was written. Re-run the same command. |
-| `0` | The campaign completed on this invocation, and this is the invocation that wrote the record. |
-| `1` | The pick-off sigma came out NaN — a real failure, same as before. |
-
-**A record is written exactly once, by whichever invocation completes the last
-deck.** An incomplete campaign — budget-stopped or killed outright — writes
-**none**: `run_noise_tran()` raises `NoiseTranCampaignIncomplete` instead of
-returning a result, so `--record` cannot fire. That preserves the "a killed run
-produces no record" property #89 relied on, and it is the property that
-matters: a partial record would state an N on its face that its own statistics
-were not computed at. Pinned by
-`test_an_interrupted_chunk_writes_no_record_and_leaves_a_resumable_dir`
-(`sim/tests/test_comparator_decision.py`).
-
-**Budgeting the chunks.** At the measured ~35–285 s per deck, a 388-deck corner
-is **~3.8 h to ~30 h** of wall clock, i.e. **6 to 41** chunks at 45 min each —
-the spread is co-tenant load on these shared 8 vCPUs, not the corner. Budget the
-*sequence*, not a chunk: `--chunk-seconds` makes each command's length
-predictable regardless of how many decks fit inside it, which is why it, not
-`--chunk-decks`, is the flag the example uses.
-
-**What the scratch directory holds.**
-
-```
-<resume-dir>/campaign.json    the campaign KEY (see below)
-<resume-dir>/preamble.json    the AC/calibration preamble, persisted whole
-<resume-dir>/decks/<key>.json one derived scalar per completed deck
-```
-
-Per deck, only the one value the statistics consume is kept (`_pickoff_value()`'s
-pick-off difference, or `_decision_from_csv()`'s latched decision), written
-atomically via `os.replace`. Raw per-seed ngspice logs and csvs are **not**
-kept: no record has ever cited one, and 388 of them would make the scratch dir
-the campaign's largest artifact for no evidentiary gain. The three logs a record
-*does* embed (`latch_noise`, `injcal_input`, `injcal_gate`) belong to the
-preamble, which is persisted whole — so a resumed chunk reuses the **identical**
-injection amplitudes rather than re-deriving them, and the record's netlist
-snapshot is bit-identical to an unchunked run's.
-
-**The campaign key, and why a wrong `--resume-dir` is refused rather than
-merged.** `campaign.json` records corner, temperature, `--n`,
-`--seeds-per-point`, DUT provenance, and the DUT fragment's own sha256. Pointing
-a command with a *different* key at an existing directory is an error naming the
-field that differs, not a silent resume — mixing two campaigns' decks into one
-record is exactly the failure mode a resumable runner could otherwise introduce,
-and a fragment that changed underneath a half-finished campaign is not one
-campaign either. Start a new campaign in a fresh directory. (Re-invoking an
-*already complete* campaign re-runs nothing and re-emits the same record.)
-
-**The chunking does not change the result.** Every deck pins its own
-`.option rndseed` derived from its index, and the decision points' overdrives
-are a deterministic function of the completed pick-off set, so a deck's
-contribution does not depend on which invocation ran it. Structurally, the
-chunked and unchunked paths are the *same* code: `NoiseTranCampaign.resolve()`
-is the only difference, and with no `--resume-dir` it dispatches exactly the
-batch `_run_many*` call the un-chunked runner always made.
-`test_a_resumed_campaign_matches_an_unchunked_run_at_the_same_n` pins the
-equivalence at full float precision over every field the record is a function
-of.
-
-**Resume order is stage order**, and one stage genuinely cannot be reordered:
-the decision-transition overdrives are `k * sigma_hat`, and `sigma_hat` needs
-the *whole* pick-off set, so the decision decks have no keys until statistic (a)
-is complete. A chunk that stops inside the pick-off stage simply never names
-them. This is not an extra constraint the chunking adds — it is the existing
-data dependency, made visible.
-
-### Resumable `offset` campaigns (issue #154)
-
-`offset` takes the same three flags as `noise-tran` (`--resume-dir`,
-`--chunk-decks`, `--chunk-seconds`) so a larger-sample extracted-DUT campaign
-(N=200 is `4 + 2 x 200 = 404` decks: gain calibration, mismatch draws and the
-same-seed mismatch-disabled negative control) can run as a sequence of
-identical sub-budget commands on the route in [Supported execution route (issue
-#127)](#supported-execution-route-issue-127), with `--resume-dir` carried
-between jobs as a declared shard output and `--jobs 1`.
-
-- Each deck's pick-off value **and raw ngspice log** are persisted atomically
-  (`tmp` + `os.replace`) as it completes. A truncated/unreadable deck file is
-  treated as missing and re-run; a leftover `.tmp` is inert.
-- `<resume-dir>/campaign.json` is the campaign key: DUT provenance and netlist
-  sha256, PDK and ngspice identities, corner, temperature, N, seed and seed
-  schedule (`seed + i` for draw *i* and its negative control), calibration
-  points and every pick-off/stimulus parameter. A differing key is refused
-  (`RuntimeError`) rather than mixed.
-- Exit status `3` means "incomplete, resumable, no record"; `--record` writes
-  a record only on the invocation that completes the last deck, and the
-  negative control is a campaign stage like any other, so a record cannot
-  exist without it.
-- Chunked and un-chunked runs yield identical results (pinned by
-  `TestOffsetResumableCampaign`).
-
-```sh
-# One chunk; resubmit this EXACT line until it exits 0.
-SIM_NGSPICE_TIMEOUT_S=900 python3 sim/comparator-decision/run.py offset \
-    --dut extracted --corner tt --temp 27 --n 200 --seed 1 --jobs 1 \
-    --resume-dir <scratch>/offset-tt-27 --chunk-seconds 2700 --record
-```
-
-The N=200 extracted-DUT measurements themselves are tracked separately; this
-subsection documents only the runner.
 
 ### Post-layout corner campaign (issue #64, `--dut extracted`)
 
@@ -1926,17 +1942,3 @@ The twelve-record list is exactly the set matched, at `72504f6`
 ```bash
 for f in $(git grep -l "PVT coverage remains open work" origin/main -- sim/comparator-decision/records | sed 's/^origin\/main://'); do git show origin/main:$f | grep -q "tt/27C" && basename $f; done
 ```
-
-## `power`: supply energy and average power (issue #134)
-
-`power.py` integrates the energy the supply delivers over complete, settled
-clock periods (`E = -VDD * integral(i(Vdd) dt)`; ngspice's `i(Vdd)` is
-negative when the supply delivers) and reports per-period energy, the
-reset/evaluate split, average power (`E / period`) and energy per decision
-(one decision per period). Defaults -- 10 ns period, 50% evaluate duty,
-+10 mV differential input, 10 fF per output -- are recorded experiment
-conditions, not a ratified clock rate or load. The first 3 of 8 periods are
-excluded as settling; the run fails if retained-period energy does not
-converge within 1% or if reset + evaluate differs from the full period. It
-selects no spec bound and leaves the DRAFT/OPEN power row unratified.
-A multi-corner grid must go through the batch route above, not a local loop.

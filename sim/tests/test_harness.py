@@ -36,6 +36,26 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_evidence_store import _fake_put  # noqa: E402
 
 
+def _fake_pdk_info(**overrides) -> SimpleNamespace:
+    fields = {
+        "found": True,
+        "variant": "sky130A",
+        "variant_dir": Path("/fake/sky130A"),
+        "ngspice_lib": "/fake/sky130.lib.spice",
+        "error": "",
+    }
+    return SimpleNamespace(**(fields | overrides))
+
+
+def _write_tb_manifest(tmp, manifest, fragment_text="R1 vdd 0 1k\n") -> Path:
+    tb_dir = Path(tmp) / manifest["name"] / "testbench"
+    tb_dir.mkdir(parents=True)
+    (tb_dir / manifest["netlist_fragment"]).write_text(fragment_text)
+    path = tb_dir / "tb.json"
+    path.write_text(json.dumps(manifest))
+    return path
+
+
 class TestMeasureParse(unittest.TestCase):
     def test_parses_let_print_lines(self):
         log = "\n".join(
@@ -601,6 +621,15 @@ class TestRunKltYield(unittest.TestCase):
 
 
 class TestRunnerHelpers(unittest.TestCase):
+    def _run_ngspice_error(self, **run_kwargs):
+        with contextlib.ExitStack() as stack:
+            tmp = stack.enter_context(tempfile.TemporaryDirectory())
+            stack.enter_context(mock.patch.object(toolchain.shutil, "copyfile"))
+            mock_run = stack.enter_context(mock.patch.object(toolchain.subprocess, "run", **run_kwargs))
+            with self.assertRaises(RuntimeError) as ctx:
+                toolchain.run_ngspice("* netlist\n.end\n", Path(tmp), "corner_0")
+        return str(ctx.exception), mock_run
+
     def test_spread_pct(self):
         self.assertAlmostEqual(corners.spread_pct([0.9, 0.9, 0.9]), 0.0)
         self.assertAlmostEqual(corners.spread_pct([0.81, 0.9, 0.99]), 20.0)
@@ -656,35 +685,21 @@ class TestRunnerHelpers(unittest.TestCase):
         #8). Both runner.py and mc_runner.py delegate to the shared
         toolchain.run_ngspice() (issue #10), so this exercises it once via
         the shared location on behalf of both call sites."""
-        with tempfile.TemporaryDirectory() as tmp:
-            scratch = Path(tmp)
-            with mock.patch.object(toolchain.shutil, "copyfile"):
-                with mock.patch.object(
-                    toolchain.subprocess,
-                    "run",
-                    return_value=subprocess.CompletedProcess(
-                        args=["ngspice"], returncode=1, stdout="", stderr="fatal error"
-                    ),
-                ):
-                    with self.assertRaises(RuntimeError) as ctx:
-                        toolchain.run_ngspice("* netlist\n.end\n", scratch, "corner_0")
-        self.assertIn("exited 1", str(ctx.exception))
+        message, _ = self._run_ngspice_error(
+            return_value=subprocess.CompletedProcess(
+                args=["ngspice"], returncode=1, stdout="", stderr="fatal error"
+            )
+        )
+        self.assertIn("exited 1", message)
 
     def test_run_ngspice_raises_on_timeout(self):
         """Both runner.py and mc_runner.py delegate to the shared
         toolchain.run_ngspice() (issue #10), so this exercises it once via
         the shared location on behalf of both call sites."""
-        with tempfile.TemporaryDirectory() as tmp:
-            scratch = Path(tmp)
-            with mock.patch.object(toolchain.shutil, "copyfile"):
-                with mock.patch.object(
-                    toolchain.subprocess,
-                    "run",
-                    side_effect=subprocess.TimeoutExpired(cmd=["ngspice"], timeout=120),
-                ):
-                    with self.assertRaises(RuntimeError) as ctx:
-                        toolchain.run_ngspice("* netlist\n.end\n", scratch, "corner_0")
-        self.assertIn("timed out", str(ctx.exception))
+        message, _ = self._run_ngspice_error(
+            side_effect=subprocess.TimeoutExpired(cmd=["ngspice"], timeout=120)
+        )
+        self.assertIn("timed out", message)
 
     def test_run_ngspice_timeout_with_bytes_output_does_not_crash(self):
         """Regression test (found while gathering evidence for issue #61):
@@ -709,21 +724,13 @@ class TestRunnerHelpers(unittest.TestCase):
         TimeoutExpired with no output at all (both attributes default to
         None), which the buggy code also handled fine -- only a bytes/None
         mix was broken."""
-        with tempfile.TemporaryDirectory() as tmp:
-            scratch = Path(tmp)
-            with mock.patch.object(toolchain.shutil, "copyfile"):
-                with mock.patch.object(
-                    toolchain.subprocess,
-                    "run",
-                    side_effect=subprocess.TimeoutExpired(
-                        cmd=["ngspice"], timeout=120,
-                        output=b"partial stdout\n", stderr=None,
-                    ),
-                ):
-                    with self.assertRaises(RuntimeError) as ctx:
-                        toolchain.run_ngspice("* netlist\n.end\n", scratch, "corner_0")
-        self.assertIn("timed out", str(ctx.exception))
-        self.assertIn("partial stdout", str(ctx.exception))
+        message, _ = self._run_ngspice_error(
+            side_effect=subprocess.TimeoutExpired(
+                cmd=["ngspice"], timeout=120, output=b"partial stdout\n", stderr=None
+            )
+        )
+        self.assertIn("timed out", message)
+        self.assertIn("partial stdout", message)
 
     def test_toolchain_timeout_s_defaults_when_unset(self):
         """No SIM_NGSPICE_TIMEOUT_S override -> the historical 120s default
@@ -754,20 +761,13 @@ class TestRunnerHelpers(unittest.TestCase):
         budget used, and tells the user how to raise it further
         (sky130-sar-adc issue #133) -- not the old hardcoded '120s'
         literal."""
-        with tempfile.TemporaryDirectory() as tmp:
-            scratch = Path(tmp)
-            with mock.patch.dict(os.environ, {toolchain.TIMEOUT_ENV_VAR: "7"}):
-                with mock.patch.object(toolchain.shutil, "copyfile"):
-                    with mock.patch.object(
-                        toolchain.subprocess,
-                        "run",
-                        side_effect=subprocess.TimeoutExpired(cmd=["ngspice"], timeout=7),
-                    ) as mock_run:
-                        with self.assertRaises(RuntimeError) as ctx:
-                            toolchain.run_ngspice("* netlist\n.end\n", scratch, "corner_0")
+        with mock.patch.dict(os.environ, {toolchain.TIMEOUT_ENV_VAR: "7"}):
+            message, mock_run = self._run_ngspice_error(
+                side_effect=subprocess.TimeoutExpired(cmd=["ngspice"], timeout=7)
+            )
         self.assertEqual(mock_run.call_args.kwargs["timeout"], 7.0)
-        self.assertIn("timed out after 7s", str(ctx.exception))
-        self.assertIn(toolchain.TIMEOUT_ENV_VAR, str(ctx.exception))
+        self.assertIn("timed out after 7s", message)
+        self.assertIn(toolchain.TIMEOUT_ENV_VAR, message)
 
 
 class TestSpreadCheckValidation(unittest.TestCase):
@@ -852,18 +852,15 @@ class TestSpreadCheckValidation(unittest.TestCase):
         # LOAD -- the harness must not run and report a passing,
         # silently-ungraded floor.
         with tempfile.TemporaryDirectory() as tmp:
-            tb_dir = Path(tmp) / "fake" / "testbench"
-            tb_dir.mkdir(parents=True)
-            (tb_dir / "fake.spice").write_text("R1 vdd 0 1k\n")
-            (tb_dir / "tb.json").write_text(json.dumps({
+            path = _write_tb_manifest(tmp, {
                 "name": "fake", "netlist_fragment": "fake.spice",
                 "nominal_supply_v": 1.8,
                 "measure": {"v": "v(vdd)"},
                 "checks": {"v": {"min_spread_pct_by_axis":
                                  {"tepmreature": 5.0}}},
-            }))
+            })
             with self.assertRaises(ValueError) as ctx:
-                testbench.load(tb_dir / "tb.json")
+                testbench.load(path)
         self.assertIn("tepmreature", str(ctx.exception))
         self.assertIn("tb.json", str(ctx.exception))
 
@@ -930,13 +927,8 @@ class TestSpreadCheckValidation(unittest.TestCase):
                 checks={},
             )
 
-            class FakePdkInfo:
-                found = True
-                error = ""
-                ngspice_lib = "/fake/sky130.lib.spice"
-
             with mock.patch.object(runner.pdk, "resolve",
-                                   return_value=FakePdkInfo()):
+                                   return_value=_fake_pdk_info()):
                 with mock.patch.object(runner.toolchain, "run_ngspice",
                                        return_value="v = 1.0\n"):
                     _, axis_spreads = runner.run(manifest)
@@ -948,37 +940,18 @@ class TestSpreadCheckValidation(unittest.TestCase):
 class TestTestbenchManifest(unittest.TestCase):
     def test_load_manifest_and_build_netlist(self):
         with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            experiment_dir = tmp_path / "fake-experiment"
-            tb_dir = experiment_dir / "testbench"
-            tb_dir.mkdir(parents=True)
-            fragment = tb_dir / "fake.spice"
-            fragment.write_text("Vdd vdd 0 dc {vdd_val}\nR1 vdd 0 1k\n")
-            manifest_json = tb_dir / "tb.json"
-            manifest_json.write_text(
-                """
-                {
-                  "name": "fake-experiment",
-                  "claim": "test fixture only",
-                  "netlist_fragment": "fake.spice",
-                  "nominal_supply_v": 1.8,
-                  "supply_tolerance": 0.1,
-                  "temperatures_c": [27],
-                  "process_corners": ["tt"],
-                  "measure": {"v": "v(vdd)"},
-                  "checks": {}
-                }
-                """
-            )
+            manifest_json = _write_tb_manifest(tmp, {
+                "name": "fake-experiment", "claim": "test fixture only",
+                "netlist_fragment": "fake.spice", "nominal_supply_v": 1.8,
+                "supply_tolerance": 0.1, "temperatures_c": [27],
+                "process_corners": ["tt"], "measure": {"v": "v(vdd)"}, "checks": {},
+            }, fragment_text="Vdd vdd 0 dc {vdd_val}\nR1 vdd 0 1k\n")
             manifest = testbench.load(manifest_json)
             self.assertEqual(manifest.name, "fake-experiment")
             self.assertEqual(manifest.nominal_supply_v, 1.8)
             self.assertEqual(manifest.measure, {"v": "v(vdd)"})
 
-            class FakePdkInfo:
-                ngspice_lib = "/fake/sky130.lib.spice"
-
-            netlist = testbench.build_netlist(manifest, FakePdkInfo(), "tt", 27, 1.8)
+            netlist = testbench.build_netlist(manifest, _fake_pdk_info(), "tt", 27, 1.8)
             self.assertIn(".lib /fake/sky130.lib.spice tt", netlist)
             self.assertIn(".temp 27", netlist)
             self.assertIn(".param vdd_val = 1.8", netlist)
@@ -987,34 +960,27 @@ class TestTestbenchManifest(unittest.TestCase):
 
     def test_sabotage_forces_tt_but_not_temp(self):
         with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            tb_dir = tmp_path / "fake" / "testbench"
-            tb_dir.mkdir(parents=True)
-            (tb_dir / "fake.spice").write_text("R1 vdd 0 1k\n")
-            (tb_dir / "tb.json").write_text(
-                """
-                {"name": "fake", "netlist_fragment": "fake.spice",
-                 "nominal_supply_v": 1.8, "measure": {"v": "v(vdd)"}}
-                """
-            )
-            manifest = testbench.load(tb_dir / "tb.json")
-
-            class FakePdkInfo:
-                ngspice_lib = "/fake/sky130.lib.spice"
+            path = _write_tb_manifest(tmp, {
+                "name": "fake", "netlist_fragment": "fake.spice",
+                "nominal_supply_v": 1.8, "measure": {"v": "v(vdd)"},
+            })
+            manifest = testbench.load(path)
 
             netlist = testbench.build_netlist(
-                manifest, FakePdkInfo(), "ss", 125, 1.8, sabotage=True
+                manifest, _fake_pdk_info(), "ss", 125, 1.8, sabotage=True
             )
             self.assertIn(".lib /fake/sky130.lib.spice tt", netlist)
             self.assertIn(".temp 125", netlist)
 
 
+def _draws(*xs):
+    return [mc_runner.Draw(seed=seed, measures={"x": x}, log_text="")
+            for seed, x in enumerate(xs, start=1)]
+
+
 class TestMcRunner(unittest.TestCase):
     def test_distribution_stats(self):
-        draws = [
-            mc_runner.Draw(seed=1, measures={"x": 1.0}, log_text=""),
-            mc_runner.Draw(seed=2, measures={"x": 3.0}, log_text=""),
-        ]
+        draws = _draws(1.0, 3.0)
         dists = mc_runner.distributions(draws, ["x"])
         self.assertEqual(dists["x"].n, 2)
         self.assertAlmostEqual(dists["x"].mean, 2.0)
@@ -1022,35 +988,20 @@ class TestMcRunner(unittest.TestCase):
         self.assertAlmostEqual(dists["x"].maximum, 3.0)
 
     def test_negative_control_ok_when_deterministic(self):
-        class FakeResult:
-            negative_control_draws = [
-                mc_runner.Draw(seed=1, measures={"x": 5.0}, log_text=""),
-                mc_runner.Draw(seed=2, measures={"x": 5.0}, log_text=""),
-            ]
-
-        ok, failures = mc_runner.negative_control_ok(FakeResult(), ["x"])
+        result = SimpleNamespace(negative_control_draws=_draws(5.0, 5.0))
+        ok, failures = mc_runner.negative_control_ok(result, ["x"])
         self.assertTrue(ok)
         self.assertEqual(failures, [])
 
     def test_negative_control_fails_when_seed_leaks_variance(self):
-        class FakeResult:
-            negative_control_draws = [
-                mc_runner.Draw(seed=1, measures={"x": 5.0}, log_text=""),
-                mc_runner.Draw(seed=2, measures={"x": 5.1}, log_text=""),
-            ]
-
-        ok, failures = mc_runner.negative_control_ok(FakeResult(), ["x"])
+        result = SimpleNamespace(negative_control_draws=_draws(5.0, 5.1))
+        ok, failures = mc_runner.negative_control_ok(result, ["x"])
         self.assertFalse(ok)
         self.assertEqual(len(failures), 1)
 
     def test_positive_control_ok_when_draws_vary(self):
-        class FakeResult:
-            draws = [
-                mc_runner.Draw(seed=1, measures={"x": 5.0}, log_text=""),
-                mc_runner.Draw(seed=2, measures={"x": 5.1}, log_text=""),
-            ]
-
-        ok, failures = mc_runner.positive_control_ok(FakeResult(), ["x"])
+        result = SimpleNamespace(draws=_draws(5.0, 5.1))
+        ok, failures = mc_runner.positive_control_ok(result, ["x"])
         self.assertTrue(ok)
         self.assertEqual(failures, [])
 
@@ -1061,22 +1012,15 @@ class TestMcRunner(unittest.TestCase):
         fail, not silently pass as "a perfectly plausible distribution of
         width zero"."""
 
-        class FakeResult:
-            draws = [
-                mc_runner.Draw(seed=1, measures={"x": 5.0}, log_text=""),
-                mc_runner.Draw(seed=2, measures={"x": 5.0}, log_text=""),
-            ]
-
-        ok, failures = mc_runner.positive_control_ok(FakeResult(), ["x"])
+        result = SimpleNamespace(draws=_draws(5.0, 5.0))
+        ok, failures = mc_runner.positive_control_ok(result, ["x"])
         self.assertFalse(ok)
         self.assertEqual(len(failures), 1)
         self.assertIn("not >", failures[0])
 
     def test_positive_control_no_samples_parsed_fails(self):
-        class FakeResult:
-            draws: list = []
-
-        ok, failures = mc_runner.positive_control_ok(FakeResult(), ["x"])
+        result = SimpleNamespace(draws=[])
+        ok, failures = mc_runner.positive_control_ok(result, ["x"])
         self.assertFalse(ok)
         self.assertIn("no mismatch-enabled samples parsed", failures[0])
 
@@ -1087,22 +1031,29 @@ class TestMcRunner(unittest.TestCase):
         is technically nonzero but too small to trust (e.g. floating-point
         noise)."""
 
-        class FakeResult:
-            draws = [
-                mc_runner.Draw(seed=1, measures={"x": 5.0}, log_text=""),
-                mc_runner.Draw(seed=2, measures={"x": 5.0 + 1e-9}, log_text=""),
-            ]
-
+        result = SimpleNamespace(draws=_draws(5.0, 5.0 + 1e-9))
         ok, failures = mc_runner.positive_control_ok(
-            FakeResult(), ["x"], checks={"x": {"min_stdev": 1e-6}}
+            result, ["x"], checks={"x": {"min_stdev": 1e-6}}
         )
         self.assertFalse(ok)
         self.assertIn("min_stdev floor", failures[0])
 
         # The same draws pass with no floor declared (default 0.0).
-        ok2, failures2 = mc_runner.positive_control_ok(FakeResult(), ["x"])
+        ok2, failures2 = mc_runner.positive_control_ok(result, ["x"])
         self.assertTrue(ok2)
         self.assertEqual(failures2, [])
+
+
+def _patch_toolchain(stack, cfg, **pdk_overrides):
+    info = _fake_pdk_info(open_pdks_commit_expected=cfg["open_pdks"], **pdk_overrides)
+    stack.enter_context(mock.patch.object(pdk, "resolve", return_value=info))
+    ngspice = stack.enter_context(mock.patch.object(
+        toolchain, "_ngspice_version", return_value=f"ngspice-{cfg['ngspice_min_major']}"
+    ))
+    xschem = stack.enter_context(mock.patch.object(
+        toolchain, "_xschem_version", return_value=cfg["xschem_tag"]
+    ))
+    return ngspice, xschem
 
 
 class TestToolchainDriftVsWarning(unittest.TestCase):
@@ -1114,41 +1065,18 @@ class TestToolchainDriftVsWarning(unittest.TestCase):
     """
 
     def setUp(self):
-        self._saved = (
-            toolchain._ngspice_version,
-            toolchain._xschem_version,
-            toolchain.pdk.resolve,
-            toolchain.pdk.resolved_commit_verified,
-        )
         cfg = toolchain._load()
         self.pinned_pdk = cfg["open_pdks"]
-        self.pinned_xschem = cfg["xschem_tag"]
-        self.ngspice_floor = cfg["ngspice_min_major"]
-
-        class FakeInfo:
-            found = True
-            variant = "sky130A"
-            variant_dir = Path("/fake/sky130A")
-            error = ""
-            # summary() (and so report_env()) renders pdk.resolved_commit(),
-            # which falls back to this field for a SOURCES-less path layout
-            # like the fake one above.
-            open_pdks_commit_expected = self.pinned_pdk
-
-        toolchain.pdk.resolve = lambda: FakeInfo()
-        toolchain.pdk.resolved_commit_verified = lambda info: self.pinned_pdk
-
-    def tearDown(self):
-        (
-            toolchain._ngspice_version,
-            toolchain._xschem_version,
-            toolchain.pdk.resolve,
-            toolchain.pdk.resolved_commit_verified,
-        ) = self._saved
+        self.below_floor = f"ngspice-{cfg['ngspice_min_major'] - 1}"
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        self.ngspice, self.xschem = _patch_toolchain(stack, cfg)
+        self.verified_commit = stack.enter_context(mock.patch.object(
+            pdk, "resolved_commit_verified", return_value=self.pinned_pdk
+        ))
 
     def test_xschem_drift_is_a_warning_not_a_failure(self):
-        toolchain._ngspice_version = lambda: f"ngspice-{self.ngspice_floor}"
-        toolchain._xschem_version = lambda: "0.0.1-definitely-not-the-pin"
+        self.xschem.return_value = "0.0.1-definitely-not-the-pin"
         result = toolchain.check_env()
         self.assertEqual(result.status, 0)
         self.assertEqual(result.messages, [])
@@ -1156,22 +1084,18 @@ class TestToolchainDriftVsWarning(unittest.TestCase):
         self.assertIn("not fatal", result.warnings[0])
 
     def test_ngspice_below_floor_is_fatal_drift(self):
-        toolchain._ngspice_version = lambda: f"ngspice-{self.ngspice_floor - 1}"
-        toolchain._xschem_version = lambda: self.pinned_xschem
+        self.ngspice.return_value = self.below_floor
         result = toolchain.check_env()
         self.assertEqual(result.status, 1)
         self.assertEqual(len(result.messages), 1)
         self.assertIn("below floor", result.messages[0])
 
     def test_missing_ngspice_is_skippable_not_drift(self):
-        toolchain._ngspice_version = lambda: None
-        toolchain._xschem_version = lambda: self.pinned_xschem
+        self.ngspice.return_value = None
         self.assertEqual(toolchain.check_env().status, 3)
 
     def test_pdk_commit_drift_is_fatal(self):
-        toolchain._ngspice_version = lambda: f"ngspice-{self.ngspice_floor}"
-        toolchain._xschem_version = lambda: self.pinned_xschem
-        toolchain.pdk.resolved_commit_verified = lambda info: "0" * 40
+        self.verified_commit.return_value = "0" * 40
         result = toolchain.check_env()
         self.assertEqual(result.status, 1)
         self.assertIn("!= pinned", result.messages[0])
@@ -1182,9 +1106,7 @@ class TestToolchainDriftVsWarning(unittest.TestCase):
         the pin -- it is drift-fatal (#178), not a warning, and never a
         silent pass (issue #8: pdk.resolved_commit()'s "<pin> (unverified
         -- ...)" display string happens to startswith() the pin)."""
-        toolchain._ngspice_version = lambda: f"ngspice-{self.ngspice_floor}"
-        toolchain._xschem_version = lambda: self.pinned_xschem
-        toolchain.pdk.resolved_commit_verified = lambda info: None
+        self.verified_commit.return_value = None
         result = toolchain.check_env()
         self.assertEqual(result.status, 1)
         self.assertEqual(len(result.messages), 1)
@@ -1192,8 +1114,7 @@ class TestToolchainDriftVsWarning(unittest.TestCase):
         self.assertIn(self.pinned_pdk, result.messages[0])
 
     def test_allow_drift_downgrades_to_ok_but_keeps_the_message(self):
-        toolchain._ngspice_version = lambda: f"ngspice-{self.ngspice_floor - 1}"
-        toolchain._xschem_version = lambda: self.pinned_xschem
+        self.ngspice.return_value = self.below_floor
         result = toolchain.check_env(allow_drift=True)
         self.assertEqual(result.status, 0)
         self.assertEqual(len(result.messages), 1)
@@ -1213,8 +1134,8 @@ class TestToolchainDriftVsWarning(unittest.TestCase):
         """status 0 WITH a message: proves report_env() prints
         result.messages independently of result.status, and pins the
         summary -> warnings -> messages order plus both line prefixes."""
-        toolchain._ngspice_version = lambda: f"ngspice-{self.ngspice_floor - 1}"
-        toolchain._xschem_version = lambda: "0.0.1-definitely-not-the-pin"
+        self.ngspice.return_value = self.below_floor
+        self.xschem.return_value = "0.0.1-definitely-not-the-pin"
         status, out = self._report_env_stdout(allow_drift=True)
 
         self.assertEqual(status, 0)
@@ -1236,8 +1157,7 @@ class TestToolchainDriftVsWarning(unittest.TestCase):
         """Same install as above without allow_drift: status 1 (the drift
         exit code sim/README.md documents), message still printed. This is
         sim/comparator-decision/run.py --check-env's effective behaviour."""
-        toolchain._ngspice_version = lambda: f"ngspice-{self.ngspice_floor - 1}"
-        toolchain._xschem_version = lambda: self.pinned_xschem
+        self.ngspice.return_value = self.below_floor
         status, out = self._report_env_stdout()
 
         self.assertEqual(status, 1)
@@ -1246,12 +1166,22 @@ class TestToolchainDriftVsWarning(unittest.TestCase):
         self.assertIn("below floor", msg_lines[0])
 
     def test_report_env_returns_missing_status_unchanged(self):
-        toolchain._ngspice_version = lambda: None
-        toolchain._xschem_version = lambda: self.pinned_xschem
+        self.ngspice.return_value = None
         status, out = self._report_env_stdout()
 
         self.assertEqual(status, 3)
         self.assertIn("  - ngspice not found on PATH", out)
+
+
+def _resolve_with_root(root, resolve):
+    with mock.patch.dict(os.environ, {"PDK_ROOT": str(root), "PDK": "sky130A"}):
+        return resolve()
+
+
+def _write_present_pdk(root):
+    ngspice_lib = Path(root) / "sky130A" / pdk.load_pdk_json()["ngspice_lib"]
+    ngspice_lib.parent.mkdir(parents=True)
+    ngspice_lib.write_text("")
 
 
 class TestPdkResolve(unittest.TestCase):
@@ -1260,32 +1190,23 @@ class TestPdkResolve(unittest.TestCase):
     indirectly via toolchain.check_env() (TestToolchainDriftVsWarning
     above), per issue #34."""
 
-    def _resolve_with_root(self, root: Path) -> pdk.PdkInfo:
-        with mock.patch.dict(os.environ, {"PDK_ROOT": str(root), "PDK": "sky130A"}):
-            return pdk.resolve()
-
     def test_missing_variant_dir_is_not_found_with_error(self):
         with tempfile.TemporaryDirectory() as tmp:
-            info = self._resolve_with_root(Path(tmp))
+            info = _resolve_with_root(tmp, pdk.resolve)
             self.assertFalse(info.found)
             self.assertIn("no PDK variant directory", info.error)
 
     def test_missing_ngspice_lib_is_not_found_with_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / "sky130A").mkdir()
-            info = self._resolve_with_root(Path(tmp))
+            info = _resolve_with_root(tmp, pdk.resolve)
             self.assertFalse(info.found)
             self.assertIn("no ngspice model library", info.error)
 
     def test_fully_present_pdk_resolves_found_with_no_error(self):
         with tempfile.TemporaryDirectory() as tmp:
-            cfg = pdk.load_pdk_json()
-            variant_dir = Path(tmp) / "sky130A"
-            ngspice_lib = variant_dir / cfg["ngspice_lib"]
-            ngspice_lib.parent.mkdir(parents=True)
-            ngspice_lib.write_text("")
-
-            info = self._resolve_with_root(Path(tmp))
+            _write_present_pdk(tmp)
+            info = _resolve_with_root(tmp, pdk.resolve)
             self.assertTrue(info.found)
             self.assertEqual(info.error, "")
 
@@ -1296,27 +1217,25 @@ class TestPdkResolveOrRaise(unittest.TestCase):
     (extracted in sky130-sar-adc issue #195, where it was deduped across
     that repo's own callers)."""
 
-    def _resolve_with_root(self, root: Path) -> pdk.PdkInfo:
-        with mock.patch.dict(os.environ, {"PDK_ROOT": str(root), "PDK": "sky130A"}):
-            return pdk.resolve_or_raise()
-
     def test_missing_pdk_raises_runtime_error_with_resolve_error(self):
         with tempfile.TemporaryDirectory() as tmp:
             with self.assertRaises(RuntimeError) as ctx:
-                self._resolve_with_root(Path(tmp))
+                _resolve_with_root(tmp, pdk.resolve_or_raise)
             self.assertIn("no PDK variant directory", str(ctx.exception))
 
     def test_fully_present_pdk_returns_the_resolved_info(self):
         with tempfile.TemporaryDirectory() as tmp:
-            cfg = pdk.load_pdk_json()
-            variant_dir = Path(tmp) / "sky130A"
-            ngspice_lib = variant_dir / cfg["ngspice_lib"]
-            ngspice_lib.parent.mkdir(parents=True)
-            ngspice_lib.write_text("")
-
-            info = self._resolve_with_root(Path(tmp))
+            _write_present_pdk(tmp)
+            info = _resolve_with_root(tmp, pdk.resolve_or_raise)
             self.assertTrue(info.found)
             self.assertEqual(info.error, "")
+
+
+def _parse_csv(text, n_vectors):
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp) / "out.csv"
+        path.write_text(text)
+        return toolchain.read_wrdata_csv(path, n_vectors)
 
 
 class TestReadWrdataCsv(unittest.TestCase):
@@ -1326,48 +1245,42 @@ class TestReadWrdataCsv(unittest.TestCase):
     that repo's own callers)."""
 
     def test_parses_repeated_time_column_per_vector(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            csv_path = Path(tmp) / "out.csv"
-            # 2 vectors -> 4 columns per row: time0 outp time1 outn
-            csv_path.write_text(
-                "0.0 0.9 0.0 0.9\n"
-                "1e-9 1.1 1e-9 0.7\n"
-                "2e-9 1.7 2e-9 0.1\n"
-            )
-            t, outp, outn = toolchain.read_wrdata_csv(csv_path, 2)
-            self.assertEqual(t, [0.0, 1e-9, 2e-9])
-            self.assertEqual(outp, [0.9, 1.1, 1.7])
-            self.assertEqual(outn, [0.9, 0.7, 0.1])
+        # 2 vectors -> 4 columns per row: time0 outp time1 outn
+        t, outp, outn = _parse_csv(
+            "0.0 0.9 0.0 0.9\n"
+            "1e-9 1.1 1e-9 0.7\n"
+            "2e-9 1.7 2e-9 0.1\n",
+            n_vectors=2,
+        )
+        self.assertEqual(t, [0.0, 1e-9, 2e-9])
+        self.assertEqual(outp, [0.9, 1.1, 1.7])
+        self.assertEqual(outn, [0.9, 0.7, 0.1])
 
     def test_skips_blank_and_non_numeric_lines(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            csv_path = Path(tmp) / "out.csv"
-            csv_path.write_text(
-                "\n"
-                "Values in table:\n"
-                "0.0 0.5 0.0 0.5\n"
-                "\n"
-                "1e-9 0.6 1e-9 0.4\n"
-            )
-            t, outp, outn = toolchain.read_wrdata_csv(csv_path, 2)
-            self.assertEqual(t, [0.0, 1e-9])
-            self.assertEqual(outp, [0.5, 0.6])
-            self.assertEqual(outn, [0.5, 0.4])
+        t, outp, outn = _parse_csv(
+            "\n"
+            "Values in table:\n"
+            "0.0 0.5 0.0 0.5\n"
+            "\n"
+            "1e-9 0.6 1e-9 0.4\n",
+            n_vectors=2,
+        )
+        self.assertEqual(t, [0.0, 1e-9])
+        self.assertEqual(outp, [0.5, 0.6])
+        self.assertEqual(outn, [0.5, 0.4])
 
     def test_short_rows_below_expected_columns_are_dropped(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            csv_path = Path(tmp) / "out.csv"
-            # expected_cols = 2*3 = 6; a stray 4-column row must be skipped,
-            # not misread as a valid (but wrong) row.
-            csv_path.write_text(
-                "0.0 0.1 0.0 0.1\n"
-                "1e-9 0.2 1e-9 0.3 1e-9 0.4\n"
-            )
-            t, a_vec, b_vec, c_vec = toolchain.read_wrdata_csv(csv_path, 3)
-            self.assertEqual(t, [1e-9])
-            self.assertEqual(a_vec, [0.2])
-            self.assertEqual(b_vec, [0.3])
-            self.assertEqual(c_vec, [0.4])
+        # expected_cols = 2*3 = 6; a stray 4-column row must be skipped,
+        # not misread as a valid (but wrong) row.
+        t, a_vec, b_vec, c_vec = _parse_csv(
+            "0.0 0.1 0.0 0.1\n"
+            "1e-9 0.2 1e-9 0.3 1e-9 0.4\n",
+            n_vectors=3,
+        )
+        self.assertEqual(t, [1e-9])
+        self.assertEqual(a_vec, [0.2])
+        self.assertEqual(b_vec, [0.3])
+        self.assertEqual(c_vec, [0.4])
 
 
 class TestPdkResolvedCommit(unittest.TestCase):
@@ -1383,12 +1296,8 @@ class TestPdkResolvedCommit(unittest.TestCase):
     PIN = "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
 
     def _info(self, variant_dir, expected=None):
-        class FakeInfo:
-            pass
-
-        FakeInfo.variant_dir = variant_dir
-        FakeInfo.open_pdks_commit_expected = expected or self.PIN
-        return FakeInfo()
+        return _fake_pdk_info(variant_dir=variant_dir,
+                              open_pdks_commit_expected=expected or self.PIN)
 
     def _variant(self, tmp, commit_dir, sources):
         d = Path(tmp) / "ciel" / "sky130" / "versions" / commit_dir / "sky130A"
@@ -1451,25 +1360,9 @@ class TestPdkResolvedCommit(unittest.TestCase):
         drift-fatal against the pinned f6eeac7."""
         with tempfile.TemporaryDirectory() as tmp:
             d = self._variant(tmp, self.OLD, f"open_pdks {self.OLD}\n")
-            saved = (toolchain._ngspice_version, toolchain._xschem_version,
-                     toolchain.pdk.resolve)
-            cfg = toolchain._load()
-            try:
-                toolchain._ngspice_version = lambda: f"ngspice-{cfg['ngspice_min_major']}"
-                toolchain._xschem_version = lambda: cfg["xschem_tag"]
-
-                class Info:
-                    found = True
-                    variant = "sky130A"
-                    variant_dir = d
-                    error = ""
-                    open_pdks_commit_expected = cfg["open_pdks"]
-
-                toolchain.pdk.resolve = lambda: Info()
+            with contextlib.ExitStack() as stack:
+                _patch_toolchain(stack, toolchain._load(), variant_dir=d)
                 result = toolchain.check_env()
-            finally:
-                (toolchain._ngspice_version, toolchain._xschem_version,
-                 toolchain.pdk.resolve) = saved
             self.assertEqual(result.status, 1)
             self.assertIn("!= pinned", result.messages[0])
 

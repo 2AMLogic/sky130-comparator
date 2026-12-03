@@ -1,1 +1,17 @@
-{"waivers": []}
+{
+  "waivers": [
+    {
+      "decision_record": "spec/decision-records/DR-010-pilot-notes-unprotected-directory.md",
+      "paths": [
+        "sim/comparator-decision/records/klt-pilot-kickback-20261106.md",
+        "sim/comparator-decision/records/klt-pilot-kickback-pex-20261114.md",
+        "sim/comparator-decision/records/klt-pilot-library-effect-20261115.md",
+        "sim/comparator-decision/records/klt-pilot-library-effect-schematic-ngspice47-20261116.md",
+        "sim/comparator-decision/records/klt-pilot-noise-20261115-erratum.md",
+        "sim/comparator-decision/records/klt-pilot-noise-20261115.md",
+        "sim/comparator-decision/records/klt-pilot-regen-20261114.md"
+      ],
+      "base_sha": "c5b25de973cec5b421647e243e88735f68bd7381"
+    }
+  ]
+}

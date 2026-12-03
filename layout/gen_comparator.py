@@ -111,12 +111,15 @@ that is exactly what ``--check`` asserts, and the same determinism is why
 pins (``compose-report.json``, ``route-summary.json``, ``lvs-request.json``
 and the two coverage probes, issue #311): re-derived under the same pin,
 they must reproduce their committed bytes or CI goes red.  One documented
-exception (issue #319): ``compose-report.json`` is compared with its
-host-dependent ``provenance.pdk.ambiguous_sources`` subtree stripped from
-both sides -- klt emits it only when the generating host has more than one
-PDK search root, so its presence records the host, not the design; the
-tool pins inside the same provenance block stay strict
-(:func:`compose_canonical_bytes`, :func:`compose_pin_error`).
+exception (issues #319, #177): ``compose-report.json`` is compared with its
+host-dependent ``provenance.pdk.source`` and
+``provenance.pdk.ambiguous_sources`` keys stripped from both sides --
+``source`` records how the invoking environment located the PDK install
+(``"PDK_ROOT environment variable"`` vs ``"search root: ~/.ciel"``), and
+``ambiguous_sources`` is emitted only on a multi-root host, so both record
+the host rather than the design; the PDK revision (``pdk.version`` and
+``provenance.pdk.version``) and tool pins inside the same provenance block
+stay strict (:func:`compose_canonical_bytes`, :func:`compose_pin_error`).
 """
 from __future__ import annotations
 
@@ -1024,26 +1027,36 @@ def compose_bbox(compose: dict) -> dict | None:
 def compose_canonical_bytes(path: Path) -> bytes:
     """Canonical compose-report bytes: host-dependent provenance removed.
 
-    Invariant (issue #319 review): a gated artifact's compared bytes must be
-    a function of the pin and the design, never of the generating host's
-    installed PDK roots.  ``provenance.pdk.ambiguous_sources`` records PDK
-    search roots *other than* the one klt resolved against -- klt emits it
-    only when more than one search root exists on the generating host and
-    omits the key entirely on a single-root host (it never emits ``[]``) --
-    so it is stripped by name from both sides before the compare.  Stripped,
-    not normalized to ``[]``: a key present on one side and absent on the
-    other would still differ after list-normalization (the single-root host
-    would stay 40 bytes apart).  The committed copy keeps the key its own
-    generating host emitted -- the ambiguity warning was true there -- only
-    the gate ignores exactly this subtree.  The tool pins in the same
-    provenance block stay strict: see :func:`compose_pin_error`.  The
-    indent-2 round-trip is byte-exact on the committed artifact (measured,
-    issue #319); a side effect is that pure formatting differences would no
-    longer fail this one artifact -- its invariant is content, not bytes.
+    Invariant (issue #319 review; extended in issue #177): a gated artifact's
+    compared bytes must be a function of the pin and the design, never of the
+    generating host's installed PDK roots or how the caller pointed klt at
+    the root.  ``klt gen-compose`` resolves the PDK from ``compose.request``
+    (which declares ``variant`` only, no host path), so:
+
+    * ``provenance.pdk.source`` records *which search mechanism* hit the root
+      (``"search root: ~/.ciel"`` on a bare ``python3 layout/gen_comparator.py``
+      run vs ``"PDK_ROOT environment variable"`` when ``PDK_ROOT`` is set, as
+      in ``.github/workflows/t1-signoff.yml``);
+    * ``provenance.pdk.ambiguous_sources`` records PDK search roots *other
+      than* the one klt resolved against -- emitted only when more than one
+      search root exists on the generating host and omitted entirely on a
+      single-root host (never ``[]``).
+
+    Both keys are stripped by name from both sides before the compare (never
+    normalized to a placeholder).  The committed copy keeps the keys its own
+    generating host emitted -- only the gate ignores those two host-locator
+    fields.  The PDK identity and revision (top-level ``pdk`` plus
+    ``provenance.pdk.name`` and ``provenance.pdk.version``) and the tool pins
+    (``klt_version``, ``klayout_version``; see :func:`compose_pin_error`) stay
+    strictly compared.  The indent-2 round-trip is byte-exact on the committed
+    artifact (measured, issue #319); a side effect is that pure formatting
+    differences would no longer fail this one artifact -- its invariant is
+    content, not bytes.
     """
     report = json.loads(Path(path).read_text())
     pdk = (report.get("provenance") or {}).get("pdk")
     if isinstance(pdk, dict):
+        pdk.pop("source", None)
         pdk.pop("ambiguous_sources", None)
     return (json.dumps(report, indent=2) + "\n").encode()
 
@@ -1201,16 +1214,21 @@ def selftest() -> int:
              f"(failed={failed})",
              "layout/route-summary.json" in failed))
 
-        # Issue #319: compose-report.json's provenance.pdk.ambiguous_sources
-        # is host-dependent -- klt emits it only when the generating host has
-        # more than one PDK search root and omits the key entirely on a
-        # single-root host -- so the gate compares that artifact through
-        # compose_canonical_bytes.  The live CI run is the only surface that
-        # could originally surface the class (every host in a given repo has
-        # a fixed PDK-root inventory), so these repo-authored fixtures are
-        # the hermetic control for it.
-        def compose_fixture(klt_version: str, ambiguous: bool) -> str:
-            pdk: dict = {"name": "sky130A", "source": "search root: ~/.ciel"}
+        # Issues #319, #177: compose-report.json's provenance.pdk.source and
+        # provenance.pdk.ambiguous_sources are host/invocation-dependent --
+        # source records whether klt hit $PDK_ROOT ("PDK_ROOT environment
+        # variable") or the default store search ("search root: ~/.ciel"), and
+        # ambiguous_sources is emitted only when the generating host has more
+        # than one PDK search root -- so the gate compares that artifact
+        # through compose_canonical_bytes while keeping pdk.version and tool
+        # pins strict.  These repo-authored fixtures are the hermetic control.
+        pinned_pdk_ver = "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+
+        def compose_fixture(klt_version: str, ambiguous: bool,
+                            source: str = "search root: ~/.ciel",
+                            pdk_version: str = pinned_pdk_ver) -> str:
+            pdk: dict = {"name": "sky130A", "source": source,
+                         "version": pdk_version}
             if ambiguous:
                 pdk["ambiguous_sources"] = ["search root: ~/.volare"]
             report = {"provenance": {"klt_version": klt_version,
@@ -1235,6 +1253,36 @@ def selftest() -> int:
         case_results.append(
             ("the same pair fails the raw byte-compare the other artifacts "
              f"get -- the normalizer is what bites (failed={failed})",
+             failed == ["layout/compose-report.json"]))
+        (fresh / "compose-report.json").write_text(
+            compose_fixture("0.8.0", ambiguous=False,
+                            source="PDK_ROOT environment variable"))
+        passed, failed = compare_evidence(
+            [compose_pair + (compose_canonical_bytes,)])
+        case_results.append(
+            ("a compose report resolved via PDK_ROOT environment variable "
+             "passes against a search-root committed copy once normalized "
+             f"(failed={failed})",
+             passed == ["layout/compose-report.json"]))
+        (committed / "compose-report.json").write_text(
+            compose_fixture("0.8.0", ambiguous=False,
+                            source="search root: ~/.ciel"))
+        passed, failed = compare_evidence([compose_pair])
+        case_results.append(
+            ("the PDK_ROOT vs search-root source delta fails raw byte-compare "
+             f"without the normalizer (failed={failed})",
+             failed == ["layout/compose-report.json"]))
+        (committed / "compose-report.json").write_text(
+            compose_fixture("0.8.0", ambiguous=True))
+        (fresh / "compose-report.json").write_text(
+            compose_fixture("0.8.0", ambiguous=False,
+                            source="PDK_ROOT environment variable",
+                            pdk_version="open_pdks 0000000000000000000000000000000000000000"))
+        passed, failed = compare_evidence(
+            [compose_pair + (compose_canonical_bytes,)])
+        case_results.append(
+            ("an off-pin provenance.pdk.version still fails after source + "
+             f"ambiguous_sources normalization (failed={failed})",
              failed == ["layout/compose-report.json"]))
         (fresh / "compose-report.json").write_text(
             compose_fixture("0.9.9", ambiguous=False))

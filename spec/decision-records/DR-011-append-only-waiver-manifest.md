@@ -1,6 +1,6 @@
 # DR-011: Operator-gated waiver manifest for the sim/ append-only gate
 
-- **Status**: proposed (changes no ratified spec row; mechanism for the CI gate only; ratification pending the two key reviews and the operator)
+- **Status**: **ratified** -- flipped from `proposed` by issue #373's acceptance criteria, via this PR as the ratification vehicle per Decision 5: two key reviews on this PR, then the operator (the 2026-08-19 ratification-via-PR ruling, as DR-002 and DR-004 before it); the approving reviews plus this PR's merge are the ratification record. Until this PR merges, `main` still carries `proposed`, and the gate reads status at the comparison base, so nothing can cite this record as ratified in between. The mechanism itself has been live since PR #347 (issues #326/#348); the whole-token and status delimiters were tightened by the PR this stacks on (issue #373).
 - **Date**: 2026-11-18
 - **Decided by**: operator ruling (rjwalters, `/fleet:decide` round 20261118-r16, q54, option (a)) on issue #326; condition 4 (record must name the waived path) added by operator ruling (same operator, same round, option (a)) on issue #348; implemented by builder agent
 
@@ -21,7 +21,11 @@ which would leave a red run and no in-repo record.
 2. A protected path whose only change is a **removal** is waived iff an entry
    lists it, the cited record's `Status` line reads `ratified` followed by
    a space, `(` or end of line **as read at the comparison base** (so
-   `ratified-then-withdrawn` does not pass), the record contains the waived
+   `ratified-then-withdrawn` does not pass; the `ratified` token may be
+   wrapped in matching `*`, `**` or `***` emphasis, as in `**ratified**`,
+   with the space, `(` or end of line following the closing emphasis, so
+   `**ratified (round N)**` -- emphasis spanning the token plus its
+   continuation -- is not accepted; issue #380), the record contains the waived
    path as a **literal whole token as read at the comparison base** -- the
    path not preceded or followed by another path character
    (`[A-Za-z0-9._/-]`; condition 4, issue #348: same read as the status

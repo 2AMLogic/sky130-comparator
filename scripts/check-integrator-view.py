@@ -41,6 +41,7 @@ Exit codes: 0 gate pass, 1 gate failure, 2 usage error.
 import argparse
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -341,230 +342,135 @@ def _fixture_report(tier=None):
     }
 
 
-def _tree_with(*existing):
-    """A repo double: (tree / path).exists() is membership in `existing`."""
-
-    class _P:
-        def __init__(self, exists):
-            self._exists = exists
-
-        def exists(self):
-            return self._exists
-
-    class Repo:
-        def __init__(self, existing):
-            self.existing = set(existing)
-
-        def __truediv__(self, rel):
-            return _P(rel in self.existing)
-
-    return Repo(existing)
-
-
 def run_selftest(_args: argparse.Namespace) -> int:
     case_results = []
 
-    def check(name, expect_fail, expect_substr, view, report, tree):
-        # reset() clears the shared tally in place -- rebinding FAILURES here
-        # would detach it from the list fail() appends to (_gate_common).
-        reset()
-        validate_view(view, report, tree, "fx-view")
-        blob = "\n".join(FAILURES)
-        passed = (len(FAILURES) > 0) == expect_fail
-        if expect_substr is not None:
-            passed = passed and expect_substr in blob
-        case_results.append((name, passed))
+    with tempfile.TemporaryDirectory() as tmp:
+        # A real tree holding the four files every fixture view cites, so
+        # check_path_in_tree() runs against a real pathlib.Path: anything
+        # else a view cites dangles, exactly as it would in the repo.
+        tree_ok = Path(tmp)
+        for rel in ("fx.sch", "fx.spice", "fx.gds",
+                    "manifests/t1-signoff-report.json"):
+            (tree_ok / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tree_ok / rel).touch()
+        report_pre_t1 = _fixture_report(tier=None)
 
-    tree_ok = _tree_with(
-        "fx.sch", "fx.spice", "fx.gds", "manifests/t1-signoff-report.json"
-    )
+        def check(name, view, expect_fail=False, expect_substr=None, report=None):
+            # reset() clears the shared tally in place -- rebinding FAILURES
+            # here would detach it from the list fail() appends to
+            # (_gate_common). `report` defaults to the pre-T1 fixture.
+            reset()
+            validate_view(view, report_pre_t1 if report is None else report,
+                          tree_ok, "fx-view")
+            blob = "\n".join(FAILURES)
+            passed = (len(FAILURES) > 0) == expect_fail
+            if expect_substr is not None:
+                passed = passed and expect_substr in blob
+            case_results.append((name, passed))
 
-    # Positive: the honest pre-T1 shape -- nulls WITH notes, all paths real.
-    check(
-        "clean pre-T1 view with honest nulls",
-        expect_fail=False,
-        expect_substr=None,
-        view=_fixture_view(),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Positive: the honest pre-T1 shape -- nulls WITH notes, all paths real.
+        check("clean pre-T1 view with honest nulls", _fixture_view())
 
-    # Positive: post-layout shape -- real gds path + measured area accepted.
-    check(
-        "post-layout view with real gds and area",
-        expect_fail=False,
-        expect_substr=None,
-        view=_fixture_view(gds_path="fx.gds", area_value=123.4),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Positive: post-layout shape -- real gds path + measured area accepted.
+        check("post-layout view with real gds and area",
+              _fixture_view(gds_path="fx.gds", area_value=123.4))
 
-    # Positive: rung tracks a graded T1 report. Needs its own basis (trap 3,
-    # issue #50): _fixture_report(tier="T1") carries t1_met_count=11, so the
-    # default "0/11" basis text would now disagree with the report.
-    check(
-        "rung agrees when report grades T1",
-        expect_fail=False,
-        expect_substr=None,
-        view=_fixture_view(
-            rung="T1",
-            basis="manifests/t1-signoff-report.json: tier T1, 11/11 T1 items met -- fixture",
-        ),
-        report=_fixture_report(tier="T1"),
-        tree=tree_ok,
-    )
+        # Positive: rung tracks a graded T1 report. Needs its own basis (trap 3,
+        # issue #50): _fixture_report(tier="T1") carries t1_met_count=11, so the
+        # default "0/11" basis text would now disagree with the report.
+        check("rung agrees when report grades T1",
+              _fixture_view(
+                  rung="T1",
+                  basis="manifests/t1-signoff-report.json: tier T1, 11/11 T1 "
+                        "items met -- fixture",
+              ),
+              report=_fixture_report(tier="T1"))
 
-    # Negative control 1 (issue #36): missing required key fails.
-    check(
-        "missing required key fails",
-        expect_fail=True,
-        expect_substr="missing required key 'maturity_rung'",
-        view=_fixture_view(drop_key="maturity_rung"),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Negative control 1 (issue #36): missing required key fails.
+        check("missing required key fails",
+              _fixture_view(drop_key="maturity_rung"), expect_fail=True,
+              expect_substr="missing required key 'maturity_rung'")
 
-    # Negative control 2 (issue #36): dangling cited path fails.
-    check(
-        "dangling netlist path fails",
-        expect_fail=True,
-        expect_substr="netlist.path cites 'gone.spice' which does not exist",
-        view=_fixture_view(netlist_path="gone.spice"),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Negative control 2 (issue #36): dangling cited path fails.
+        check("dangling netlist path fails",
+              _fixture_view(netlist_path="gone.spice"), expect_fail=True,
+              expect_substr="netlist.path cites 'gone.spice' which does not exist")
 
-    # Negative control 2b: a stale gds path fails the same way.
-    check(
-        "stale gds path fails",
-        expect_fail=True,
-        expect_substr="gds.path cites 'gone.gds' which does not exist",
-        view=_fixture_view(gds_path="gone.gds"),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Negative control 2b: a stale gds path fails the same way.
+        check("stale gds path fails", _fixture_view(gds_path="gone.gds"),
+              expect_fail=True,
+              expect_substr="gds.path cites 'gone.gds' which does not exist")
 
-    # Negative control 3 (issue #36): rung/report mismatch fails.
-    check(
-        "rung disagrees with report fails",
-        expect_fail=True,
-        expect_substr="maturity_rung is 'T1' but the signoff report",
-        view=_fixture_view(rung="T1"),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Negative control 3 (issue #36): rung/report mismatch fails.
+        check("rung disagrees with report fails", _fixture_view(rung="T1"),
+              expect_fail=True,
+              expect_substr="maturity_rung is 'T1' but the signoff report")
 
-    # Negative control 4 (issue #50): a basis whose stated count disagrees
-    # with the report's t1_met_count/t1_item_count fails.
-    check(
-        "maturity_rung_basis count disagrees with report",
-        expect_fail=True,
-        expect_substr=(
-            "maturity_rung_basis states 5/11 T1 items met but the signoff "
-            "report"
-        ),
-        view=_fixture_view(
-            basis="manifests/t1-signoff-report.json: 5/11 T1 items met -- fixture"
-        ),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Negative control 4 (issue #50): a basis whose stated count disagrees
+        # with the report's t1_met_count/t1_item_count fails.
+        check("maturity_rung_basis count disagrees with report",
+              _fixture_view(
+                  basis="manifests/t1-signoff-report.json: 5/11 T1 items met "
+                        "-- fixture"
+              ),
+              expect_fail=True,
+              expect_substr=(
+                  "maturity_rung_basis states 5/11 T1 items met but the signoff "
+                  "report"
+              ))
 
-    # Negative control 5 (issue #50): an absent maturity_rung_basis fails on
-    # the missing required key -- a check that no-ops when the field is
-    # deleted is not a check.
-    check(
-        "missing maturity_rung_basis fails",
-        expect_fail=True,
-        expect_substr="missing required key 'maturity_rung_basis'",
-        view=_fixture_view(drop_key="maturity_rung_basis"),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Negative control 5 (issue #50): an absent maturity_rung_basis fails on
+        # the missing required key -- a check that no-ops when the field is
+        # deleted is not a check.
+        check("missing maturity_rung_basis fails",
+              _fixture_view(drop_key="maturity_rung_basis"), expect_fail=True,
+              expect_substr="missing required key 'maturity_rung_basis'")
 
-    # Positive (issue #50): a count-free basis naming the report path
-    # passes -- no duplicated fact, so nothing left to drift.
-    check(
-        "count-free maturity_rung_basis naming the report passes",
-        expect_fail=False,
-        expect_substr=None,
-        view=_fixture_view(
-            basis="manifests/t1-signoff-report.json: see the report for "
-            "per-item T1 status -- fixture"
-        ),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Positive (issue #50): a count-free basis naming the report path
+        # passes -- no duplicated fact, so nothing left to drift.
+        check("count-free maturity_rung_basis naming the report passes",
+              _fixture_view(
+                  basis="manifests/t1-signoff-report.json: see the report for "
+                        "per-item T1 status -- fixture"
+              ))
 
-    # Nulls are only honest WITH the note.
-    check(
-        "null gds without note fails",
-        expect_fail=True,
-        expect_substr="gds.path is null without",
-        view=_fixture_view(gds_note=""),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Nulls are only honest WITH the note.
+        check("null gds without note fails", _fixture_view(gds_note=""),
+              expect_fail=True, expect_substr="gds.path is null without")
 
-    check(
-        "null area without note fails",
-        expect_fail=True,
-        expect_substr="measured_area.value_um2 is null without",
-        view=_fixture_view(area_note=""),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        check("null area without note fails", _fixture_view(area_note=""),
+              expect_fail=True,
+              expect_substr="measured_area.value_um2 is null without")
 
-    # A placeholder area is never acceptable.
-    check(
-        "placeholder area number fails",
-        expect_fail=True,
-        expect_substr="measured_area.value_um2 must be null or a positive",
-        view=_fixture_view(area_value=-1.0, area_note="x"),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # A placeholder area is never acceptable.
+        check("placeholder area number fails",
+              _fixture_view(area_value=-1.0, area_note="x"), expect_fail=True,
+              expect_substr="measured_area.value_um2 must be null or a positive")
 
-    # Port-list rot: duplicate and mis-directed entries fail.
-    check(
-        "duplicate port name fails",
-        expect_fail=True,
-        expect_substr="duplicate port name 'IN'",
-        view=_fixture_view(
-            ports=[
-                {"name": "IN", "direction": "input"},
-                {"name": "IN", "direction": "output"},
-            ]
-        ),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Port-list rot: duplicate and mis-directed entries fail.
+        check("duplicate port name fails",
+              _fixture_view(ports=[
+                  {"name": "IN", "direction": "input"},
+                  {"name": "IN", "direction": "output"},
+              ]),
+              expect_fail=True, expect_substr="duplicate port name 'IN'")
 
-    check(
-        "invalid port direction fails",
-        expect_fail=True,
-        expect_substr="direction must be one of",
-        view=_fixture_view(ports=[{"name": "CLK", "direction": "clock"}]),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        check("invalid port direction fails",
+              _fixture_view(ports=[{"name": "CLK", "direction": "clock"}]),
+              expect_fail=True, expect_substr="direction must be one of")
 
-    # Provenance rot: an empty generated_from fails.
-    check(
-        "empty provenance sources fail",
-        expect_fail=True,
-        expect_substr="provenance.generated_from must be a non-empty",
-        view=_fixture_view(provenance={"generated_from": []}),
-        report=_fixture_report(tier=None),
-        tree=tree_ok,
-    )
+        # Provenance rot: an empty generated_from fails.
+        check("empty provenance sources fail",
+              _fixture_view(provenance={"generated_from": []}), expect_fail=True,
+              expect_substr="provenance.generated_from must be a non-empty")
 
-    # An unrecognizable report tier is a hard error, not a silent pass.
-    try:
-        expected_rung({"tier": "T9"})
-        case_results.append(("expected_rung rejects unknown tier", False))
-    except ValueError:
-        case_results.append(("expected_rung rejects unknown tier", True))
+        # An unrecognizable report tier is a hard error, not a silent pass.
+        try:
+            expected_rung({"tier": "T9"})
+            case_results.append(("expected_rung rejects unknown tier", False))
+        except ValueError:
+            case_results.append(("expected_rung rejects unknown tier", True))
 
     return report_cases(case_results)
 
