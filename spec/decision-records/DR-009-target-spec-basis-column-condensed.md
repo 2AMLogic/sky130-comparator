@@ -79,14 +79,13 @@ re-derivable from raw figures the records and the report already commit.
 
 The noise Basis preserves the distinction in
 [DR-005, Decision item 3](DR-005-full-corner-campaign.md#decision).
-The historical AC estimate integrates over 1 kHz–1 GHz and assumes a √2
-conversion after measuring both preamp branches at the differential output.
-That normalization would need independent validation to establish a lower
-bound. The model injects preamp, latch steering-pair and tail noise into the
-clocked circuit, which filters it over its transient bandwidth. The model
-omits the cross-coupled PMOS pair’s own noise during regeneration. Report §2 distinguishes the gain-calibrated
-fixed-time pick-off used by DR-006 Amendment 1 from the coarsely sampled
-final-decision cross-check.
+The AC bench integrates both preamp branches at the differential output over
+1 kHz–1 GHz. Its historical √2 multiplier counts the second branch again.
+Report §2 gives both comparisons and a balanced-drive check. The clocked
+model injects preamp, latch steering-pair and tail noise. Its fixed-time
+pick-off and final-decision cross-check omit the regenerative and reset PMOS
+noise. DR-006 Amendment 1 uses the gain-calibrated pick-off at its designated
+closure corner.
 
 From this record on, Basis cells stay at method + links: new campaign results
 land in `sim/characterization-report.md` (and, when a disposition changes, in
@@ -125,7 +124,7 @@ decision record for this change.
 ## Consequences
 
 - **Table size.** Each of the four graded Basis cells now takes less than
-  1.3 kB. The README shrank from 53,073 to 17,114 bytes.
+  1.3 kB. The README shrank from 53,073 to 17,097 bytes.
 - **Scope of the drift fix.** The Basis cells now link to campaign results.
   Method parameters and links still need review when a bench changes. Status
   cells can still contain historical coverage claims. For example, the
