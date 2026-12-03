@@ -44,13 +44,12 @@ Issues currently being built (`loom:building`).
 - **#253**: Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records
 - **#303**: Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable
 - **#380**: DR-011 does not document the Status-token emphasis allowance the gate implements
-- **#455**: Condense sim/comparator-decision/README.md: ~1,000 lines (~65 KB) of superseded campaign diary and buried CLI docs
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#477**: docs(sim): move noise-tran, offset, power docs under Sub-commands
+- **#484**: chore(loom): resync installed Loom to v0.20.69
 
 ## Approved (Awaiting Merge)
 
@@ -74,7 +73,6 @@ Issues carrying `loom:curated`.
 - **#303**: Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable *(curated)*
 - **#380**: DR-011 does not document the Status-token emphasis allowance the gate implements *(curated)*
 - **#412**: Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor) *(curated)* *(held)*
-- **#455**: Condense sim/comparator-decision/README.md: ~1,000 lines (~65 KB) of superseded campaign diary and buried CLI docs *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -95,11 +93,11 @@ _None._
 | Very important | 0 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 4 |
 | PRs awaiting review | 1 |
 | Approved PRs awaiting merge | 5 |
-| Curated | 9 |
+| Curated | 8 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
