@@ -714,14 +714,13 @@ At `Vindiff=0` the primary statistic is the pick-off standard deviation
 divided by the calibrated gain. Its central 90% bootstrap interval uses order
 statistics 50 and 950 of 1,000 resamples. The separate decision-transition
 cross-check uses repeated decisions at ±0.75 and ±1.5 times the pick-off
-estimate. Both statistics sample the same white-source model. Their agreement
-can check the estimators but cannot bound omitted PMOS noise.
+estimate. Agreement between the two statistics checks the estimators within the
+same white-source model.
 The update interval is 0.37 ns. At 0.5 ns the update grid coincides with the
 reset-to-evaluate edge and collapses the transient timestep (a perturbed
-interval covers other pathological coincidences). Modeling boundaries
-are stated in each record: the cross-coupled PMOS pair's noise during
-exponential separation (divided by the growing regenerative gain) and
-the reset PMOS (off in evaluate) are the residual omissions.
+interval covers other pathological coincidences). The model omits reset PMOS
+noise sampled at reset release, regenerative PMOS noise during evaluation
+and clock-shaper noise coupled through `CLKT`.
 
 A corner at full N (`--n 128 --seeds-per-point 64`) is 388 decks and does not
 fit this host's ~60-minute per-command ceiling. Run it as a sequence of
@@ -1310,24 +1309,12 @@ the AC lower bound left only 1.06x target margin.
 | AC loop-broken **lower bound**, same corner (unchanged) | 0.9423 mV rms |
 | Decision-transition cross-check | degenerate, all-one-way (16/16 resolved) |
 
-**It closes DR-006's target-bound basis, and the amendment says so**
-([DR-006 Amendment 1](../../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md)).
-The closure is stated two ways on purpose, so it does not rest on one
-arithmetic:
-
-- **Directly** (the correct comparison): 0.2540 mV rms differential against
-  `<= 1.0 mV` is 3.94x, 3.32x at the CI's upper bound. This figure carries no
-  excluded-regeneration caveat -- it *is* the regeneration-inclusive number.
-- **Under a deliberately indefensible double-count**: add the *entire*
-  measured figure in quadrature on top of the same corner's 0.9423 mV AC lower
-  bound -- which double-counts, because both are dominated by the same preamp
-  input-referred source (0.6663 mV rms/side here) and are two estimates of one
-  quantity, not two separable terms. Even then
-  `sqrt(0.9423^2 + 0.2540^2) = 0.9759 mV rms`, still inside the target at
-  1.025x (0.9892 mV / 1.011x at the CI's upper bound).
-
-DR-006's own 0.335 mV rms quadrature allowance (`sqrt(1.0^2 - 0.9423^2)`) is
-not exceeded either: 0.2540 mV is 0.76x of it.
+DR-006 Amendment 1 closed the historical target basis using this run. The
+AC and clocked benches both include the preamp with different spectral
+weighting, so their quadrature sum cannot establish a decision-noise margin.
+Proposed DR-013 gives the corrected measurements and outstanding device-noise
+bounds. [Historical decision](../../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md) ·
+[Proposed reconciliation](../../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md).
 
 **What it does NOT do, stated so the closure is not over-read:**
 
@@ -1363,10 +1350,8 @@ host costs, neither previously recorded here, set it:
   record's (64 + 64) decks is a ~10 h quota-bound run at this corner and full N
   (128 + 256) is over a host-day.
 
-The smaller sample is handled by reading **every** disposition above against
-the conservative end of the central 90% bootstrap interval, never the point estimate -- and the
-closure holds there too (3.32x direct, 1.011x under the double-count). The
-record reports **no schematic-to-layout ratio**, because no committed
+The historical pick-off interval extends to 0.3009 mV for the modeled sources.
+The record reports **no schematic-to-layout ratio**, because no committed
 schematic-level `noise-tran` record exists at this corner; it says that
 instead of inventing one, the same convention the post-layout `noise` records
 use at their six counterpart-less corners.

@@ -151,29 +151,32 @@ and its Amendment 1:
 
 ### 1. Target bound ($\le 1.0$ mV rms differential) — DR-006 Amendment 1 closure
 
-- **What supports target compliance**:
-  - **Restored AC lower-bound headroom across all seven extracted corners.**
-    At the binding `fs`/125 °C corner, the corrected balanced-drive AC lower
-    bound is **`0.6636 mV rms`** (`20261203-211738-f93187d`), giving
-    **`1.51×`** margin under `1.0 mV` and a quadrature allowance of
-    $\sqrt{1.0^2 - 0.6636^2} = \mathbf{0.748\text{ mV rms}}$ for all unmodeled
-    latch/regeneration noise — $2.14\times$ larger than the `0.350 mV`
-    (`0.335 mV` in DR-006) allowance that caused DR-006 to re-open the row.
-  - **Reconciled clocked preamp+steering+tail noise at `fs`/125 °C.**
-    Record `20261203-211953-f93187d` measures pick-off $\sigma = \mathbf{0.1230\text{ mV rms}}$
-    (**`8.13×`** margin under `1.0 mV`; **`7.01×`** at the upper bound of the
-    central 90% bootstrap interval, `0.1427 mV`). Even under DR-006 Amendment 1's
-    deliberately double-counted quadrature sum with the AC lower bound,
-    $\sqrt{0.6636^2 + 0.1427^2} = 0.6788\text{ mV rms}$ (`1.47×` under `1.0 mV`).
-- **What is omitted and what evidence is still missing for an unqualified
-  full-device regeneration-inclusive closure**:
-  1. **Unmodeled cross-coupled and reset PMOS noise.** `XM_LATP_P`/`XM_LATP_N`
-     (active during exponential regeneration) and `XM_RST_P`/`XM_RST_N` (off
-     in evaluate, setting reset-instant $kT/C$ on `OUTP`/`OUTN`) carry no
-     injected noise sources in `noise-tran` because ngspice lacks BSIM4
-     transient device noise. While both contributions are divided by the
-     preamp+steering gain when referred to the comparator input, neither has a
-     directly simulated upper bound in this repo.
+- **AC preamp noise.** At `fs`/125 °C the 1 kHz–1 GHz integral is
+  **0.6636 mV rms**, the highest of the seven extracted corners. If the preamp
+  contributed 0.6636 mV rms at the decision input under the same clock aperture
+  as the other sources, and its contribution were uncorrelated with their
+  aggregate, the 1.0 mV target would leave a **conditional budget of
+  0.748 mV rms** for that aggregate (`sqrt(1.0² − 0.6636²)`).
+  The AC bench measures the band integral without a clock aperture.
+  [Balanced-drive AC record](../../sim/comparator-decision/records/20261203-220120-c90b25da.md).
+- **Clocked noise of the modeled sources.** At the same corner the pick-off
+  gives **0.1230 mV rms** over 32 seeds (central 90% bootstrap interval
+  **[0.0983, 0.1427] mV**). This bench uses the AC preamp integral to set its
+  white input injection and also injects steering-pair and tail noise. Adding
+  either the estimate or its interval endpoint to the AC result in quadrature
+  would count the preamp twice under different spectral weightings. These
+  measurements therefore supply no combined decision-noise margin.
+  [Clocked record](../../sim/comparator-decision/records/20261203-211953-f93187d.md).
+
+The following evidence is needed for whole-comparator closure.
+
+  1. **Omitted device noise.** The reset PMOS pair samples noise on
+     `OUTP`/`OUTN` at reset release. The cross-coupled PMOS pair contributes
+     during regeneration. Noise from the clock shaper (`XR_CLKS`/`XM_CLKCAP`)
+     reaches the reset and tail gates through `CLKT`. The extracted deck also
+     couples `CLKT` unequally to `OUTN` (2.7415e−17 F) and `OUTP`
+     (4.2763e−17 F), so differential cancellation needs verification.
+     [Extracted closure deck](../../sim/comparator-decision/netlist-snapshots/20261203-211953-f93187d.spice#L240-L242).
   2. **Coarse decision-transition cross-check (statistic (b)).** At 4
      seeds/sign/point (`20261203-211953-f93187d`), only one of two overdrive
      pairs (`k = 0.75`) is non-degenerate (`4/4` vs `1/4` $\to$ `0.0802 mV`),
@@ -223,15 +226,20 @@ and its Amendment 1:
    balanced-drive records `20261203-211444-f93187d` through
    `20261203-211738-f93187d`.
 4. **Recommend Option B for operator ratification.** Reopen the ≤1.0 mV
-   whole-comparator compliance basis. The 0.748 mV quadrature allowance is a
-   budget. Reset noise sampled on the outputs and PMOS noise during
-   regeneration still need input-referred bounds. The worst preamp AC corner
-   does not establish the worst reset or regeneration corner. Closure needs
-   measurements at the graded PVT points or a conservative bound across them,
-   and validation of spectral weighting over the decision aperture. Repeat
-   the decision-transition cross-check at informative overdrives with at
-   least 64 trials per sign and report its uncertainty against the pick-off.
-   [Verification follow-up](https://github.com/2AMLogic/sky130-comparator/issues/508).
+   whole-comparator compliance basis. Measure the decision-input-referred
+   contributions of the reset PMOS pair, regenerative PMOS pair and clock
+   shaper at all seven graded PVT points, or establish a conservative bound
+   covering each point. Combine the modeled and omitted contributions with a
+   common decision aperture and input reference, weighting each device spectrum
+   and accounting for covariance. The 0.748 mV budget applies only if the
+   decision-referred preamp RMS is 0.6636 mV under that aperture and is
+   uncorrelated with the remaining contribution. At extracted `fs`/125 °C,
+   repeat the decision-transition cross-check at informative overdrives with
+   at least 64 independent trials per sign per point and report its uncertainty
+   alongside the pick-off estimate.
+   [Verification follow-up #508](https://github.com/2AMLogic/sky130-comparator/issues/508) ·
+   [Device-noise bounds #510](https://github.com/2AMLogic/sky130-comparator/issues/510) ·
+   [Decision cross-check #511](https://github.com/2AMLogic/sky130-comparator/issues/511).
 
    Option A would retain the historical closure only for the preamp, steering
    pair and tail equivalent-source model. It leaves whole-comparator noise
@@ -251,8 +259,8 @@ and its Amendment 1:
   while the unscaled archived logs are tabulated alongside for full auditability.
 - **Claim the `≤ 0.6 mV` stretch now clears based on the `0.1230 mV` clocked
   `noise-tran` measurement.** Rejected: `CLAUDE.md` forbids using a different
-  method (especially one that omits cross-coupled/reset PMOS noise and uses a
-  white-band proxy) to erase a recorded AC lower-bound breach at three hot
+  method (especially one that omits reset, regenerative PMOS and clock-shaper noise
+  and uses a white-band proxy) to erase a recorded AC lower-bound breach at three hot
   corners.
 - **Re-run all six other extracted corners and three schematic corners of
   `noise-tran` in this issue.** Deferred: `fs`/125 °C is the binding closure

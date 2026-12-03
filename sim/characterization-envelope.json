@@ -11,7 +11,7 @@
     ],
     "report": {
       "path": "sim/characterization-report.md",
-      "content_hash": "sha256:8089ac97fc94b6065628d9a7580b69f2d8a4ba937a09aac2b8abf975dac16ea0"
+      "content_hash": "sha256:d59856e40f38a0ccbeb3091a1d99fbd023576bdf403daca590ddead6f3e9fac9"
     },
     "artifacts": [
       {

@@ -74,7 +74,7 @@ figures are not compliance requirements and are compared in prose only.
   log-spaced grid. All seven schematic corners pass the 1.0 mV AC limit.
   The largest result is 0.5696999 mV at `fs`/125 °C (1.76× margin).
   The earlier 0.8057 mV used the historical √2 multiplier. The clocked
-  measurement and its omitted PMOS sources are described in the item-6 gap.
+  measurement and its omitted PMOS and clock-shaper noise sources are described in the item-6 gap.
 
 ## Item 6 — offset sigma as `klt yield` reports over a fresh N=200 campaign
 
