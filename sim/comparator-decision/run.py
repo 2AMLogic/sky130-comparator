@@ -220,7 +220,7 @@ def main(argv: list[str] | None = None) -> int:
         "--drive", choices=noise.NOISE_DRIVES, default=None,
         help="noise: AC input drive convention (`balanced` default: +0.5/-0.5 Vdiff "
         "around VCM; `vinp-only`: legacy 1 V AC on VINP alone for comparison). "
-        "Refused for every other mode.",
+        "Noise evidence records require balanced drive.",
     )
     ap.add_argument("--seed", type=int, default=1, help="offset: MC base seed")
     ap.add_argument("--n", type=int, default=16, help="offset / noise-tran: MC sample count")
@@ -301,6 +301,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.drive is not None and args.mode != "noise":
         ap.error(f"--drive only applies to `noise`, not `{args.mode}`")
+    if args.record and args.drive == "vinp-only":
+        ap.error("--record requires balanced drive for noise evidence. Omit --record for a VINP-only comparison.")
 
     chunk_flags = [
         name for name, given in (

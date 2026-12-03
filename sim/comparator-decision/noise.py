@@ -252,6 +252,8 @@ def run_noise(
 
 
 def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = "") -> Path:
+    if result.drive != "balanced":
+        raise ValueError(f"noise evidence requires balanced drive, got {result.drive!r}")
     info, record_id, netlist_sha, record_path, runs_dir = _begin_dut_record(
         "corners",
         netlist_text_fn=lambda info: _noise_deck(
@@ -262,12 +264,6 @@ def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = 
 
     clears_target, clears_stretch = grade_noise_bounds(result.differential_rms_v)
     diff_mv = result.differential_rms_v * 1000.0
-    drive_desc = (
-        "balanced differential drive (`Vdiff` AC 1 via noiseless +0.5/-0.5 VCVSes around VCM; "
-        "`noise v(outp1,outn1) Vdiff`)"
-        if result.drive == "balanced" else
-        "single-ended input drive (`Vinp` AC 1, `Vinn` DC at VCM; `noise v(outp1,outn1) Vinp`)"
-    )
 
     lines: list[str] = []
     a = lines.append
@@ -295,7 +291,8 @@ def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = 
     a(f"- **Corner matrix run**: process=['{result.corner}'], temperature_c=[{result.temp_c}], supply_v=[{VDD}] (1 point)")
     a(
         f"- **Noise methodology**: `ac-based`, integration bandwidth "
-        f"{NOISE_FSTART_HZ:g}Hz-{NOISE_FSTOP_HZ:g}Hz, {drive_desc}. "
+        f"{NOISE_FSTART_HZ:g}Hz-{NOISE_FSTOP_HZ:g}Hz, balanced differential drive "
+        "(`Vdiff` AC 1 via noiseless +0.5/-0.5 VCVSes around VCM; `noise v(outp1,outn1) Vdiff`). "
         f"ngspice sums all noisy devices in both preamp branches (and extracted "
         f"parasitics) into `onoise_total` at `v(outp1,outn1)` and refers that "
         f"total to the 1 V differential input reference, so `inoise_total` is "

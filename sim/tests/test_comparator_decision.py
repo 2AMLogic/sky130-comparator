@@ -1887,6 +1887,30 @@ class TestAcNoiseNormalizationAndGrading(unittest.TestCase):
         with self.assertRaises(ValueError):
             cd_run._noise_deck(self.info, "tt", 27.0, drive="invalid")
 
+    def test_cli_rejects_recording_vinp_only_before_simulation(self):
+        stderr = io.StringIO()
+        with unittest.mock.patch.object(cd_run.noise, "run_noise") as simulate, \
+                unittest.mock.patch.object(cd_run.noise, "write_noise_evidence") as write, \
+                contextlib.redirect_stderr(stderr), self.assertRaises(SystemExit) as cm:
+            cd_run.main(["noise", "--dut", "extracted", "--corner", "ff", "--temp", "124.8",
+                         "--drive", "vinp-only", "--record"])
+        self.assertEqual(cm.exception.code, 2)
+        self.assertIn("--record requires balanced drive", stderr.getvalue())
+        simulate.assert_not_called()
+        write.assert_not_called()
+
+    def test_writer_rejects_vinp_only_before_creating_artifacts(self):
+        # At this corner the diagnostic drive reads below the stretch bound
+        # while the balanced measurement (0.6005550 mV) exceeds it.
+        result = cd_run.noise.NoiseResult(
+            differential_rms_v=0.5996738e-3, drive="vinp-only", corner="ff", temp_c=124.8,
+            op_tailp_v=0.23, op_outp1_v=1.14, op_outn1_v=1.15, log_text="",
+        )
+        with unittest.mock.patch.object(cd_run.noise, "_begin_dut_record") as begin:
+            with self.assertRaisesRegex(ValueError, "balanced"):
+                cd_run.noise.write_noise_evidence(result)
+            begin.assert_not_called()
+
     def test_run_noise_uses_inoise_total_directly_without_sqrt2(self):
         fake_log = (
             "v(tailp) = 2.328000e-01\n"
@@ -1915,20 +1939,19 @@ class TestAcNoiseNormalizationAndGrading(unittest.TestCase):
         # Archived tt/27C raw inoise_total = 0.4633452 mV clears both.
         self.assertEqual(cd_run.noise.grade_noise_bounds(4.633452e-4), (True, True))
 
-    def test_write_noise_evidence_grades_before_rounding_and_drops_sqrt2(self):
-        cd_run.set_dut_provenance("extracted")
-        result = cd_run.noise.NoiseResult(
-            differential_rms_v=6.000216e-4,
-            op_tailp_v=0.2328, op_outp1_v=1.142645, op_outn1_v=1.147609,
-            log_text="", corner="ff", temp_c=125.0, onoise_rms_v=1.224311e-3,
-        )
+    def test_cli_default_noise_record_grades_before_rounding_and_drops_sqrt2(self):
         with tempfile.TemporaryDirectory() as scratch:
             runs = Path(scratch)
-            with unittest.mock.patch.object(cd_run.noise, "_begin_dut_record",
+            with unittest.mock.patch.object(cd_run.pdk, "resolve_or_raise", return_value=self.info), \
+                    unittest.mock.patch.object(cd_run._shared, "_run", return_value="inoise_total = 6.000216e-4"), \
+                    unittest.mock.patch.object(cd_run.noise, "_begin_dut_record",
                     return_value=(self.info, "test", "sha", runs / "record.md", runs)), \
-                    unittest.mock.patch.object(cd_run.noise, "_finalize_record") as finish:
-                cd_run.noise.write_noise_evidence(result)
+                    unittest.mock.patch.object(cd_run.noise, "_finalize_record") as finish, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(cd_run.main(["noise", "--dut", "extracted", "--corner", "ff",
+                                              "--temp", "125", "--quiet", "--record"]), 0)
         text = "\n".join(finish.call_args.args[0])
+        self.assertIn("balanced drive", text)
         self.assertIn("DOES NOT yet clear the stretch bound", text)
         self.assertIn("0.600022 mV", text)
         self.assertNotIn("sqrt(2) x", text)
