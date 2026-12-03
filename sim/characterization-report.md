@@ -658,7 +658,7 @@ so the target-spec table's Basis cells can link instead of restating campaign
 history (DR-009). They are context on what the same PDK / supply rail can do at
 an unoptimized sizing, **not** targets this repo inherited, **not** measurements
 of this block, and they appear in no evidence record here. Each bullet names its
-source record (in `sim/comparator-decision/records/` or
+source record (in the [SAR-ADC measurement records](https://github.com/2AMLogic/sky130-sar-adc/tree/9e7c51774cd36c855c99d3c70c8ea084b29c91b1/sim/comparator-decision/records) or
 `spec/decision-records/` of the sky130-sar-adc repository, as of its `main` at
 `9e7c5177`) and states where that record has been superseded there.
 
@@ -675,29 +675,28 @@ source record (in `sim/comparator-decision/records/` or
   sky130-sar-adc's `DR-020-comparator-offset-and-dead-band-spec-rows.md` states
   it does not supersede this record. The **mean is not a systematic-offset
   figure**: DR-020 computes `35.2441 ± 24.2706 mV` (stderr `97.0825/√16`),
-  `1.45` standard errors from zero, "not a detection of a systematic offset",
-  and bounds `|systematic offset| < 0.028 mV` from its decision-referred
-  campaign. Read the 35.24 mV mean only as a sample statistic.
+  `1.45` standard errors from zero. DR-020 separately bounds
+  `|systematic offset| < 0.028 mV` by bisecting the decision boundary on a
+  mismatch-disabled schematic at
+  `tt`/27 °C and `ss`/−40 °C, both at 1.8 V with a 20 ns evaluation window.
+  [SAR-ADC DR-020](https://github.com/2AMLogic/sky130-sar-adc/blob/9e7c51774cd36c855c99d3c70c8ea084b29c91b1/spec/decision-records/DR-020-comparator-offset-and-dead-band-spec-rows.md)
 - **Input-referred noise (row 2 context)** — sky130-sar-adc's
   `DR-004-comparator-topology-and-noise-budget.md`, pre-Amendment-A body: **0.7064
   mV rms** differential (estimated), `tt`, 27 °C, record
   `20260821-072003-433a294`. **Superseded in its owning repo:** record
-  `20260906-064530-eedd532` supersedes it with **0.6808 mV rms** differential
-  (`tt`/27 °C), and DR-004's header says to read Amendment A before acting on
-  the body, which describes a 9-device variant that no longer exists. The
-  post-amendment figure is the one to cite as prior art; 0.7064 mV rms is kept
-  only to explain the history. Same-PDK, same-supply context, not a ported
-  spec value.
+  `20260906-064530-eedd532` reports **0.6808 mV rms** differential at
+  `tt`/27 °C and 1.8 V after Amendment A replaced the 9-device circuit. The
+  AC analysis integrates noise over 1 kHz–1 GHz using a reduced model of the
+  integration phase that omits the cross-coupled latch pairs.
 - **Decision time (row 3 context)** — sky130-sar-adc's pre-Amendment-A `regen`
-  sweep (record `20260821-065653-433a294`, `tt`, 27 °C) measured
-  **0.5325–1.3975 ns** across a 0.5–50 mV differential sweep. **Superseded in
-  its owning repo:** DR-004 records the `regen` re-run against the amended
-  11-device netlist, and its PVT-complete replacement
-  (`20260906-074451-7724af3`) reports binding corner `tt_27c_1.62v` at
-  `Vindiff = +0.5 mV` with decision delay **4.3575 ns** — about 3.1× the
-  1.3975 ns written for the same 0.5 mV point in the superseded sweep. Cite the
-  4.3575 ns binding-corner figure as the prior art; the 0.5325–1.3975 ns range
-  is retained as history only. Same-PDK, same-rail context, not a ported number.
+  sweep (record `20260821-065653-433a294`) measured **0.5325–1.3975 ns**
+  from +50 to +0.5 mV at `tt`/27 °C and 1.80 V. At the same corner, supply
+  and +0.5 mV input, the amended 11-device netlist took **2.3575 ns**,
+  **1.69×** the original 1.3975 ns. Record `20260906-074451-7724af3` varied process,
+  temperature and supply one at a time. Its **4.3575 ns** maximum applies only
+  to those nine sampled PVT points and occurred at `tt`/27 °C, **1.62 V**,
+  +0.5 mV. The amended sweep ended at +10 mV, below this block's +50 mV
+  grading point.
 
 ---
 
