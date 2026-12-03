@@ -1001,9 +1001,9 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
     writers describe what the run itself covered, keep the ratification
     state -- which `TestRatificationProseMatchesReadmeTable` cross-checks
     against the README table -- and point at the characterization and
-    sign-off reports for aggregate results. `STALE_CLAIM_RE` keeps those
-    project-status claims out of every live module the way
-    `RETIRED_CLAIM_RE` keeps out the #284 one."""
+    sign-off reports for aggregate results. The source scan catches the
+    retired power and sign-off phrases throughout the live modules.
+    The subset-corner record checks also flag generic grading terms."""
 
     RETIRED_CLAIM_RE = re.compile(
         r"blocked on (the top-level README )?target-spec"
@@ -1011,11 +1011,14 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
         r"|blocked\s+on.{0,120}?ratification"
     )
 
-    STALE_CLAIM_RE = re.compile(
+    SOURCE_STALE_CLAIM_RE = re.compile(
         r"no measurement"
         r"|not being gradeable"
         r"|issue #188"
-        r"|still incomplete"
+    )
+    STALE_CLAIM_RE = re.compile(
+        SOURCE_STALE_CLAIM_RE.pattern
+        + r"|still incomplete"
         r"|remains? open work"
         r"|what remains open"
         r"|declared gaps?"
@@ -1086,16 +1089,17 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
             self.assertIn(report, text)
 
     def test_stale_claim_regex_bites_on_the_retired_wording(self):
-        """Negative control for the scan below: `STALE_CLAIM_RE` matches
-        both the pre-#486 wording and the unguarded project-wide completion
-        claims ("still incomplete", "remains open work", "declared gaps"),
-        so a green `test_no_live_module_reintroduces_the_stale_claims`
-        cannot be a regex that matches nothing."""
         for retired in (
             "Supply/power coverage (the one DRAFT/OPEN row -- no ratified "
             "bound and no measurement yet)",
             "T1 sign-off item 5 (full corner verification vs a ratified "
-            "spec) not being gradeable yet (issue #188; see issue #3 item 5)",
+            "spec) not being gradeable yet",
+            "issue #188",
+        ):
+            self.assertRegex(retired, self.SOURCE_STALE_CLAIM_RE)
+            self.assertRegex(retired, self.STALE_CLAIM_RE)
+
+        for retired in (
             "a full ratified PVT corner sweep and Monte Carlo campaign "
             "remain open work",
             "it is not the full ratified PVT matrix, which remains open work",
@@ -1105,17 +1109,33 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
             "incomplete",
             "that item's grade and its declared gaps are in "
             "`manifests/t1-signoff-report.json`",
+            "partial_coverage",
+            "unmet",
         ):
             self.assertRegex(retired, self.STALE_CLAIM_RE)
+            self.assertNotRegex(retired, self.SOURCE_STALE_CLAIM_RE)
+
+    def _assert_no_stale_source_claims(self, path):
+        for text in self._string_constants(path):
+            self.assertNotRegex(
+                text, self.SOURCE_STALE_CLAIM_RE,
+                msg=f"{path.name} re-asserts a stale power / sign-off "
+                    f"claim (issue #486): {text!r}",
+            )
 
     def test_no_live_module_reintroduces_the_stale_claims(self):
         for path in sorted((SIM_DIR / "comparator-decision").glob("*.py")):
-            for text in self._string_constants(path):
-                self.assertNotRegex(
-                    text, self.STALE_CLAIM_RE,
-                    msg=f"{path.name} re-asserts a stale power / sign-off "
-                        f"claim (issue #486): {text!r}",
-                )
+            self._assert_no_stale_source_claims(path)
+
+    def test_source_scan_allows_unmet_thresholds_in_a_docstring(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "regen.py"
+            path.write_text(
+                'def _classify_decision():\n'
+                '    """Return None when both crossing thresholds are unmet."""\n',
+                encoding="utf-8",
+            )
+            self._assert_no_stale_source_claims(path)
 
     def test_reset_keeps_its_own_justification_and_restates_the_reason(self):
         texts = self._string_constants(
@@ -1219,6 +1239,14 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
         self.assertIn(guard.FULL_CORNER_POINTER, line)
         for report in guard.LIVE_REPORTS:
             self.assertIn(report, line)
+
+    def test_record_line_rejects_unmet_grading_claim(self):
+        line = self._corner_matrix_line(self._render(
+            cd_run.reset, cd_run.reset.write_reset_evidence,
+            self._reset_points()))
+        with self.assertRaisesRegex(AssertionError, "Regex matched: 'unmet'"):
+            self._assert_rationale_without_stale_claims(
+                line + " Full-corner verification is unmet.")
 
     def test_offset_bisect_record_names_its_point(self):
         result = cd_run.offset.OffsetBisectResult(
