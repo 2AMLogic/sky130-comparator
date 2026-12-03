@@ -2,6 +2,11 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-03
+
+- **PR #120**: chore(sim): remove dead ratified_oat_grid and unused measure.py surface
+- **Issue #70** (closed): Remove port-ahead dead harness code: run_klt_yield(), ratified_oat_grid(), PROCESS_CORNERS
+
 ### 2026-10-02
 
 - **PR #119**: feat: classify decision polarity and bisect decision-referred offset
