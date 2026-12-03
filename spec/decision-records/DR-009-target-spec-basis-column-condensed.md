@@ -139,15 +139,22 @@ decision record for this change.
   `sim/selftest.sh --quick` and `scripts/check-integrator-view.py gate` pass on
   the condensation commit. But condensing moves campaign results into
   `sim/characterization-report.md`, whose bytes the freshness pin in
-  `sim/characterization-envelope.json` covers; `evidence/item10.json`'s
-  repo-hygiene attestation covers `README.md` and `spec/README.md`, and its
-  inventory re-runs the envelope-freshness audit as one of its checks.
-  Editing the report therefore requires re-pinning both in the same change
-  (`python3 scripts/characterization-envelope.py --update`, then
-  `klt signoff --attest 10 --inventory attest/item10.json -o evidence/item10.json`,
-  per `manifests/README.md`), and editing `README.md` or `spec/README.md`
-  requires re-attesting item 10 — the recurring maintenance cost this
-  record's convention imposes on every future campaign.
+  `sim/characterization-envelope.json` covers. The recurring maintenance cost
+  this record's convention imposes depends on the file edited:
+  - **Report-only edit**: refresh the characterization envelope with
+    `python3 scripts/characterization-envelope.py --update`, then check item 10.
+    `evidence/item10.json` hashes `README.md`, `LICENSE`, `spec/README.md` and
+    `.github/workflows/t1-signoff.yml` and records the exit status of its
+    inventory's envelope-freshness command; it does not hash the report, so a
+    report-only change needs no new attestation as long as that check still
+    passes. A prior report-only correction (`e0ee6828`) changed only the
+    report and the envelope.
+  - **Edit to `README.md` or `spec/README.md`**: re-attest item 10 with
+    `klt signoff --attest 10 --inventory attest/item10.json -o evidence/item10.json`
+    (per `manifests/README.md`), because those files' hashes are in the
+    attestation.
+  - **Both** (as in this change, which edits the report and the README): refresh
+    the envelope first, then re-attest item 10.
 - **Ratification path**: merging this record's PR ratifies the condensation
   per the standing two-key mechanism; the record is filed **proposed** so the
   hold applies by construction.
