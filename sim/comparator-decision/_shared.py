@@ -597,9 +597,9 @@ SCHEMATIC_BASELINES: dict[tuple[str, str, float], Baseline] = {
         "same-seed negative control stdev exactly 0",
     ),
     ("noise", "tt", 27.0): Baseline(
-        "20261121-033551-4d73da9", "differential input-referred noise",
-        0.5704, "mV rms", "loop-broken AC sub-model of the DR-004 preamp, "
-        "1 kHz-1 GHz",
+        "20261203-211254-a4c07c57", "differential input-referred noise",
+        0.4034, "mV rms", "loop-broken AC sub-model of the DR-004 preamp, "
+        "balanced +1/2/-1/2 differential drive, 1 kHz-1 GHz (issue #503)",
     ),
     ("noise-tran", "tt", 27.0): Baseline(
         "20261121-091933-4d73da9",
