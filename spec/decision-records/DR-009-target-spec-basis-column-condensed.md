@@ -80,6 +80,12 @@ stated only as arithmetic in the prose (margin ratios, percentage breaches,
 ratio spans over stored raws) were not carried cell-by-cell: each is
 re-derivable from raw figures the records and the report already commit.
 
+A search for figures cannot establish whether the method qualifiers survived.
+For noise, the Basis cell and report §2 also carry the bandwidth distinction
+from [DR-005, Decision item 3](DR-005-full-corner-campaign.md#decision).
+It explains how the regeneration-inclusive decision can see a smaller noise
+σ than the band-integrated AC lower bound.
+
 From this record on, Basis cells stay at method + links: new campaign results
 land in `sim/characterization-report.md` (and, when a disposition changes, in
 a decision record) and are **not** appended to the table's cells.
@@ -112,7 +118,7 @@ decision record for this change.
 ## Consequences
 
 - **Diff-reviewable table**: the four rows shrink from ~40 KB of single-line
-  prose to four ≤ 1.6 KB cells (`README.md` 53073 → 16985 bytes), so the next
+  prose to four ≤ 1.6 KB cells (`README.md` 53073 → 16934 bytes), so the next
   disposition change is reviewable at the diff level.
 - **The stale-repair failure mode (#148/#130 class) loses its substrate**: a
   figure can no longer drift in two places, because the cells no longer carry

@@ -277,6 +277,14 @@ report carries. DR-012 lists it among the movements past stated tolerance.
 - **Bounds**: target ≤ 1.0 mV rms differential, stretch ≤ 0.6 mV rms differential. **Unchanged** — DR-006 and its Amendment 1 both changed the disposition of the *claim*, not the numbers.
 - **Two methods, deliberately**: `run.py noise` is an AC `.noise` analysis on a loop-broken sub-model and is a **lower bound by construction** (it excludes the regeneration phase's own noise). `run.py noise-tran` is the regeneration-inclusive transient-noise Monte Carlo (ngspice has no device-noise transient, so noise is injected as equivalent sources and propagated through the real clocked evaluate trajectory).
 
+The AC result integrates the preamp's input-referred noise from 1 kHz to
+1 GHz. The transient pick-off measures the noise that reaches the decision
+through the clocked circuit's own bandwidth. Thus the decision-referred σ
+can be smaller even though the transient model includes the latch's noise.
+The AC lower bound applies to the band-integrated quantity. [DR-005,
+Decision item 3](../spec/decision-records/DR-005-full-corner-campaign.md#decision)
+explains the difference in bandwidth.
+
 ### AC loop-broken lower bound — all seven graded corners post-layout
 
 | Corner | Schematic (AC) | Post-layout (AC) | Ratio | vs. ≤ 1.0 mV target | vs. ≤ 0.6 mV stretch | Post-layout record |
