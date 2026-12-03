@@ -66,12 +66,14 @@ the [measurement runner](comparator-decision/run.py).
 **The re-qualification campaign changed three things at once on the extracted
 side** — geometry (0.42 µm → 0.35 µm resistors, issue #123), extraction pins
 (klt 0.6.0/0.30.10 → 0.8.0/0.30.12) and the PDK/ngspice environment — so the
-old→new post-layout movement is the bundle, not any one term. The schematic
-side isolates the environment change alone, and there it is almost exactly
-reproduced: every deterministic schematic figure in that campaign
-(`regen` times, `kickback` peaks, the `noise` AC estimate, the `reset`
-currents) came out **identical to its superseded predecessor at displayed
-precision**, while the mismatch-sampling rows (`offset`) moved — see row 1.
+old→new post-layout movement is the bundle, not any one term. On the schematic,
+only the PDK and simulator changed. Regeneration times at +50 mV, kickback
+peaks, AC noise estimates and reset currents matched at the displayed
+precision. At `tt`/27 °C the mismatch-disabled schematic bisection midpoint
+moved from −0.0391 to +0.0391 mV. The brackets meet at zero, and the
+0.0782 mV difference is within the 0.1 mV bisection tolerance.
+[Superseded bisection](comparator-decision/records/20261002-000502-e2b808c.md) ·
+[Re-qualified bisection](comparator-decision/records/20261121-080004-4d73da9.md)
 
 **Graded PVT corner set** (the seven `--dut extracted` rows below use it):
 `tt`/27 °C, `ss`/−40 °C, `ff`/125 °C, `sf`/−40 °C, `sf`/125 °C, `fs`/−40 °C,
@@ -271,8 +273,11 @@ layout-only shift. DR-012 records the movement past the stated tolerance.
   noise sources at the two inputs and steering-pair/tail noise at the two
   latch steering gates. Each input uses the unscaled AC rms as its source
   amplitude. The two independent injections therefore have a combined
-  differential rms of √2 times that value. The published pick-off uses those
-  amplitudes. Correcting an AC column alone cannot rescale the pick-off. The clocked circuit regenerates with these sources. The model
+  differential rms of √2 times that value. The latch AC deck drives one
+  steering gate with the other at AC ground and refers differential output
+  noise to the driven gate. The transient runner uses that full gate-referred
+  rms as the target for each of two independent steering-gate sources.
+  The clocked circuit regenerates with both the input and gate sources. The model
   omits the cross-coupled PMOS pair’s own noise during regeneration and the
   reset PMOS noise during evaluate.
 
@@ -415,9 +420,14 @@ DR-006's disposition and its Amendment 1, restated against the current records:
    first one; the campaign re-minted it at `f6eeac7`). The current record,
    `sim/comparator-decision/records/20261122-123628-a22c816.md`, measures
    a fixed-time input-referred σ of **0.1951 mV rms**, which clears the target
-   by **5.13×**. At the 95th bootstrap percentile (0.2378 mV), the margin is
-   **4.21×** for sampling uncertainty in the injected sources alone. Both statistics
-   omit the regenerative and reset PMOS noise. The earlier
+   by **5.13×** with the recorded injections. Each independent steering-gate
+   source targets the full 0.3933 mV rms from the single-drive latch AC deck
+   (0.3917 mV rms per gate in calibration). The target differential drive
+   across the two gate sources is therefore √2 × 0.3933 = **0.5562 mV rms**.
+   An input-referred pick-off under a different normalization would require
+   a new transient run. At the 95th bootstrap percentile (0.2378 mV), the
+   margin is **4.21×** for sampling uncertainty in the injected sources alone.
+   Both statistics omit the regenerative and reset PMOS noise. The earlier
    headroom comparison gave 0.9573 mV rms by adding 0.9372 and 0.1951 mV in
    quadrature. The two estimates share modeled preamp noise and the per-side
    normalization assumption, so that sum cannot serve as an independent check.
@@ -860,6 +870,7 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261122-123620-a22c816.md` | 1 | `offset` N=16 **`ff_mm`/27 °C, post-layout** — corrected reissue; largest recorded zero-intercept sample estimate (7.5607 mV 3σ) and largest observed extracted/schematic σ ratio (1.232×) |
 | `sim/comparator-decision/records/20261122-123621-a22c816.md` | 1 | `offset` N=16 **`sf_mm`/27 °C, post-layout** — corrected reissue |
 | `sim/comparator-decision/records/20261122-123622-a22c816.md` | 1 | `offset` N=16 **`fs_mm`/27 °C, post-layout** — corrected reissue; carries the largest systematic term (0.6622 mV) |
+| `sim/comparator-decision/records/20261002-000502-e2b808c.md` | 1 | Superseded `offset-bisect` at schematic `tt`/27 °C, midpoint −0.0391 mV |
 | `sim/comparator-decision/records/20261121-080004-4d73da9.md` | 1 | `offset-bisect` `tt`/27 °C, schematic — decision flip +0.0391 mV (the DR-007 / #66 counterfactual) |
 | `sim/comparator-decision/records/20261121-080454-4d73da9.md` | 1 | `offset-bisect` `ss`/−40 °C, schematic — no single flip; non-decision band [−0.8203, +0.8203] mV |
 | `sim/comparator-decision/records/20261122-123623-a22c816.md` | 1 | `offset-bisect` `tt`/27 °C, post-layout — decision flip −0.0391 mV |
