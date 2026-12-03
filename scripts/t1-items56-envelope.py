@@ -460,7 +460,7 @@ def _emit_yield_inputs() -> dict[str, str]:
 def _fit_gain_from_calib_report(report: dict) -> float:
     """Zero-intercept least squares of pkdiff_mv over vindiff_mv, from the
     calibration report's per-corner values -- the same fit run.py offset
-    applies to its 4-point sweep."""
+    applies to its configured sweep."""
     xs: list[float] = []
     ys: list[float] = []
     for corner in report.get("corners", []):
@@ -471,9 +471,12 @@ def _fit_gain_from_calib_report(report: dict) -> float:
             if m.get("name") == "pkdiff_mv" and isinstance(m.get("value"), (int, float)):
                 xs.append(float(params["vind_diff_mv"]))
                 ys.append(float(m["value"]))
-    if len(xs) != 4:
+    expected = sorted(offset.VINDIFF_GAIN_CAL_MV)
+    measured = sorted(xs)
+    if measured != expected:
         raise SystemExit(
-            f"calibration report does not carry 4 pkdiff_mv values (found {len(xs)})"
+            "pkdiff_mv measurements do not match the configured sweep: "
+            f"expected vind_diff_mv {expected}, found {measured}"
         )
     denom = sum(x * x for x in xs)
     if denom <= 0:

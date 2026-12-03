@@ -82,6 +82,35 @@ class Tests(unittest.TestCase):
             with unittest.mock.patch.object(env.offset, "PICKOFF_NS", 0.5):
                 self.assertEqual(env.offset._pickoff_value(csv_path), 2.0)
 
+    def test_gain_fit_requires_the_configured_sweep_in_any_order(self):
+        with tempfile.TemporaryDirectory() as d, \
+             unittest.mock.patch.object(env, "KLT_T1_DIR", Path(d)), \
+             unittest.mock.patch.object(env.offset, "VINDIFF_GAIN_CAL_MV", [1, 2, 5]):
+            report_path = Path(d) / "report.json"
+            write_args = ["--write", "--update", "--calib-report", str(report_path)]
+
+            def write_report(points):
+                report_path.write_text(json.dumps({"corners": [
+                    {"params": {"vind_diff_mv": x},
+                     "measurements": [{"name": "pkdiff_mv", "value": y}]}
+                    for x, y in points
+                ]}))
+
+            points = [(5, 31), (1, 5), (2, 10)]
+            write_report(points)
+            self.assertEqual(env.main(write_args), 0)
+            self.assertEqual(env._recorded_gain(Path(d)), 6.0)
+
+            for stale in (
+                points + [(10, 60)],
+                [(1, 5), (2, 10), (10, 60)],
+                [(1, 5), (2, 10), (2, 10)],
+            ):
+                with self.subTest(stale=stale):
+                    write_report(stale)
+                    with self.assertRaisesRegex(SystemExit, "configured sweep"):
+                        env.main(write_args)
+
 
 if __name__ == "__main__":
     unittest.main()
