@@ -79,6 +79,16 @@ VINDIFF_GAIN_CAL_MV = [1, 2, 5, 10]
 PICKOFF_TSTOP_NS = RESET_NS + RESET_TR_NS + 2.5
 
 
+def pickoff_time_ns() -> float:
+    """The absolute pick-off time on a pick-off deck's time axis (ns):
+    PICKOFF_NS after the evaluate edge. The one definition every reader of
+    the pick-off statistic shares -- this module's waveform reader
+    (`_pickoff_value`, nearest sample) and the klt-t1 requests' interpolated
+    `.meas FIND ... AT=` cards (scripts/t1-items56-envelope.py) -- so moving
+    the delay moves both."""
+    return RESET_NS + RESET_TR_NS + PICKOFF_NS
+
+
 def _pickoff_deck(
     info: pdk.PdkInfo, corner: str, temp_c: float, vindiff_mv: float,
     log_name: str, rndseed: int | None = None,
@@ -109,7 +119,7 @@ def _pickoff_deck(
 
 def _pickoff_value(csv_path: Path) -> float:
     t, outp, outn = toolchain.read_wrdata_csv(csv_path, 2)
-    target = (RESET_NS + RESET_TR_NS + PICKOFF_NS) * 1e-9
+    target = pickoff_time_ns() * 1e-9
     idx = min(range(len(t)), key=lambda i: abs(t[i] - target))
     return outp[idx] - outn[idx]
 
