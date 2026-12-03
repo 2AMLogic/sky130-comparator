@@ -27,11 +27,14 @@ What it emits, and why each piece is the shape it is:
   row id in `measurements[].spec_row`, so `klt signoff` derives (not merely
   asserts) each row's coverage from the envelope itself.
 * **The offset calibration request** re-derives the pick-off gain the same
-  way `run.py offset` does (a 4-point ideal-device vindiff sweep at the
-  plain `tt` corner, zero-intercept least squares) through `corners.params`,
-  and `--write --calib-report` bakes the fitted gain into the Monte Carlo
-  requests' measurement card, so the MC samples are input-referred mV using
-  a constant the campaign itself measured.
+  way `run.py offset` does (the driver's own ideal-device vindiff sweep at
+  the plain `tt` corner, zero-intercept least squares) through
+  `corners.params`, and `--write --calib-report` bakes the fitted gain into
+  the Monte Carlo requests' measurement card, so the MC samples are
+  input-referred mV using a constant the campaign itself measured. The
+  sweep, the transient stop and the pick-off time of every offset request
+  are the driver's (`offset.VINDIFF_GAIN_CAL_MV`, `PICKOFF_TSTOP_NS`,
+  `pickoff_time_ns`), never spelled here.
 * **The Monte Carlo requests** reproduce the committed campaigns'
   convention (`_mm` corner, seed 1, sequential per-draw seeds, N=200) with
   `monte_carlo.vary: "mismatch"`, plus a known-bad leg
@@ -315,7 +318,7 @@ def _offset_mc_request(corner: str, meas: dict, seed: int, mismatch_scale=None) 
         "bodies/offset-pickoff-body.spice",
         {"corners": {"process": [corner], "temperature_c": [MC_TEMP_C]},
          "monte_carlo": monte_carlo},
-        analysis={"kind": "tran", "args": "0.002n 7.6n"},
+        analysis={"kind": "tran", "args": f"0.002n {offset.PICKOFF_TSTOP_NS}n"},
         measurements=[meas],
         options={"timeout_s": 300, "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
     )
@@ -393,7 +396,14 @@ def _emit_requests(gain_v_per_v: float | None) -> dict[str, str]:
     )
 
     # -- item 6: offset calibration -----------------------------------------
-    calib_points = [1.0, 2.0, 5.0, 10.0]
+    # The sweep, the transient stop and the pick-off time all come from the
+    # offset driver, so a change there moves every request that reads the
+    # pick-off statistic. Each reader keeps its own sampling method: these
+    # cards interpolate (`FIND ... AT=`), where the driver's Python waveform
+    # reader takes the nearest sample (klt-t1/README.md).
+    calib_points = [float(v) for v in offset.VINDIFF_GAIN_CAL_MV]
+    tstop = f"0.002n {offset.PICKOFF_TSTOP_NS}n"
+    pickoff_at = f"AT={offset.pickoff_time_ns()}n"
     requests["offset-calib-request.json"] = _request(
         "bodies/offset-pickoff-body.spice",
         {"corners": {
@@ -401,11 +411,11 @@ def _emit_requests(gain_v_per_v: float | None) -> dict[str, str]:
             "temperature_c": [MC_TEMP_C],
             "params": {"vind_diff_mv": calib_points},
         }},
-        analysis={"kind": "tran", "args": "0.002n 7.6n"},
+        analysis={"kind": "tran", "args": tstop},
         measurements=[
             {
                 "name": "pkdiff_mv", "unit": "mV",
-                "spice": ".meas tran pkdiff_mv FIND par('(v(OUTP) - v(OUTN))*1000') AT=5.75n",
+                "spice": f".meas tran pkdiff_mv FIND par('(v(OUTP) - v(OUTN))*1000') {pickoff_at}",
             },
         ],
         options={"timeout_s": 300, "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
@@ -416,7 +426,7 @@ def _emit_requests(gain_v_per_v: float | None) -> dict[str, str]:
         meas = {
             "name": "vos_ir_mv", "unit": "mV",
             "spec_row": ROW_OFFSET,
-            "spice": f".meas tran vos_ir_mv FIND par('(v(OUTP) - v(OUTN))*1000/{gain_txt}') AT=5.75n",
+            "spice": f".meas tran vos_ir_mv FIND par('(v(OUTP) - v(OUTN))*1000/{gain_txt}') {pickoff_at}",
         }
         for corner in MC_CORNERS:
             requests[f"offset-mc-{corner}-request.json"] = _offset_mc_request(
