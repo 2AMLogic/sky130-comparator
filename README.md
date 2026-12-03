@@ -129,13 +129,15 @@ klt/klayout builds — up to 2.30× apart on this block.
 post-layout figure named above has since been re-measured on the current
 pins — open_pdks `f6eeac7`, ngspice-47, the 0.35 µm layout extracted under
 klt 0.8.0 / klayout 0.30.12 — and the Basis cells below link to the
-re-qualified figures. The schematic deterministic figures reproduced
-exactly; the schematic offset σ moved ~30 % (the re-pinned PDK's mismatch
-models); the extracted kickback peak *improved* 13–15 % at every corner.
-No ratified bound, tolerance or status changes; the old/new comparison is
-[DR-012](spec/decision-records/DR-012-requalification.md) and the current
-aggregated view is
-[`sim/characterization-report.md`](sim/characterization-report.md).
+re-qualified figures. The deterministic schematic results reproduced at the
+reported precision. Schematic offset σ rose 27.8–31.3 % across five mismatch
+corners at N=16. At N=200 it rose 6.1 % at `tt_mm` and 6.4 % at `ss_mm`.
+The PDK and ngspice changed together, so the cause of the shift is unresolved.
+Extracted kickback peaks fell 13–15 % across the seven graded corners.
+DR-012 compares the campaigns under the existing bounds, tolerances and
+status decisions. The report collects the current measurements.
+[DR-012](spec/decision-records/DR-012-requalification.md) ·
+[Characterization report](sim/characterization-report.md)
 
 | Parameter | Status | Target | Stretch | Basis |
 |---|---|---|---|---|

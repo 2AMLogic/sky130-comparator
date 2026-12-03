@@ -137,7 +137,9 @@ at `ss_mm`.
 | `tt_mm` | 2.3197 | [2.0918, 2.5476] | 6.9592 | `sim/comparator-decision/records/20261121-082755-4d73da9.md` |
 | `ss_mm` | 2.3782 | [2.1446, 2.6119] | 7.1346 | `sim/comparator-decision/records/20261121-085613-4d73da9.md` |
 
-The re-qualified schematic σ estimates agree within 1 % at both corners.
+At N=200, re-qualification raised schematic σ from 2.1854 to 2.3197 mV at
+`tt_mm` (+6.1 %) and from 2.2353 to 2.3782 mV at `ss_mm` (+6.4 %).
+On the current pins the N=16 and N=200 estimates agree within 1 % at both corners.
 At `tt_mm` the N=16 estimate is 0.7 % below the N=200 estimate (2.3027 vs
 2.3197 mV). At `ss_mm` it is 0.8 % above (2.3962 vs 2.3782 mV). At each
 corner the smaller run uses the first 16 circuit seeds of the 200-draw run.
@@ -329,46 +331,49 @@ bootstrap interval. The measurement records label those endpoints “95% CI”.
 | `tt`/27 °C | schematic | 0.1457 | [0.1322, 0.1585] | 128 | 0.1401 mV — agrees | `sim/comparator-decision/records/20261121-091933-4d73da9.md` |
 | `ss`/−40 °C | schematic | 0.1292 | [0.1144, 0.1416] | 128 | not measurable (every pair degenerate — 128 unresolved decisions at each amplitude, 256 in total) | `sim/comparator-decision/records/20261121-094511-4d73da9.md` |
 | `ff`/125 °C | schematic | 0.1554 | [0.1410, 0.1688] | 128 | 0.1693 mV — agrees | `sim/comparator-decision/records/20261121-100659-4d73da9.md` |
-| `tt`/27 °C | **post-layout** | **0.1420** | [0.1231, 0.1596] | 64 | 0.2496 mV — **disagrees** (1.8×; 4 seeds/point) | `sim/comparator-decision/records/20261122-123625-a22c816.md` |
-| **`fs`/125 °C** | **post-layout** | **0.1951** | [0.1455, 0.2378] | 32 | 0.2409 mV — coarse agreement (1.2×) | `sim/comparator-decision/records/20261122-123628-a22c816.md` |
+| `tt`/27 °C | **post-layout** | **0.1420** | [0.1231, 0.1596] | 64 | 0.2496 mV (1.8× pick-off, 16 seeds per sign per overdrive) | `sim/comparator-decision/records/20261122-123625-a22c816.md` |
+| **`fs`/125 °C** | **post-layout** | **0.1951** | [0.1455, 0.2378] | 32 | 0.2409 mV (1.2× pick-off) | `sim/comparator-decision/records/20261122-123628-a22c816.md` |
 | **`ss`/−40 °C** | **post-layout** | **0.1051** | [0.0766, 0.1252] | 32 | not measurable (every pair degenerate — 0/4 positive decisions at both signs, 0 unresolved: all 16 negative) | `sim/comparator-decision/records/20261122-123626-a22c816.md` |
-| **`ff`/125 °C** | **post-layout** | **0.1560** | [0.1205, 0.1810] | 32 | 0.3672 mV — **disagrees** (2.4×) | `sim/comparator-decision/records/20261122-123627-a22c816.md` |
+| **`ff`/125 °C** | **post-layout** | **0.1560** | [0.1205, 0.1810] | 32 | 0.3672 mV (2.4× pick-off) | `sim/comparator-decision/records/20261122-123627-a22c816.md` |
 | **`sf`/−40 °C** | **post-layout** | **0.1013** | [0.0797, 0.1166] | 32 | not measurable (4/4 positive at both signs for each of two amplitudes, 0 unresolved, all 16 positive) | `sim/comparator-decision/records/20261122-123629-a22c816.md` |
-| **`sf`/125 °C** | **post-layout** | **0.1852** | [0.1376, 0.2219] | 32 | 0.1244 mV — **disagrees** (0.67×) | `sim/comparator-decision/records/20261122-123630-a22c816.md` |
-| **`fs`/−40 °C** | **post-layout** | **0.1119** | [0.0848, 0.1314] | 32 | 0.5266 mV — **disagrees** (4.7×) | `sim/comparator-decision/records/20261122-123631-a22c816.md` |
+| **`sf`/125 °C** | **post-layout** | **0.1852** | [0.1376, 0.2219] | 32 | 0.1244 mV (0.67× pick-off) | `sim/comparator-decision/records/20261122-123630-a22c816.md` |
+| **`fs`/−40 °C** | **post-layout** | **0.1119** | [0.0848, 0.1314] | 32 | 0.5266 mV (4.7× pick-off) | `sim/comparator-decision/records/20261122-123631-a22c816.md` |
 
 All seven graded corners carry a post-layout `noise-tran` record, as before.
-The re-qualification moved this row's figures more than any other: two
-post-layout values fell **below their superseded records’ 5th percentiles**
-(`fs`/125 °C 0.2540 → 0.1951 mV, old CI lower bound 0.1961; `ff`/125 °C
-0.1956 → 0.1560 mV, old CI lower bound 0.1606), the two `sf` corners rose
-9–10 % (`sf`/−40 °C 0.0929 → 0.1013 mV, +9.0 %; `sf`/125 °C 0.1682 →
-0.1852 mV, +10.1 %; the other cold skew, `fs`/−40 °C, rose 3.2 %), and the
-schematic figures at `tt`/27 °C and `ss`/−40 °C moved 6–7 % upward
-(`tt`/27 °C 0.1362 → 0.1457 mV, +7.0 %; `ss`/−40 °C 0.1213 → 0.1292 mV,
-+6.5 %; one schematic figure, `ff`/125 °C 0.1754 → 0.1554 mV, also fell
-past its old CI).
-DR-012 lists each. The pick-off statistic (a) remains the primary figure in
-every record; the cross-check column (b) is stated at its own face below.
+Two re-qualified extracted pick-off estimates fell below their predecessors’
+5th bootstrap percentiles. At the closure corner, `fs`/125 °C, the estimate
+fell 23.2 % (0.2540 → 0.1951 mV, previous 5th percentile 0.1961 mV).
+At `ff`/125 °C it fell from 0.1956 to 0.1560 mV (previous 5th percentile
+0.1606 mV). The pick-off rose at `sf`/−40 °C (0.0929 → 0.1013 mV, +9.0 %),
+`sf`/125 °C (0.1682 → 0.1852 mV, +10.1 %) and `fs`/−40 °C (+3.2 %).
+The schematic pick-off rose at `tt`/27 °C (0.1362 → 0.1457 mV, +7.0 %)
+and `ss`/−40 °C (0.1213 → 0.1292 mV, +6.5 %). At `ff`/125 °C it fell
+from 0.1754 to 0.1554 mV, below its previous 5th percentile.
 
-**The cross-check no longer corroborates the pick-off at the extracted
-corners, and this report does not smooth that over.** The superseded
-generation's extracted cross-checks either agreed with (a) (`tt`/27 °C,
-`ff`/125 °C within 11 %) or were degenerate for a stated reason. The
-re-qualified records' measurable cross-checks disagree with (a) by factors of
-0.67×–4.7× at four of five corners, and only `fs`/125 °C (1.2×) is anywhere
-near (a). The resolution is in the statistic's own construction: (b) is
-estimated from 4 seeds per sign per point, where a single additional decision
-flip moves the pair sigma by tens of percent — its resolution is far coarser
-than (a)'s CI, and at `fs`/−40 °C the 0.5266 mV figure rests on a 1/4-vs-0/4
-split. At extracted `ss`/−40 °C all 16 trials decided negative, consistent
-with the measured +1.8750 to +1.9531 mV decision bracket. The schematic run
-at that corner left all 256 decisions unresolved. At extracted `sf`/−40 °C,
-both signs at both amplitudes gave 4/4 positive decisions, for 16 positive
-and zero unresolved. There is no decision-boundary bisection at this corner
-to establish the cause. At four seeds per sign and amplitude the final
-decisions do not independently corroborate the fixed-time pick-off across
-corners. A larger cross-check remains open.
+**Final decisions on the superseded layout.** Follow the two `Supersedes`
+links from each extracted record in the table to the original campaign.
+At [`tt`/27 °C](comparator-decision/records/20260925-214740-81f594b.md),
+both amplitudes yielded 0/16 positive decisions at each sign, with zero
+unresolved trials. All 64 decisions were negative, so the run yielded no
+decision σ. Only [`ff`/125 °C](comparator-decision/records/20260926-102605-b64004b.md)
+yielded a numerical decision σ (0.2175 mV, compared with 0.1956 mV from the pick-off).
+
+**Final decisions on the current layout.** At `tt`/27 °C the 64-seed
+fixed-time pick-off gave 0.1420 mV. The decision cross-check used 16 seeds
+per sign per overdrive. At ±0.1065 mV the positive-decision counts were
+14/16 and 10/16 (+ and − respectively). At ±0.2129 mV they were 14/16 and
+4/16. The decision estimate was 0.2496 mV. The cause of the difference
+between the two estimates is unresolved.
+
+The other six extracted corners used four decision seeds per sign per
+overdrive, so one flip changes the observed fraction by 1/4. At `fs`/−40 °C
+the 0.5266 mV decision estimate rests on a 1/4 versus 0/4 split.
+At `ss`/−40 °C all 16 trials decided negative, consistent with the measured
++1.8750 to +1.9531 mV decision bracket. The schematic run at that corner left
+all 256 decisions unresolved. At extracted `sf`/−40 °C all 16 trials decided
+positive. The cause is unresolved because there is no decision-boundary
+bisection at that corner. Across the five corners with measurable decision σ,
+the decision-to-pick-off ratios span 0.67×–4.7×.
 
 **Extracted-to-schematic pick-off σ ratios.** The observed ratios are 0.974×
 at `tt`/27 °C, 0.814× at `ss`/−40 °C and 1.004× at `ff`/125 °C. Both σ
@@ -526,13 +531,10 @@ Schematic-level records, in the same corner order:
 `sim/comparator-decision/records/20261121-034044-4d73da9.md`,
 `sim/comparator-decision/records/20261121-034103-4d73da9.md`.
 
-As with `regen`, the schematic column reproduces the superseded figures
-exactly. The post-layout column **improved 13–15 % at every corner** — the
-0.35 µm resistor re-draw plus the klt 0.8.0/`f6eeac7` extraction/pin bundle
-reduced the extracted kickback peak at every corner of the graded set (e.g.
-`sf`/−40 °C 3.1989 → 2.7204 mV, `tt`/27 °C 2.6767 → 2.2931 mV). This is the
-largest deterministic movement of the campaign and DR-012's headline
-improvement.
+The schematic peaks reproduce the superseded figures at the displayed precision.
+With the 0.35 µm resistor layout and re-qualified toolchain, the extracted
+peaks fell 13–15 % across all seven corners. At `sf`/−40 °C the peak fell from
+3.1989 to 2.7204 mV, and at `tt`/27 °C it fell from 2.6767 to 2.2931 mV.
 
 ### Verdict and caveats
 
@@ -701,7 +703,7 @@ The record IDs below refer to the [SAR-ADC measurement archive at
 | `noise` (AC) | 2 | **7 of 7** graded corners | 3 paired schematic measurements (`tt`/27 °C, `ss`/−40 °C and `ff`/125 °C). The four `sf` and `fs` corners have extracted AC data only |
 | `offset` | 1 | **5 of 5** `_mm` corners (all at 27 °C; the four non-`tt_mm` ones by [#80](https://github.com/2AMLogic/sky130-comparator/issues/80)) | none at N=16; no post-layout large-N campaign, and at N=16 the 2.3 % post-layout corner spread is unresolved inside an 18.3 % relative SE |
 | `offset-bisect` | 1 (systematic term) | 2 corners (`tt`/27 °C, `ss`/−40 °C), both provenances — proposed DR-007 companion row | not a PVT sweep; the other five graded corners carry no decision-referred offset |
-| `noise-tran` | 2 | **7 of 7** graded corners | none at the coverage level. Only three of the seven (`tt`/27 °C, `ss`/−40 °C, `ff`/125 °C) have a schematic-level counterpart to form a ratio; the other four correctly report no ratio because no schematic-level record exists there. Separately open: post-layout pick-off N is 32–64 against the schematic side's N=128, the decision-transition cross-check runs at 4 seeds/point and no longer corroborates the pick-off post-layout (see row 2), and no individual ratio is resolved |
+| `noise-tran` | 2 | **7 of 7** graded corners | Only `tt`/27 °C, `ss`/−40 °C and `ff`/125 °C have schematic counterparts (128 pick-off seeds). The extracted runs used 64 pick-off seeds at `tt`/27 °C and 32 elsewhere. Decision seeds per sign per overdrive were 16 at `tt`/27 °C and four at each other extracted corner. The population ratios for extracted versus schematic pick-off remain unresolved (§2). |
 | `reset` | 5 (current column) | **5 of 5** of its own corner set | none |
 
 Two coverage facts that apply to every row above:
@@ -729,14 +731,16 @@ Two coverage facts that apply to every row above:
 These are stated so a reader does not mistake an aggregated report for a closed
 one:
 
-- **Offset after re-qualification.** DR-012 records the roughly 30 % increase
-  in schematic σ. Separating the PDK and simulator contributions would require
-  varying them independently. The schematic sample estimates clear both
-  figures. The extracted population stretch result remains unresolved (§1).
-- **Row 2's decision-transition cross-check no longer corroborates the pick-off
-  statistic post-layout** (four of five measurable corners disagree by
-  0.67×–4.7×, at 4 seeds/point). The basis uses the fixed-time
-  pick-off with the modeled sources. Raising the cross-check sample size is
+- **Offset after re-qualification.** Schematic σ rose 27.8–31.3 % across
+  five corners at N=16. At N=200 it rose 6.1 % at `tt_mm` and 6.4 % at
+  `ss_mm`. The PDK and ngspice changed together, leaving the cause unresolved.
+  The schematic sample estimates clear both figures. The extracted population
+  stretch result remains unresolved (§1).
+- **Row 2’s final-decision cross-check.** At the five extracted corners with
+  measurable decision σ, the estimates span 0.67×–4.7× the fixed-time pick-off.
+  The cross-check used 16 seeds per sign per overdrive at `tt`/27 °C and four
+  at each of the other six corners. Target closure uses the fixed-time
+  pick-off with the modeled sources (§2). Raising the cross-check sample size is
   open work on the [#100](https://github.com/2AMLogic/sky130-comparator/issues/100)
   chunked-campaign track.
 - **Row 2's sample sizes remain the binding open item on the ratios.** Every
@@ -872,7 +876,9 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261121-091933-4d73da9.md` | 2 | `noise-tran` `tt`/27 °C, schematic (re-qualified) |
 | `sim/comparator-decision/records/20261121-094511-4d73da9.md` | 2 | `noise-tran` `ss`/−40 °C, schematic (re-qualified) |
 | `sim/comparator-decision/records/20261121-100659-4d73da9.md` | 2 | `noise-tran` `ff`/125 °C, schematic (re-qualified; fell past its superseded record's CI) |
-| `sim/comparator-decision/records/20261122-123625-a22c816.md` | 2 | `noise-tran` `tt`/27 °C, post-layout — corrected reissue (N=64/4) |
+| `sim/comparator-decision/records/20260925-214740-81f594b.md` | 2 | Superseded extracted `tt`/27 °C noise cross-check. All 64 trials decided negative. |
+| `sim/comparator-decision/records/20260926-102605-b64004b.md` | 2 | Superseded extracted `ff`/125 °C noise cross-check. Decision σ was 0.2175 mV. |
+| `sim/comparator-decision/records/20261122-123625-a22c816.md` | 2 | `noise-tran` `tt`/27 °C, post-layout — 64 pick-off seeds and 16 decision seeds per sign per overdrive |
 | `sim/comparator-decision/records/20261122-123628-a22c816.md` | 2 | `noise-tran` **`fs`/125 °C, post-layout** — corrected reissue; DR-006's closure condition on the current pins |
 | `sim/comparator-decision/records/20261122-123626-a22c816.md` | 2 | `noise-tran` **`ss`/−40 °C, post-layout** — corrected reissue (N=32/4); the schematic counterpart now sits above its CI |
 | `sim/comparator-decision/records/20261122-123627-a22c816.md` | 2 | `noise-tran` **`ff`/125 °C, post-layout** — corrected reissue; fell past its superseded record's CI |

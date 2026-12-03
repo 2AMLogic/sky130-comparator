@@ -124,7 +124,8 @@ decision record for this change.
 ## Consequences
 
 - **Table size.** Each of the four graded Basis cells now takes less than
-  1.3 kB. The README shrank from 53,073 to 17,097 bytes.
+  1.3 kB. With the revised Basis cells and re-qualification summary,
+  the README measures 15,864 bytes, down from 53,073 at the base revision.
 - **Scope of the drift fix.** The Basis cells now link to campaign results.
   Method parameters and links still need review when a bench changes. Status
   cells can still contain historical coverage claims. For example, the
