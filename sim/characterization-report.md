@@ -84,8 +84,9 @@ row's current column uses its own five-point set (`tt`/27 °C, `ss`/−40 °C,
 **Post-layout parasitic model, where it is coarse.** The extraction is a single
 lumped star R per net. `GND` (6.56 kΩ) and `VDD` (2.13 kΩ) together carry 48.7 %
 of the block's 17.81 kΩ total series R, where the real drawn supply is a wide
-low-impedance shape. Every post-layout degradation below is therefore an **upper
-bound on the supply-network contribution**, not a best estimate of it. See
+low-impedance shape. The lumped-star model is a **limitation**: this report
+does not establish the size or sign of the supply-network contribution to
+offset, noise, delay or kickback, and no controlled comparison bounds it. See
 [`sim/comparator-decision/README.md`](comparator-decision/README.md) →
 "Parasitic model, and where it is coarse".
 
@@ -94,7 +95,7 @@ bound on the supply-network contribution**, not a best estimate of it. See
 | # | Row | Status | Target | Stretch | Worst measured (post-layout unless noted) | Target met? | Stretch met? |
 |---|---|---|---|---|---|---|---|
 | 1 | Offset sigma | RATIFIED (DR-002; coverage by DR-005) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | 7.5606 mV 3σ (`ff_mm`/27 °C, N=16) | **yes** (1.98×) | yes (1.06×) |
-| 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms fixed-time transient pick-off (`fs`/125 °C) and 0.9372 mV rms scaled AC estimate at the same corner | **yes** (5.13×; 4.21× at the CI's upper bound) — on the regeneration-inclusive basis; see row 2 | no (breached at 4 of 7 on the AC basis) |
+| 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms fixed-time transient pick-off (`fs`/125 °C) and 0.9372 mV rms scaled AC estimate at the same corner | **yes** (5.13×; 4.21× at the CI's upper bound, which covers sampling uncertainty in the injected sources of the modeled fixed-time pick-off only — the omitted cross-coupled PMOS noise is outside it, see §2) — on the regeneration-inclusive basis; see row 2 | no (breached at 4 of 7 on the AC basis) |
 | 3 | Decision time vs. overdrive | RATIFIED (DR-005) | ≤ 1.5 ns @ 50 mV | ≤ 0.8 ns @ 50 mV | 0.7575 ns (`fs`/125 °C) | **yes** (1.98×) | yes, but 1.06× |
 | 4 | Kickback | RATIFIED (DR-002 bound; DR-004 first compliant design) | ≤ 5 mV into 1 kΩ | ≤ 2 mV | 2.7204 mV (`sf`/−40 °C) | **yes** (1.84×) | no (breached at 5 of 7 — down from 6 of 7; `ff`/125 °C now clears at 1.9604 mV) |
 | 5 | Supply / power | **DRAFT / OPEN** (DR-002) | *(draft)* ≤ 50 µW avg at a TBD clock rate | *(draft)* ≤ 20 µW | ~95 µW static at 1.8 V | **no ratified bound exists** | — |
@@ -117,7 +118,7 @@ normalization and final-decision cross-check for interpreting these estimates.
 | Corner | σ (mV) | 3σ (mV) | Negative control stdev | Record |
 |---|---|---|---|---|
 | `tt_mm` | 2.3027 | 6.9081 | 0 exactly | `sim/comparator-decision/records/20261121-073855-4d73da9.md` |
-| `ss_mm` | 2.3962 | 7.1886 | 0 exactly | `sim/comparator-decision/records/20261121-074337-4d73da9.md` |
+| `ss_mm` | 2.3962 | 7.1887 | 0 exactly | `sim/comparator-decision/records/20261121-074337-4d73da9.md` |
 | `ff_mm` | 2.0463 | 6.1389 | 0 exactly | `sim/comparator-decision/records/20261121-074654-4d73da9.md` |
 | `sf_mm` | 2.1357 | 6.4071 | 0 exactly | `sim/comparator-decision/records/20261121-075012-4d73da9.md` |
 | `fs_mm` | 2.3863 | 7.1589 | 0 exactly | `sim/comparator-decision/records/20261121-075327-4d73da9.md` |
@@ -201,9 +202,13 @@ measured at all five corners and barely moved by the re-qualification
 (superseded range 0.6350–0.6874 mV) — and it is a quantity this row's σ-only
 bounds do not cover at any corner. Because it is corner-robust it is also the
 term that makes rows 2 and 3 read the way they do: it is the deterministic
-offset that sits behind row 3's polarity-asymmetric sub-2 mV resolution loss
-and row 2's all-one-way degenerate cross-checks, and the ~0.656 mV figure those
-rows cite is representative of the whole `_mm` set.
+offset measured by the 27 °C fixed-time pick-off, and the ~0.656 mV figure is
+representative of the whole `_mm` set. It is **not** the explanation of the
+slow/cold decision outcomes: at extracted `ss`/−40 °C the measured decision
+boundary is +1.8750 to +1.9531 mV (below), which accounts for the wrong-polarity
+decisions at +0.5 and +1 mV. At extracted `sf`/−40 °C all 16 cross-check trials
+decided positive, and this report has no bisection at that corner, so the cause
+is not established.
 
 ### The decision-referred systematic offset ([#66](https://github.com/2AMLogic/sky130-comparator/issues/66), DR-007)
 
@@ -230,7 +235,7 @@ layout-only shift. DR-012 records the movement past the stated tolerance.
   cell 7.5606 mV 3σ (`ff_mm`/27 °C, post-layout, N=16 → 3 × 2.5202 mV) against
   ≤ 15 mV, a **1.98×** margin. No other cell in this row is larger: the other
   four post-layout corners give 7.3899–7.5429 mV, and the largest
-  schematic-level figure of either sample size is the N=200 `ss_mm` 7.1346 mV.
+  schematic-level figure is the N=16 `ss_mm` 7.1887 mV at 27 °C (the N=200 `ss_mm` result is 7.1346 mV).
 - **Stretch bound: met** at all five post-layout corners, worst case **1.06×**
   (8 mV / 7.5606 mV) — thinner than the superseded set's 1.08×, entirely because
   the mismatch-model change lifted σ on both provenances. Recorded, not relaxed:
@@ -313,11 +318,11 @@ rather than inventing a ratio.
 | Corner | Provenance | Pick-off σ (mV) | 95 % CI | N (pick-off) | Final-decision cross-check | Record |
 |---|---|---|---|---|---|---|
 | `tt`/27 °C | schematic | 0.1457 | [0.1322, 0.1585] | 128 | 0.1401 mV — agrees | `sim/comparator-decision/records/20261121-091933-4d73da9.md` |
-| `ss`/−40 °C | schematic | 0.1292 | [0.1144, 0.1416] | 128 | not measurable (overdrives below the corner's resolvable floor) | `sim/comparator-decision/records/20261121-094511-4d73da9.md` |
+| `ss`/−40 °C | schematic | 0.1292 | [0.1144, 0.1416] | 128 | not measurable (every pair degenerate — 128 unresolved decisions at each amplitude, 256 in total) | `sim/comparator-decision/records/20261121-094511-4d73da9.md` |
 | `ff`/125 °C | schematic | 0.1554 | [0.1410, 0.1688] | 128 | 0.1693 mV — agrees | `sim/comparator-decision/records/20261121-100659-4d73da9.md` |
 | `tt`/27 °C | **post-layout** | **0.1420** | [0.1231, 0.1596] | 64 | 0.2496 mV — **disagrees** (1.8×; 4 seeds/point) | `sim/comparator-decision/records/20261122-123625-a22c816.md` |
 | **`fs`/125 °C** | **post-layout** | **0.1951** | [0.1455, 0.2378] | 32 | 0.2409 mV — coarse agreement (1.2×) | `sim/comparator-decision/records/20261122-123628-a22c816.md` |
-| **`ss`/−40 °C** | **post-layout** | **0.1051** | [0.0766, 0.1252] | 32 | not measurable (every pair degenerate — resolvable-overdrive floor) | `sim/comparator-decision/records/20261122-123626-a22c816.md` |
+| **`ss`/−40 °C** | **post-layout** | **0.1051** | [0.0766, 0.1252] | 32 | not measurable (every pair degenerate — 0/4 positive decisions at both signs, 0 unresolved: all 16 negative) | `sim/comparator-decision/records/20261122-123626-a22c816.md` |
 | **`ff`/125 °C** | **post-layout** | **0.1560** | [0.1205, 0.1810] | 32 | 0.3672 mV — **disagrees** (2.4×) | `sim/comparator-decision/records/20261122-123627-a22c816.md` |
 | **`sf`/−40 °C** | **post-layout** | **0.1013** | [0.0797, 0.1166] | 32 | not measurable (every pair degenerate — all-one-way) | `sim/comparator-decision/records/20261122-123629-a22c816.md` |
 | **`sf`/125 °C** | **post-layout** | **0.1852** | [0.1376, 0.2219] | 32 | 0.1244 mV — **disagrees** (0.67×) | `sim/comparator-decision/records/20261122-123630-a22c816.md` |
@@ -348,7 +353,7 @@ estimated from 4 seeds per sign per point, where a single additional decision
 flip moves the pair sigma by tens of percent — its resolution is far coarser
 than (a)'s CI, and at `fs`/−40 °C the 0.5266 mV figure rests on a 1/4-vs-0/4
 split. Two corners are degenerate for the reasons their records derive
-(`ss`/−40 °C: the overdrives sit below the corner's resolvable floor;
+(`ss`/−40 °C: the extracted run decided negative in all 16 trials, consistent with its +1.8750 to +1.9531 mV decision bracket, while the schematic run left 256 decisions unresolved;
 `sf`/−40 °C: all 16 runs resolved and every one decided the same way — a
 deterministic term larger than the sigma-scaled overdrives, row 1's systematic
 offset, is setting the outcome). The honest state is: **the
@@ -361,14 +366,15 @@ size that could is open work** (the same full-N/chunked-campaign track
 **Schematic→post-layout ratios, where both exist — now two of three below 1.**
 `tt`/27 °C 0.974×, `ss`/−40 °C 0.814×, `ff`/125 °C 1.004×. At `tt` and `ff` the
 schematic figure sits inside the post-layout CI; at `ss`/−40 °C it sits just
-*above* the post-layout CI's upper bound (0.1292 vs 0.1252) — the first corner
-where this report's basis establishes a *negative* schematic→layout change on
-this row, in the direction of the layout being quieter. With two corners below
-1 and one at 1, the old "suggestive positive penalty" reading is gone; what
-replaces it is "unresolved, small in either direction", which is what these
-sample sizes support.
+*above* the post-layout CI's upper bound (0.1292 vs 0.1252). Both estimates
+carry sampling uncertainty, so 0.814× is reported as the observed ratio only; no
+interval for the ratio that accounts for both estimates and their seed pairing is
+given, and the direction is not established. With two corners below 1 and one at
+1, the old "suggestive positive penalty" reading is gone; what replaces it is
+"unresolved, small in either direction", which is what these sample sizes
+support.
 
-**Corner-dependence on the regeneration-inclusive basis: no longer resolved.**
+**Which corner is worst on the regeneration-inclusive basis: no longer resolved.**
 `fs`/125 °C (0.1951 mV) against `tt`/27 °C (0.1420 mV) is 1.374×, but their
 95 % CIs **overlap** ([0.1455, 0.2378] vs [0.1231, 0.1596]) at these sample
 sizes — the superseded records' non-overlapping-CI corner separation did not
@@ -496,7 +502,7 @@ across corners, and its center of mass moved up.
 
 - **Status**: bound RATIFIED by [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md) (as a bound the then-current design did **not** meet); design first measured compliant by [DR-004](../spec/decision-records/DR-004-comparator-preamp-supersession.md); PVT set completed by DR-005 and post-layout by the extracted-netlist campaign.
 - **Bounds**: target ≤ 5 mV disturbance into a 1 kΩ source impedance at the input nodes on a single decision edge; stretch ≤ 2 mV.
-- **Method**: `run.py kickback` — `VINP`/`VINN` biased at `VCM` through an explicit 1 kΩ series resistor each (`loaded`), 50 mV differential step, one reset→evaluate edge; peak absolute deviation from each node's own settled pre-edge value. A zero-impedance `ideal` control must collapse to (numerically) zero, or the measurement is not isolating a source-impedance-dependent effect at all.
+- **Method**: `run.py kickback` — `VINP`/`VINN` biased at `VCM` through an explicit 1 kΩ series resistor each (`loaded`), held at DC at `VCM` ±25 mV (a fixed 50 mV differential input overdrive, no input transient); the clock makes the one reset→evaluate transition; peak absolute deviation from each node's own settled pre-edge value. A zero-impedance `ideal` control must collapse to (numerically) zero, or the measurement is not isolating a source-impedance-dependent effect at all.
 
 ### All seven graded corners, both provenances
 
@@ -704,9 +710,10 @@ Two coverage facts that apply to every row above:
 
 - **The supply nets have not been re-extracted with `klt extract
   --distributed-rc`.** The single lumped star R on `GND`/`VDD` is 48.7 % of the
-  block's total series R and is expected to be pessimistic, so every post-layout
-  degradation in this report is an upper bound on the supply-network
-  contribution.
+  block's total series R. That describes the extracted model; it does not
+  establish the size or sign of the supply contribution to any post-layout
+  figure here. Treat the lumped-star model as a limitation; an upper-bound
+  claim would need a controlled comparison or a justified bound per observable.
 - **Superseded post-layout sets.** Two superseded generations of extracted
   records remain in place unedited per the append-only rule and are **not** the
   figures any row above cites. The first (`20260925-065137-87f0013` …
