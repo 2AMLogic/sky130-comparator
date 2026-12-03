@@ -10,7 +10,7 @@ Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human 
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 *(held: champion ratification hold)*
 - **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring *(held: champion ratification hold)*
-- **#494**: chore(loom): resync installed Loom to v0.20.77 *(held: champion merge-risk hold)*
+- **#497**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -56,7 +56,7 @@ PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-me
 - **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 — closes #253 *(held: champion ratification hold)*
 - **#378**: docs: flip DR-011 to ratified via two-key PR ratification *(held: champion ratification hold)*
 - **#461**: docs: state the matching-emphasis Status allowance in DR-011, sim/README and the gate docstring — closes #380 *(held: champion ratification hold)*
-- **#494**: chore(loom): resync installed Loom to v0.20.77 *(held: champion merge-risk hold)*
+- **#497**: chore(loom): resync installed Loom to v0.20.78 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -67,7 +67,6 @@ Issues carrying `loom:curated`.
 - **#154**: Measure larger-sample post-layout offset with resumable serial campaigns *(curated)* *(held)*
 - **#229**: klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist *(curated)* *(held)*
 - **#280**: Attestation envelopes still go stale via merge-order races: nothing requires a PR's base to be current before merge *(curated)* *(held)*
-- **#303**: Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable *(curated)*
 - **#380**: DR-011 does not document the Status-token emphasis allowance the gate implements *(curated)*
 - **#412**: Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor) *(curated)* *(held)*
 
@@ -94,7 +93,7 @@ _None._
 | Held, no other bucket | 4 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 4 |
-| Curated | 8 |
+| Curated | 7 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

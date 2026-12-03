@@ -11,6 +11,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-03
 
+- **Issue #498** (closed): Group the comparator record-prose tests and scan driver literals once per sweep
+- **PR #499**: test: consolidate comparator record prose checks
+- **Issue #303** (closed): Pilot notes live in protected sim/*/records/ but have no Record ID, so documentary errors in them are uncorrectable
+- **PR #325**: docs: move pilot notes to unprotected sim/pilots/ per DR-010
 - **PR #470**: docs: record DR-010 ratification in the status field used by signoff
 - **PR #495**: test: scope generic grading terms to subset-corner records
 - **Issue #490** (closed): Scope the subset-corner stale-claim test to record wording
