@@ -11,6 +11,8 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-04
 
+- **Issue #526** (closed): Use the regen outcome for CLI status and the +50 mV post-layout delta
+- **PR #527**: fix(sim): grade regen exit status and +50 mV delta on the classified outcome
 - **Issue #519** (closed): noise-tran post-layout paragraph restates stale leg resistances and an edit count; README's "both records say so" goes stale
 - **PR #524**: fix(sim): drop restated resistance and edit count from post-layout noise-tran records
 
