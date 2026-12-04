@@ -152,7 +152,8 @@ and its Amendment 1:
    **0.6300 and 0.3744 mV** differential against targets of 0.6636 and
    0.3944 mV. The adaptive-grid calibration under-injected both by about 5%.
    With a free decision midpoint the four-trial counts admit arbitrarily
-   small widths at the one mixed level. The 0.0802 mV estimate assumed zero offset.
+   small widths at the one mixed level. The 0.0802 mV estimate assumed zero offset. The terminal record
+   withdraws the bound comparison pending new draws. [Append-only correction](../../sim/comparator-decision/records/20261204-073421-1cec3007.md).
 
    For a linear response, dividing both injection amplitudes by √2 would
    take 0.1951 mV to about 0.1380 mV. The archive gives 0.1230 mV.
@@ -259,11 +260,11 @@ The following evidence is needed for whole-comparator closure.
      squared 4kTR. Option B requires a decision-referred bound for these
      resistors through the same aperture, with covariance where applicable.
      [Extracted closure deck](../../sim/comparator-decision/netlist-snapshots/20261204-000510-ba5e207b.spice#L240-L242).
-  2. **Coarse decision-transition cross-check (statistic (b)).** At 4
-     seeds/sign/point (`20261204-000510-ba5e207b`), only one of two overdrive
-     pairs (`k = 0.75`) is non-degenerate (`4/4` vs `1/4` $\to$ `0.0802 mV`),
-     so statistic (b) does not provide high-confidence independent
-     corroboration of statistic (a).
+  2. **Coarse decision-transition cross-check (statistic (b)).** At extracted
+     `fs`/125 °C the one mixed decision level leaves a free-midpoint width
+     unmeasurable. The 0.0802 mV zero-midpoint estimate has been withdrawn
+     as corroboration. The original four trials per sign and overdrive are
+     preserved in the correction. [Higher-count cross-check](https://github.com/2AMLogic/sky130-comparator/issues/511).
   3. **Sample size and interval coverage.** `N = 32` pick-off seeds provides a
      central 90% bootstrap interval (`[0.0983, 0.1427] mV`), not a 95% CI, and
      only `fs`/125 °C has been re-run under the reconciled `diff/sqrt(2)`
@@ -352,10 +353,20 @@ The following evidence is needed for whole-comparator closure.
    `tt`/27 °C clears at `0.4640 mV`), graded before rounding against the
    balanced-drive records `20261203-220114-c90b25da` through
    `20261203-220120-c90b25da`. All seven points use 1.8 V. The ±10% supply
-   endpoints remain ungraded. A “clears” entry compares the static preamp
+   endpoints remain ungraded under the seven-point DR-006 comparison.
+   GF180 characterized its reset-loaded preamp over five process corners, three
+   temperatures and three supplies (45 points). The SKY130 count therefore
+   gives no supply-endpoint verdict. [GF180 corner matrix](https://github.com/2AMLogic/gf180-comparator/blob/79b3eed6/sim/comparator-preamp-noise/records/20260910-125200-4805118.md).
+   A “clears” entry compares the static preamp
    integral alone with the numerical limit. Both whole-comparator limits
    require decision-referred noise under the consumer's clock aperture.
-4. **Recommend Option B for operator ratification.** Reopen the ≤1.0 mV
+4. SG13G2 ratified a clocked whole-latch measurement for the same noise limits.
+   Its subsequent campaign included regenerative and reset sources and reported
+   1.305 mV RMS, exceeding both limits. It retained its static AC result as a
+   separately reportable lower bound. This precedent supports requiring
+   decision-referred evidence for SKY130 Option B. [SG13G2 noise row](https://github.com/2AMLogic/sg13g2-comparator/blob/a6be1c2/README.md#L99).
+
+   **Recommend Option B for operator ratification.** Reopen the ≤1.0 mV
    whole-comparator compliance basis. Measure the decision-input-referred
    contributions of the reset PMOS pair, regenerative PMOS pair and clock
    shaper, together with thermal noise from extracted resistors outside both
@@ -392,10 +403,16 @@ The following evidence is needed for whole-comparator closure.
    competitiveness at the three SKY130 hot corners unresolved.
    [Bindra et al., Fig. 7](https://ris.utwente.nl/ws/portalfiles/portal/97766430/JSSCFINALVERSION_Harijot.pdf).
    Miyahara et al. measured 0.6 mV at 1σ with 0.5 V input common mode.
-   ADI specifies a typical input noise density of 5.9 nV/√Hz for the
-   HMC674LC3C and HMC874LC3C. Converting density to clocked RMS requires
-   the noise spectrum and aperture. None of these sources supplies a
-   like-for-like 125 °C result for the operator's ruling in #509.
+   The market review cites a typical 5.9 nV/√Hz input noise density for
+   the ADI comparators below. The HMC674 value remains unverified against
+   the primary PDF in this review. Converting density to clocked RMS
+   requires the noise spectrum and aperture. None of these sources supplies a
+   like-for-like 125 °C result for the operator's ruling in #509. When
+   [#508](https://github.com/2AMLogic/sky130-comparator/issues/508) and
+   [#510](https://github.com/2AMLogic/sky130-comparator/issues/510) supply
+   bounds, report temperature, supply, input bandwidth and SAR decision
+   aperture alongside any public comparison. A target-grade pass alone
+   cannot establish competitive hot-corner noise.
    [Miyahara et al., Fig. 9](https://www.ssc.pe.titech.ac.jp/private/publications/2008/ASSCC/miyahara.pdf) ·
    [HMC674LC3C](https://www.analog.com/media/en/technical-documentation/data-sheets/hmc674lc3c-674lp3e.pdf) ·
    [HMC874LC3C](https://www.analog.com/media/en/technical-documentation/data-sheets/hmc874lc3c.pdf).
@@ -432,7 +449,7 @@ The following evidence is needed for whole-comparator closure.
 - `sim/characterization-report.md` §2 links this proposed record and the new
   append-only evidence records (`20261203-220113-c90b25da`,
   `20261203-220114-c90b25da`–`20261203-220120-c90b25da`,
-  `20261204-000510-ba5e207b`).
+  `20261204-073421-1cec3007`, the withdrawal of the clocked comparison in `20261204-000510-ba5e207b`).
 
 ## Consequences
 
@@ -445,8 +462,8 @@ The following evidence is needed for whole-comparator closure.
   and its reissue predate retry logging.
 - **Cross-pollination (`CLAUDE.md`).** The sibling `2AMLogic/sky130-sar-adc`
   comparator AC noise bench carries the same `Vinp`-only `AC 1` + `× sqrt(2)`
-  normalization noted in PR #288 EE review finding F5; that finding belongs on
-  the `sky130-sar-adc` tracker rather than being edited here.
+  normalization noted in PR #288 EE review finding F5; the embedded comparator has its own topology and requires its own
+  balanced-drive comparison. [SAR ADC issue #1213](https://github.com/2AMLogic/sky130-sar-adc/issues/1213).
 - **Remaining historical clocked records.** The three schematic `noise-tran`
   records (`20261121-091933/094511/100659-4d73da9`) and six non-`fs`/125 °C
   extracted `noise-tran` records (`20261122-123625..123631-a22c816` excluding

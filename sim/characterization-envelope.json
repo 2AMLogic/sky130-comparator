@@ -11,7 +11,7 @@
     ],
     "report": {
       "path": "sim/characterization-report.md",
-      "content_hash": "sha256:284ee77e6a17e6df6fbed39b841df89755e6450c5d1879491262c633d363648a"
+      "content_hash": "sha256:6dfe026cb3bd0be72c323043402acf831f9d060589ed635843e082f5c6524c3e"
     },
     "artifacts": [
       {
@@ -133,6 +133,10 @@
       {
         "path": "sim/comparator-decision/records/20261204-000510-ba5e207b.md",
         "content_hash": "sha256:13a9fc68d22f6c67c58ce8e842b97b4642a92efaaae0cb2c812cf45f4c67a917"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261204-073421-1cec3007.md",
+        "content_hash": "sha256:8f764d201dd52de9f1bb00be49942dfc960f4cd49ac400fb5fe00ebd982d8b45"
       },
       {
         "path": "sim/comparator-decision/records/20261122-123626-a22c816.md",
