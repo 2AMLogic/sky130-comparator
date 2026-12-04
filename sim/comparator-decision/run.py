@@ -315,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.record:
             path = regen.write_regen_evidence(points, args.corner, args.temp, note=args.note, supersedes=args.supersedes)
             print(f"wrote {path}")
-        unresolved = [p for p in points if p.regen_time_ns is None]
+        unresolved = [p for p in points if p.outcome != "resolved"]
         return 0 if not unresolved else 1
 
     if args.mode == "offset":

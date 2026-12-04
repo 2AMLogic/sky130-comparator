@@ -197,7 +197,13 @@ issue's own scope statement (issue #9) cites in full.
   `resolved` / `WRONG-POLARITY` (the opposite sign crossed) /
   `NON-DECISION` (neither did) -- the sign-corrected criterion it ported
   read both of the last two as one `UNRESOLVED` and could not tell them
-  apart.
+  apart. Only a `resolved` point counts downstream (issue #526): the CLI
+  exits `1` and the record reads `Overall: INCOMPLETE` when any sweep
+  point is not resolved, and an `--dut extracted` record differences its
+  +50 mV point against the schematic baseline only when that point
+  resolved -- a `WRONG-POLARITY` point keeps its opposite-sign crossing
+  time in the sweep table as the evidence for the label, and that time is
+  never differenced.
 - **`offset`**: a linearized pick-off statistic (differential output at a
   fixed early time after the evaluate edge, well before the latch saturates)
   calibrated to an input-referred gain via a small ideal-device Vindiff
