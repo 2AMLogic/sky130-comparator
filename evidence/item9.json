@@ -59,7 +59,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/regen.py",
         "passed": true,
-        "content_hash": "sha256:0eb85d9dc0c64cf20b8c33a149bf128abfb2d7182c31e75e3e1adc83620fd86a"
+        "content_hash": "sha256:c30a2f53cab0c9d892d06c4325dcf4fc887d8538891d0bbb75f7c159014c451a"
       },
       {
         "check": "present",
