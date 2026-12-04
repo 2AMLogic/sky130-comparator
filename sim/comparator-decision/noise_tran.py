@@ -160,23 +160,32 @@ def _decision_deck_name(k: float, sign: int, i: int) -> str:
     return f"dec_{k:g}_{'+' if sign > 0 else '-'}_{i}".replace(".", "p")
 
 
-# Decks that only converged on the perturbed grid in this process (EE F3):
-# the retry changes the injected spectrum for that seed, so the record must
-# say which seeds used NOISE_TRAN_RETRY_TS rather than imply one grid.
-RETRIED_DECKS: list[str] = []
+def interval_provenance_line(retried: "list[str] | tuple[str, ...]", unknown: "list[str] | tuple[str, ...]",
+                             total: int) -> str:
+    """Per-seed update-interval provenance for the record (EE F3).
 
-
-def interval_provenance_line() -> str:
-    """Per-seed update-interval provenance for the record (EE F3)."""
-    if not RETRIED_DECKS:
+    Derived from the PERSISTED per-deck grid flag (`NoiseTranCampaign`), never
+    from process-local state: a resumed campaign serves earlier chunks' decks
+    from disk, so only the store can say which grid each seed solved on. A deck
+    whose grid was not recorded makes the statement *unknown*, never *none*."""
+    base = f"source interval {NOISE_TRAN_TS:g} s"
+    parts = []
+    if retried:
+        parts.append(f"{len(retried)} of {total} deck(s) were retried at "
+                     f"{NOISE_TRAN_RETRY_TS:g} s after a solver failure "
+                     f"({', '.join(sorted(retried))}); the retry changes the injected "
+                     f"spectrum for those seeds")
+    if unknown:
+        parts.append(f"the solve grid of {len(unknown)} of {total} deck(s) was not recorded "
+                     f"({', '.join(sorted(unknown))}), so whether they were retried is unknown")
+    if not parts:
         return (f"every noise-tran deck solved on the source interval "
                 f"{NOISE_TRAN_TS:g} s; none was retried at {NOISE_TRAN_RETRY_TS:g} s")
-    return (f"source interval {NOISE_TRAN_TS:g} s; {len(RETRIED_DECKS)} deck(s) were retried at "
-            f"{NOISE_TRAN_RETRY_TS:g} s after a solver failure ({', '.join(sorted(RETRIED_DECKS))}); "
-            f"the retry changes the injected spectrum for those seeds")
+    return f"{base}; " + "; ".join(parts)
 
 
-def _run_many_ts_retry(builds, scratch_dir: Path, workers: int = 1) -> dict[str, str]:
+def _run_many_ts_retry(builds, scratch_dir: Path, workers: int = 1,
+                       retried: "set[str] | None" = None) -> dict[str, str]:
     """Parallel batch of noise-tran decks, each retried once at the
     perturbed update interval on ngspice failure. `builds` is a list of
     (name, build(ts)->deck). First pass runs everything at the default ts
@@ -186,7 +195,8 @@ def _run_many_ts_retry(builds, scratch_dir: Path, workers: int = 1) -> dict[str,
     collapse the transient timestep (the t=5.0ns exact coincidence that
     ruled out the 0.5ns grid -- see NOISE_TRAN_TS); a different grid with
     identical statistics resolves it. A deck that fails BOTH grids is a
-    real failure and propagates."""
+    real failure and propagates. Names retried are added to `retried` (when
+    given) so the caller can persist the grid per deck."""
     from concurrent.futures import ThreadPoolExecutor
     results: dict[str, str] = {}
     failed: list[tuple[str, object]] = []
@@ -208,7 +218,8 @@ def _run_many_ts_retry(builds, scratch_dir: Path, workers: int = 1) -> dict[str,
                     failed.append((name, build))
     for name, build in failed:
         results[name] = _shared._run(build(NOISE_TRAN_RETRY_TS), scratch_dir, name)
-        RETRIED_DECKS.append(name)
+        if retried is not None:
+            retried.add(name)
     return results
 
 
@@ -627,6 +638,7 @@ class NoiseTranResult:
     decision_points: list[dict]         # per |vod| point: {v_mv, plus_ones, minus_ones, unresolved, m}
     sigma_decision_mv: float            # inverse-variance-weighted mean over pairs
     logs: dict[str, str] = field(default_factory=dict)
+    interval_provenance: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -685,7 +697,11 @@ class NoiseTranResult:
 # differential_rms / sqrt(2) from balanced-drive AC anchors for both preamp
 # inputs and steering gates, so a resumed run can never combine schema-1
 # (un-divided) decks with schema-2 decks.
-NOISE_TRAN_CAMPAIGN_SCHEMA = 2
+# Schema 3 (EE F3): each Monte Carlo deck's payload carries `retried` (whether
+# it solved on the perturbed grid), so the record's interval provenance is
+# derived from the store across resumed invocations; a schema-2 directory has
+# no such flag and is refused rather than read as "none retried".
+NOISE_TRAN_CAMPAIGN_SCHEMA = 3
 INJECTION_NORMALIZATION = "diff_over_sqrt2_per_side"
 NOISE_TRAN_INCOMPLETE_EXIT = 3
 
@@ -721,6 +737,11 @@ class NoiseTranCampaign(_shared.ResumableCampaign):
     _incomplete = NoiseTranCampaignIncomplete
     _label = "noise-tran"
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.just_retried: set[str] = set()      # retried in THIS invocation
+        self.deck_retried: dict[str, bool | None] = {}   # every MC deck seen; None = unrecorded
+
     @property
     def preamble_path(self) -> Path:
         return self.root / "preamble.json"
@@ -734,6 +755,10 @@ class NoiseTranCampaign(_shared.ResumableCampaign):
 
     # --- reading / writing one deck's derived value -----------------------
 
+    @staticmethod
+    def _is_mc_deck(name: str) -> bool:
+        return name.startswith(("po_", "dec_"))
+
     def load_deck(self, name: str):
         if self.root is None:
             return _shared._MISSING
@@ -741,15 +766,29 @@ class NoiseTranCampaign(_shared.ResumableCampaign):
         if (blob is _shared._MISSING or not isinstance(blob, dict)
                 or "value" not in blob):
             return _shared._MISSING
+        if self._is_mc_deck(name):
+            flag = blob.get("retried")
+            self.deck_retried[name] = flag if isinstance(flag, bool) else None
         return blob["value"]
 
     def store_deck(self, name: str, value, log: str) -> None:
         # The raw log is deliberately NOT persisted (see "WHAT IS
         # PERSISTED" above); the signature keeps it so the shared dispatch
         # loop can hand every campaign its batch logs.
+        payload = {"deck": name, "value": value}
+        if self._is_mc_deck(name):
+            payload["retried"] = name in self.just_retried
+            self.deck_retried[name] = payload["retried"]
         if self.root is None:
             return
-        self._store_json(self._deck_path(name), {"deck": name, "value": value})
+        self._store_json(self._deck_path(name), payload)
+
+    def interval_provenance_line(self) -> str:
+        """Provenance of every Monte Carlo deck this campaign resolved,
+        whichever invocation ran it (loaded decks carry their stored flag)."""
+        retried = [n for n, f in self.deck_retried.items() if f is True]
+        unknown = [n for n, f in self.deck_retried.items() if f is None]
+        return interval_provenance_line(retried, unknown, len(self.deck_retried))
 
     def load_preamble(self):
         if self.root is None:
@@ -909,7 +948,7 @@ def run_noise_tran(
             print(f"  gain = {gain:.4f} V/V (from {len(gain_cal_points)} calibration points)")
 
         def _mc_batch(batch):
-            return _run_many_ts_retry(batch, scratch_dir, jobs)
+            return _run_many_ts_retry(batch, scratch_dir, jobs, retried=campaign.just_retried)
 
         # Statistic (a): pick-off MC at Vindiff=0, n_pickoff seeds.
         seed_base = 10_000
@@ -1048,6 +1087,7 @@ def run_noise_tran(
         decision_points=decision_points,
         sigma_decision_mv=sigma_decision,
         logs=logs,
+        interval_provenance=campaign.interval_provenance_line(),
     )
 
 
@@ -1200,7 +1240,7 @@ def write_noise_tran_evidence(
         f"{result.cal_achieved_input_diff_rms_v * 1000:.4f} mV input / "
         f"{result.cal_achieved_gate_diff_rms_v * 1000:.4f} mV gate vs the AC diff targets), "
         f"correlation time {NOISE_TRAN_TS:g}s (~the 1GHz AC band's Nyquist "
-        f"interval; per-seed provenance: {interval_provenance_line()}). Modeled noise sources: preamp devices (+ extracted preamp "
+        f"interval; per-seed provenance: {result.interval_provenance}). Modeled noise sources: preamp devices (+ extracted preamp "
         f"parasitics) and steering pair + latch tail (+ extracted latch front-end "
         f"parasitics). Stated unmodeled/omitted noise sources: the cross-coupled "
         f"regenerative PMOS pair (`XM_LATP_P`/`XM_LATP_N`), the reset PMOS pair "

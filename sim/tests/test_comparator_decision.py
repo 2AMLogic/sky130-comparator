@@ -1142,6 +1142,85 @@ class TestNoiseTranResumableCampaign(unittest.TestCase):
         fields = {k: v for k, v in dataclasses.asdict(result).items() if k != "logs"}
         return json.dumps(fields, sort_keys=True, default=repr)
 
+    class _RetryFake(_FakeNgspiceDecks):
+        """Fails `po_2` on the source grid so it solves only on the retry grid."""
+
+        def __call__(self, deck_text, scratch_dir, log_name):
+            if log_name == "po_2":
+                for line in deck_text.splitlines():
+                    if "TRNOISE(" in line:
+                        ts = float(line.split("TRNOISE(", 1)[1].split()[1])
+                        if ts == cd_run.noise_tran.NOISE_TRAN_TS:
+                            raise RuntimeError("timestep too small")
+                        break
+            return super().__call__(deck_text, scratch_dir, log_name)
+
+    def _chunked_retry_campaign(self, resume_dir):
+        fake = self._RetryFake()
+        with _stubbed_noise_tran(fake):
+            # 8 decks = 4 gaincal + po_0..po_3: the retry happens in chunk 1.
+            with self.assertRaises(cd_run.NoiseTranCampaignIncomplete):
+                self._campaign(resume_dir=resume_dir, chunk_decks=8)
+        return fake
+
+    def test_interval_provenance_survives_a_resumed_campaign(self):
+        """EE F3: the invocation that writes the record retried nothing, yet
+        the record must still say po_2 was retried -- never "none"."""
+        with tempfile.TemporaryDirectory(prefix="noise-tran-prov-") as tmp:
+            resume_dir = Path(tmp)
+            self._chunked_retry_campaign(resume_dir)
+            with _stubbed_noise_tran(_FakeNgspiceDecks()):
+                result = self._campaign(resume_dir=resume_dir)
+            line = result.interval_provenance
+            self.assertIn("po_2", line)
+            self.assertIn("1 of", line)
+            self.assertNotIn("none was retried", line)
+
+    def test_interval_provenance_says_none_only_when_every_deck_is_recorded_unretried(self):
+        with _stubbed_noise_tran(_FakeNgspiceDecks()):
+            result = self._campaign()
+        self.assertIn("none was retried", result.interval_provenance)
+        with tempfile.TemporaryDirectory(prefix="noise-tran-prov-ok-") as tmp:
+            with _stubbed_noise_tran(_FakeNgspiceDecks()):
+                result = self._campaign(resume_dir=Path(tmp))
+            self.assertIn("none was retried", result.interval_provenance)
+
+    def test_interval_provenance_is_unknown_for_a_deck_without_a_recorded_grid(self):
+        with tempfile.TemporaryDirectory(prefix="noise-tran-prov-unk-") as tmp:
+            resume_dir = Path(tmp)
+            self._chunked_retry_campaign(resume_dir)
+            deck_file = resume_dir / "decks" / "po_0.json"
+            blob = json.loads(deck_file.read_text())
+            del blob["retried"]
+            deck_file.write_text(json.dumps(blob))
+            with _stubbed_noise_tran(_FakeNgspiceDecks()):
+                result = self._campaign(resume_dir=resume_dir)
+            line = result.interval_provenance
+            self.assertIn("unknown", line)
+            self.assertIn("po_0", line)
+            self.assertNotIn("none was retried", line)
+
+    def test_latch_noise_is_anchored_at_the_symmetric_preamp_output_cm(self):
+        """EE F2: the steering-gate anchor is 0.5*(op_outp1_v + op_outn1_v)."""
+        seen = {}
+        orig = cd_run.noise_tran.run_latch_noise
+
+        with _stubbed_noise_tran(_FakeNgspiceDecks()):
+            latch = cd_run.noise_tran.run_latch_noise(corner="tt", temp_c=27.0, gate_cm_v=1.0)
+            asym = cd_run.NoiseResult(
+                differential_rms_v=4.0e-4, op_tailp_v=0.9, op_outp1_v=1.10,
+                op_outn1_v=1.30, log_text="asym", corner="tt", temp_c=27.0,
+                onoise_rms_v=1.2e-3)
+
+            def spy(**kw):
+                seen.update(kw)
+                return latch
+
+            with unittest.mock.patch.object(cd_run.noise, "run_noise", lambda **kw: asym), \
+                    unittest.mock.patch.object(cd_run.noise_tran, "run_latch_noise", spy):
+                self._campaign()
+        self.assertAlmostEqual(seen["gate_cm_v"], 1.20)
+
     def test_resuming_from_a_partial_scratch_dir_runs_only_the_missing_decks(self):
         with tempfile.TemporaryDirectory(prefix="noise-tran-resume-") as tmp:
             resume_dir = Path(tmp)
