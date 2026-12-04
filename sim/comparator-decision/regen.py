@@ -7,6 +7,7 @@ verbatim from run.py by issue #224.
 
 from __future__ import annotations
 
+import math
 import sys
 import tempfile
 from dataclasses import dataclass
@@ -219,7 +220,8 @@ def write_regen_evidence(
     a("")
     ref = next(
         (p.regen_time_ns for p in points
-         if p.vindiff_mv == 50 and p.regen_time_ns is not None),
+         if p.vindiff_mv == 50 and p.outcome == "resolved"
+         and p.regen_time_ns is not None and math.isfinite(p.regen_time_ns)),
         None,
     )
     if ref is not None:
