@@ -670,15 +670,10 @@ def kickback_subset_justification(corner: str, temp_c: float) -> str:
             "issue #30's acceptance criteria"
         )
     return (
-        f"one corner per record, by design -- this record measures "
-        f"{corner}/{temp_c:g}C, one of the seven PVT points DR-005 grades the "
-        "ratified rows across. The Kickback row's full graded corner set is "
-        "assembled from one such record per corner rather than from a single "
-        "multi-corner record, so each corner keeps its own independently "
-        "citable evidence and its own delta against the schematic-level "
-        "counterpart at the SAME corner. See the corner-coverage table in "
-        "`sim/comparator-decision/README.md` for which corners are measured "
-        "at which DUT provenance"
+        f"this record measures {corner}/{temp_c:g}C. Reporting one point per "
+        "record lets readers cite each kickback measurement independently. "
+        "See the corner-coverage table in `sim/comparator-decision/README.md` "
+        "for coverage by DUT provenance"
     )
 
 
