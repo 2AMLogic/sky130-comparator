@@ -49,6 +49,15 @@ def corner_id(process_corner: str, temp_c: float, supply_v: float) -> str:
     return f"{process_corner}_{temp_str}c_{supply_str}v"
 
 
+def baseline_process_temp(
+    process_corners: list[str], temperatures_c: list[float]
+) -> tuple[str, float]:
+    """Prefer tt and 27 °C independently, falling back to the first value on each axis."""
+    process = "tt" if "tt" in process_corners else process_corners[0]
+    temp = 27 if 27 in temperatures_c else temperatures_c[0]
+    return process, temp
+
+
 def supply_points(nominal_v: float, tolerance: float) -> list[float]:
     if tolerance <= 0:
         return [nominal_v]
