@@ -9,6 +9,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-04
+
+- **Issue #519** (closed): noise-tran post-layout paragraph restates stale leg resistances and an edit count; README's "both records say so" goes stale
+- **PR #524**: fix(sim): drop restated resistance and edit count from post-layout noise-tran records
+
 ### 2026-12-03
 
 - **Issue #514** (closed): Remove stale resistance and token counts from extracted reset records
@@ -397,9 +402,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #124** (closed): Install ratification/ee-key and ratification/market-key reviewer trees (product#151)
 - **PR #126**: feat: pin klt 0.7.0 and restore strict LVS evidence for T1 items 4/11
 - **Issue #123** (closed): Upgrade klt to 0.7.0 and restore strict LVS evidence for T1 item 4
-
-### 2026-10-04
-
-- **PR #121**: docs: add erratum for kickback records' hardcoded tt/27C corner prose
-- **Issue #75** (closed): Kickback evidence writer hardcodes 'tt/27C' corner prose into every non-tt record it writes
 
