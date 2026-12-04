@@ -17,7 +17,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/_shared.py",
         "passed": true,
-        "content_hash": "sha256:6577ae62dba52c72dab84911edb9c9fdf9c35d212cae903effb1cb56a25237f7"
+        "content_hash": "sha256:2869b8cf087d0ec5f2316205329d0536f2cb2896b38f9bef5098b2cf31623c62"
       },
       {
         "check": "present",
