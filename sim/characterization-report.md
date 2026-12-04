@@ -110,7 +110,7 @@ bound on the supply-network contribution**, not a best estimate of it. See
 
 | # | Row | Status | Target | Stretch | Worst measured (post-layout unless noted) | Target met? | Stretch met? |
 |---|---|---|---|---|---|---|---|
-| 1 | Offset sigma | RATIFIED (DR-002, coverage by DR-005). Stretch disposition change **PROPOSED** (DR-014, awaiting ratification) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | Extracted fixed-time pick-off, random 3σ at `ff_mm`, 1.8 V, 27 °C, N=16. Recorded gain gives 7.5607 mV. Proposed 0 → +1 mV secant gives **8.1246 mV** | **yes** for the linearized pick-off at all five measured corners. Across the four fixed gains, the largest per-corner 95 % interval endpoint is 13.40 mV (1.12× margin, independent Gaussian draws) | Recorded-gain sample estimates clear 8 mV (1.06× worst case). All five exceed 8 mV under the proposed secant (8.0020–8.1246 mV). With a quadratic tangent, `ss_mm` and `fs_mm` fall below 8 mV. Every 95 % interval crosses 8 mV at N=16 |
+| 1 | Offset sigma | RATIFIED (DR-002, coverage by DR-005). Stretch disposition change **PROPOSED** (DR-014, awaiting ratification) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | Extracted fixed-time pick-off, random 3σ at `ff_mm`, 1.8 V, 27 °C, N=16. Recorded gain gives 7.5607 mV. Proposed 0 → +1 mV secant gives **8.1246 mV** | **yes** for the linearized pick-off at all five measured corners. Across the four fixed gains, the largest per-corner 95 % interval endpoint is 13.40 mV (1.12× margin, independent Gaussian draws) | Recorded-gain sample estimates clear 8 mV (1.06× worst case). All five exceed 8 mV under the proposed secant with nearest-sample selection (8.0020–8.1246 mV); `ss_mm` (0.039 %) and `fs_mm` (0.025 %) are inside the 0.6 % schematic sampling sensitivity, so not established. With a quadratic tangent, `ss_mm` and `fs_mm` fall below 8 mV. Every 95 % interval crosses 8 mV at N=16 |
 | 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms regeneration-inclusive (`fs`/125 °C); 0.9372 mV rms on the AC **lower bound**, same corner | **yes** (5.13×; 4.21× at the CI's upper bound) — on the regeneration-inclusive basis; see row 2 | no (breached at 4 of 7 on the AC basis) |
 | 3 | Decision time vs. overdrive | RATIFIED (DR-005) | ≤ 1.5 ns @ 50 mV | ≤ 0.8 ns @ 50 mV | 0.7575 ns (`fs`/125 °C) | **yes** (1.98×) | yes, but 1.06× |
 | 4 | Kickback | RATIFIED (DR-002 bound; DR-004 first compliant design) | ≤ 5 mV into 1 kΩ | ≤ 2 mV | 2.7204 mV (`sf`/−40 °C) | **yes** (1.84×) | no (breached at 5 of 7 — down from 6 of 7; `ff`/125 °C now clears at 1.9604 mV) |
@@ -257,8 +257,9 @@ proposed convention estimates this local gain using the nearest measured secant,
 with `f(0)` the mismatch-disabled control's pick-off at Vindiff = 0 — the
 **measured** endpoint (the negative-control mean × the record's gain),
 neither assumed zero nor fitted — **input range 0 to +1 mV**, pick-off at
-**evaluate_start + 0.65 ns**, and no intercept assumption beyond that
-measurement (its four-decimal print moves G₀ by ±0.002 V/V and 3σ by
+**evaluate_start + 0.65 ns** taken as the transient sample **nearest** that
+instant on each deck's time axis (no interpolation; DR-014 Decision 1), and no
+intercept assumption beyond that measurement (its four-decimal print moves G₀ by ±0.002 V/V and 3σ by
 ±0.0004 mV).
 
 **What the calibration resolves.** The five samples at 0, +1, +2, +5
@@ -432,8 +433,10 @@ report carries. DR-012 lists it among the movements past stated tolerance.
   7.1346 mV at the same corner.
 - **The 8 mV stretch remains unresolved at N=16.** All five point estimates
   clear 8 mV at the records' gain (7.39–7.56 mV, worst case 1.06×). All five
-  exceed it under the proposed 0 → +1 mV secant convention (8.0020–8.1246 mV)
-  and at G_free (8.18–8.38 mV). With the quadratic tangent, three exceed it
+  exceed it under the proposed 0 → +1 mV secant convention with
+  nearest-sample selection (8.0020–8.1246 mV; `ss_mm` and `fs_mm` by 0.039 %
+  and 0.025 %, inside the 0.6 % schematic interpolation sensitivity, so not
+  established) and at G_free (8.18–8.38 mV). With the quadratic tangent, three exceed it
   and two clear it (`ss_mm` 7.9964 mV and `fs_mm` 7.9948 mV). The 95 %
   interval **straddles 8 mV at every corner under every calibration** ([6.1985, 12.9868] mV at `ff_mm`, G_0), so
   the population disposition stays open. One-sided p-values for a breach

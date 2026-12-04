@@ -61,6 +61,16 @@ and straddles 8 mV under every calibration. For `ff_mm` it is
 [6.20, 12.99] mV under the proposed secant. Per `CLAUDE.md` agents do not change a ratified
 disposition; this record puts the change to the operator.
 
+**Sampling qualification.** The exceedances above are under
+nearest-sample selection (Decision 1). Their margins over 8 mV are
+0.806 % (`tt_mm`), 0.039 % (`ss_mm`), 1.56 % (`ff_mm`), 1.55 % (`sf_mm`) and
+0.025 % (`fs_mm`). The `ss_mm` and `fs_mm` margins are smaller than the
+0.6 % schematic sampling sensitivity, so whether those two sit above or
+below 8 mV is **not established** by the archive. The `tt_mm` margin is
+close to that sensitivity, and `ff_mm` and `sf_mm` are about 2.6× it. The
+population disposition does not depend on this: every 95 % interval
+straddles 8 mV. The records were not re-run by interpolation here.
+
 ## Decision (proposed)
 
 1. **Adopt the zero-overdrive gain as the calibration of the near-zero
@@ -68,12 +78,24 @@ disposition; this record puts the change to the operator.
    (Vindiff → v(OUTP) − v(OUTN) at evaluate_start + 0.65 ns):
    `G₀ = [f(+1 mV) − f(0)] / 1 mV`, where `f(0)` is the mismatch-disabled
    control's measured pick-off at Vindiff = 0. The secant is the average
-   slope over 0 to +1 mV. Using it for either polarity assumes this average
+   slope over 0 to +1 mV. **Sampling convention:** every pick-off value
+   (the four calibration points, `f(0)`, and each mismatch draw) is the
+   transient sample **nearest** evaluate_start + 0.65 ns on that deck's own
+   time axis (`offset.py` `_pickoff_value`), with no interpolation. The
+   output is regenerating at that instant, so the result depends on this
+   selection: the klt-t1 requests' interpolated `.meas ... AT=` cards read
+   the same instant differently. On this block's schematic at TT,
+   interpolating changed the recorded four-point gain by 0.6 %. That is a
+   sensitivity, not a correction factor, and it is not transferred to the
+   extracted results. Using it for either polarity assumes this average
    approximates the local gain on both sides of zero. The archive leaves
    the tangent at zero and the error for negative draws undetermined.
 2. **Re-open row 1's ≤ 8 mV stretch disposition**, from "met (1.06×)" to:
    **all five sample estimates exceed 8 mV under the proposed secant
-   convention at N = 16.** A quadratic tangent puts two below 8 mV.
+   convention at N = 16, with nearest-sample pick-off selection.** The
+   `ss_mm` and `fs_mm` exceedances (0.039 %, 0.025 %) are inside the 0.6 %
+   sampling sensitivity and are not established. A quadratic tangent puts
+   two below 8 mV.
    Under either convention each 95 % interval includes 8 mV. At G₀ the
    one-sided p-values for a breach are 0.3495–0.3815. The population
    stretch disposition stays open.
