@@ -2021,8 +2021,17 @@ class TestNoiseTranInjectionCalibrationAndInterval(unittest.TestCase):
             )
         with tempfile.TemporaryDirectory() as scratch:
             runs = Path(scratch)
+            # A different extraction must change the resistance reported for each gate.
+            fragment = cd_run.PEX_FRAGMENT.read_text()
+            for side, value in (("P", "12.34"), ("N", "56.78")):
+                leg = f"OUT{side}1__t4"
+                hub = f"OUT{side}1"
+                row = next(line for line in fragment.splitlines()
+                           if line.startswith(f"R_{leg}_{hub} "))
+                fragment = fragment.replace(row, f"R_{leg}_{hub} {leg} {hub} {value}")
             with unittest.mock.patch.object(cd_run.noise_tran, "_begin_dut_record",
                     return_value=(FakePdkInfo(), "test", "sha", runs / "record.md", runs)), \
+                    unittest.mock.patch.object(cd_run.noise_tran, "_dut_lines", return_value=fragment), \
                     unittest.mock.patch.object(cd_run.noise_tran, "_finalize_record") as finish:
                 cd_run.noise_tran.write_noise_tran_evidence(res)
             self.assertTrue((runs / "preamp_noise.log").is_file())
@@ -2037,6 +2046,8 @@ class TestNoiseTranInjectionCalibrationAndInterval(unittest.TestCase):
         self.assertIn("20261121-091933-4d73da9", text)
         self.assertNotIn("| Delta | Ratio |", text)
         self.assertIn("AC diff target", text)
+        self.assertIn("`OUTP1__t4` to `GST_P` (12.34 ohm)", text)
+        self.assertIn("`OUTN1__t4` to `GST_N` (56.78 ohm)", text)
         self.assertIn("achieved diff", text)
         self.assertIn("decision-transition cross-check", text)
 

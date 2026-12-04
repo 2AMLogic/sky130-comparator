@@ -208,14 +208,9 @@ issue's own scope statement (issue #9) cites in full.
   the standard negative-control convention `sim/README.md` already uses for
   every other Monte Carlo record in this repo.
 - **`noise`**: break the latch's positive-feedback loop to get a
-  well-posed small-signal `.noise` analysis -- the standard "break the loop
-  for small-signal analysis" circuit-analysis technique, not specific to
-  any topology, and a deliberate **lower bound** on the true
-  regeneration-inclusive noise (the latch pair's own regenerative-phase
-  noise contribution is excluded by construction -- see the port source's
-  own `spec/decision-records/
-  DR-004-comparator-topology-and-noise-budget.md` for the full
-  derivation). Pre-DR-004 this meant diode-connecting stand-in loads on a
+  well-posed small-signal `.noise` analysis. This bench integrates noise under a static transfer function.
+  Decision noise depends on each device's transfer through the clocked
+  sampling aperture. Pre-DR-004 this meant diode-connecting stand-in loads on a
   dynamic input stage's drain nodes with CLK held at VDD (an
   integration-phase proxy); since DR-004 (issue #34) the DUT itself
   carries a continuously-biased preamplifier, and the sub-model is simply
@@ -994,8 +989,7 @@ drivers' verdict output (`clears` / `DOES NOT clear`, `MEETS` /
   yield-fraction claim.
 - `noise` -- `records/20260916-001416-52eb9b2.md`: single-ended
   input-referred noise 0.3158 mV rms, differential estimate 0.4466 mV rms.
-  Still the loop-broken lower bound by construction (it excludes the
-  regenerative phase) -- see the methodology note above.
+  This historical AC measurement excludes the regenerative phase.
 - `kickback` (tt/27C) -- `records/20260916-060139-f1eb978.md`: first-ever
   measurement, both variants PASS. `loaded` (1 kOhm source impedance, 50 mV
   overdrive) peaks at **144.60 mV** on `VINP` / 131.07 mV on `VINN`; the
@@ -1164,7 +1158,7 @@ agents do not relax the ratified spec to make results pass):
   and a 1 % breach was already recorded at `sf`/-40C. The layout moves it the
   predicted way. The `ideal` control still collapses to exactly 0.0000 mV.
 - **Input-referred noise 0.6576 mV rms** against the <= 0.6 mV stretch bound
-  (<= 1.0 mV target cleared 1.52x), still the loop-broken lower bound.
+  (<= 1.0 mV target cleared 1.52x), on the loop-broken preamp AC basis.
 
 Offset 3-sigma is 7.3338 mV against the 8 mV stretch bound -- cleared, with
 1.09x left. Decision time clears both bounds at both anchors.
@@ -1298,7 +1292,7 @@ asserting a canned one, so a record can no longer name the wrong cause.
 `records/20260926-055806-3034c41.md`. This is the one run DR-006 named as the
 evidence that would re-close the Input-referred noise row's compliance basis:
 regeneration-inclusive, extracted netlist, **at `fs`/125C** -- the corner where
-the AC lower bound left only 1.06x target margin.
+the target was 1.06x the historical AC preamp integral.
 
 | Quantity | Value |
 |---|---|
@@ -1306,7 +1300,7 @@ the AC lower bound left only 1.06x target margin.
 | central 90% bootstrap interval | [0.1961, 0.3009] mV |
 | vs. ratified `<= 1.0 mV` **target** | **3.94x** margin (3.32x at the CI's upper bound) |
 | vs. `<= 0.6 mV` stretch figure | 2.36x (1.99x at the CI's upper bound) -- but see below |
-| AC loop-broken **lower bound**, same corner (unchanged) | 0.9423 mV rms |
+| Loop-broken AC preamp integral at the same corner | 0.9423 mV rms |
 | Decision-transition cross-check | degenerate, all-one-way (16/16 resolved) |
 
 DR-006 Amendment 1 closed the historical target basis using this run. The
@@ -1324,8 +1318,7 @@ bounds. [Historical decision](../../spec/decision-records/DR-006-post-layout-noi
   issue #95 -- none of which changes the disposition) and the two bases
   disagree; per `CLAUDE.md` the breach record stands rather than being erased
   by a different method's number. DR-006 Decision 4 is unchanged.
-- **Statements that cite the AC lower-bound figure still carry the 1.06x
-  qualifier.** That figure is unchanged. What changed is that it is no longer
+- The historical 1.06x ratio compares the target to the AC preamp integral. What changed is that it is no longer
   the row's *only* basis at this corner.
 - **Five graded corners remain unmeasured post-layout** for this sub-command as
   of this record. Issue #89 has since run two of them (`ss`/-40C, `ff`/125C),

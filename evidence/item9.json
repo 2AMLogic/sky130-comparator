@@ -31,14 +31,14 @@
         "role": "testbench",
         "path": "sim/comparator-decision/noise.py",
         "passed": true,
-        "content_hash": "sha256:da9f61cf3c486e86d03e3e8b677e5aa29b084e0aa641161d0bd79277bda8cade"
+        "content_hash": "sha256:19e6d0641982cb22ba5d88d13b3fddf60b73cae505b6fbeaf1054501de055132"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/comparator-decision/noise_tran.py",
         "passed": true,
-        "content_hash": "sha256:a80dcc5e163de5d03b54b736c39b689d0c47f13a5bfbe13d07d304e1d6d5e6ec"
+        "content_hash": "sha256:dbb6ca22d71c7fce7fb9908102e66d90cc0c219a5b3ab3d1f22a1c69b9c1ed94"
       },
       {
         "check": "present",

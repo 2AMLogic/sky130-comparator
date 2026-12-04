@@ -37,7 +37,7 @@ and its Amendment 1:
      to 7 significant digits between `Vinp`-only (`0.4033674 mV`, archived log
      `sim/comparator-decision/corners/20261121-033551-4d73da9/noise.log`) and
      balanced drive (`0.4033674 mV`, replay record
-     `sim/comparator-decision/records/20261203-211254-a4c07c57.md`), with
+     `sim/comparator-decision/records/20261203-220113-c90b25da.md`), with
      identical `onoise_total = 1.202271 mV`. At 1 kHz both drives give
      9.693432 V/V from the 1 V reference to the differential preamp output.
    - **Extracted post-layout preamp**. At `ff`/125 °C the 1 kHz gains are
@@ -60,25 +60,28 @@ and its Amendment 1:
    done
    ```
 
-   Gain check output (ngspice-47, 1.8 V, common mode 0.9 V):
+   Gain comparison at 1.8 V and 0.9 V common mode, rerun with ngspice-47,
+   sky130A `f6eeac7` and the harness at `ba5e207b` (comparison `20261204-000259-ba5e207b`).
+   These local gain-probe runs are diagnostic. The seven-corner grades below use the
+   balanced-drive records.
 
-   | DUT and PVT | Drive | Gain at 1 kHz (V/V) | Integrated input RMS (mV) | Integrated output RMS (mV) |
-   |---|---|---:|---:|---:|
-   | Schematic tt/27 °C | balanced | 9.693432 | 0.4033674 | 1.202271 |
-   | Schematic tt/27 °C | Vinp-only | 9.693432 | 0.4033674 | 1.202271 |
-   | Extracted ff/125 °C | balanced | 8.377916 | 0.6009033 | 1.224311 |
-   | Extracted ff/125 °C | Vinp-only | 8.383752 | 0.6000216 | 1.224311 |
+   | DUT and PVT | Drive | Gain at 1 kHz (V/V) | Integrated input RMS (mV) | Integrated output RMS (mV) | Gain-probe deck and raw output |
+   |---|---|---:|---:|---:|---|
+   | Schematic tt/27 °C | balanced | 9.693432 | 0.4033674 | 1.202271 | [Deck](../../sim/comparator-decision/corners/gain-comparison-20261204-000259-ba5e207b/schematic-tt-27-balanced.spice) · [log](../../sim/comparator-decision/corners/gain-comparison-20261204-000259-ba5e207b/schematic-tt-27-balanced.log) |
+   | Schematic tt/27 °C | Vinp-only | 9.693432 | 0.4033674 | 1.202271 | [Deck](../../sim/comparator-decision/corners/gain-comparison-20261204-000259-ba5e207b/schematic-tt-27-vinp-only.spice) · [log](../../sim/comparator-decision/corners/gain-comparison-20261204-000259-ba5e207b/schematic-tt-27-vinp-only.log) |
+   | Extracted ff/125 °C | balanced | 8.377916 | 0.6009033 | 1.224311 | [Deck](../../sim/comparator-decision/corners/gain-comparison-20261204-000259-ba5e207b/extracted-ff-125-balanced.spice) · [log](../../sim/comparator-decision/corners/gain-comparison-20261204-000259-ba5e207b/extracted-ff-125-balanced.log) |
+   | Extracted ff/125 °C | Vinp-only | 8.383752 | 0.6000216 | 1.224311 | [Deck](../../sim/comparator-decision/corners/gain-comparison-20261204-000259-ba5e207b/extracted-ff-125-vinp-only.spice) · [log](../../sim/comparator-decision/corners/gain-comparison-20261204-000259-ba5e207b/extracted-ff-125-vinp-only.log) |
 
-   | Corner (extracted unless noted) | Historical $\sqrt{2}\times$ record (mV) | Archived `Vinp`-only raw log (mV) | Balanced-drive replay (mV) | Balanced vs. `Vinp`-only | vs. $\le 0.6$ mV stretch (pre-rounding) | Balanced replay record (supersedes) |
+   | Corner (extracted unless noted) | Historical $\sqrt{2}\times$ record (mV) | Archived `Vinp`-only raw log (mV) | Balanced-drive replay (mV) | Balanced vs. `Vinp`-only | vs. $\le 0.6$ mV stretch (pre-rounding) | Terminal AC reissue (historical record in chain) |
    |---|---|---|---|---|---|---|
-   | `tt`/27 °C (schematic) | 0.5704 | 0.4033674 | 0.4033674 | 0.000% | clears | `20261203-211254-a4c07c57` (`20261121-033551-4d73da9`) |
-   | `sf`/−40 °C | 0.4877 | 0.3448680 | 0.3454311 | +0.163% | clears | `20261203-211630-f93187d` (`20261122-123607-a22c816`) |
-   | `ss`/−40 °C | 0.5409 | 0.3824870 | 0.3831288 | +0.168% | clears | `20261203-211507-f93187d` (`20261122-123605-a22c816`) |
-   | `fs`/−40 °C | 0.5426 | 0.3837098 | 0.3843984 | +0.179% | clears | `20261203-211641-f93187d` (`20261122-123609-a22c816`) |
-   | `tt`/27 °C | 0.6553 | 0.4633452 | 0.4640473 | +0.152% | **clears** (was breached) | `20261203-211444-f93187d` (`20261122-123557-a22c816`) |
-   | `ff`/125 °C | 0.8486 | 0.6000216 | **0.6009033** | +0.147% | **breached** (both unscaled & balanced) | `20261203-211551-f93187d` (`20261122-123606-a22c816`) |
-   | `sf`/125 °C | 0.8555 | 0.6049002 | **0.6057585** | +0.142% | **breached** | `20261203-211612-f93187d` (`20261122-123608-a22c816`) |
-   | `fs`/125 °C | 0.9372 | 0.6626940 | **0.6636048** | +0.137% | **breached** (1.51$\times$ under 1.0 mV target) | `20261203-211738-f93187d` (`20261122-123610-a22c816`) |
+   | `tt`/27 °C (schematic) | 0.5704 | 0.4033674 | 0.4033674 | 0.000% | clears | `20261203-220113-c90b25da` (`20261121-033551-4d73da9`) |
+   | `sf`/−40 °C | 0.4877 | 0.3448680 | 0.3454311 | +0.163% | clears | `20261203-220118-c90b25da` (`20261122-123607-a22c816`) |
+   | `ss`/−40 °C | 0.5409 | 0.3824870 | 0.3831288 | +0.168% | clears | `20261203-220115-c90b25da` (`20261122-123605-a22c816`) |
+   | `fs`/−40 °C | 0.5426 | 0.3837098 | 0.3843984 | +0.179% | clears | `20261203-220119-c90b25da` (`20261122-123609-a22c816`) |
+   | `tt`/27 °C | 0.6553 | 0.4633452 | 0.4640473 | +0.152% | **clears** (was breached) | `20261203-220114-c90b25da` (`20261122-123557-a22c816`) |
+   | `ff`/125 °C | 0.8486 | 0.6000216 | **0.6009033** | +0.147% | **breached** (both unscaled & balanced) | `20261203-220116-c90b25da` (`20261122-123606-a22c816`) |
+   | `sf`/125 °C | 0.8555 | 0.6049002 | **0.6057585** | +0.142% | **breached** | `20261203-220117-c90b25da` (`20261122-123608-a22c816`) |
+   | `fs`/125 °C | 0.9372 | 0.6626940 | **0.6636048** | +0.137% | **breached** (1.51$\times$ under 1.0 mV target) | `20261203-220120-c90b25da` (`20261122-123610-a22c816`) |
 
    All seven extracted raw archived logs live in
    `sim/comparator-decision/corners/20261122-08*-0e27f80/noise.log`; all eight
@@ -90,8 +93,10 @@ and its Amendment 1:
    `model-card-monte-carlo` label on the December replays was incorrect.
    The eight provenance-only reissues (`20261203-220113-c90b25da` through
    `20261203-220120-c90b25da`) carry the original decks, logs, PVT and
-   simulation environment. Their `Supersedes` fields identify the replay
-   rows above. They add zero Monte Carlo trials.
+   simulation environment. The table cites these terminal records. Each links to its
+   original replay through `Supersedes`. The records retain the replay's
+   interpretation of the AC integral. The stretch assessment below explains
+   why that integral cannot bound clocked decision noise.
 
 2. **Clocked transient noise (`run.py noise-tran`) injected $\sqrt{2}\times$ too
    much differential RMS on both the preamp inputs and the steering gates.**
@@ -111,7 +116,7 @@ and its Amendment 1:
    With per-side targets derived as $\sigma_{\text{diff}}/\sqrt{2}$ and
    verified directly with two-source ngspice-47 pair calibration decks
    (`injcal_input.log` / `injcal_gate.log` under
-   `sim/comparator-decision/corners/20261203-211953-f93187d/`):
+   `sim/comparator-decision/corners/20261204-000510-ba5e207b/`):
    - **Preamp input pair**: balanced AC diff target `0.6636 mV` $\to$
      per-side target `0.4692 mV` $\to$ achieved per-side `0.4665 mV`
      (`corr = 0.0030`), achieved differential RMS **`0.6588 mV`**.
@@ -121,8 +126,8 @@ and its Amendment 1:
 
    Re-running the extracted `fs`/125 °C closure case
    (`run.py noise-tran --dut extracted --corner fs --temp 125 --n 32 --seeds-per-point 4`,
-   record [`20261203-211953-f93187d.md`](../../sim/comparator-decision/records/20261203-211953-f93187d.md),
-   superseding `20261122-123628-a22c816`):
+   record [`20261204-000510-ba5e207b.md`](../../sim/comparator-decision/records/20261204-000510-ba5e207b.md),
+   a provenance reissue of `20261203-211953-f93187d`, which superseded `20261122-123628-a22c816`):
    - **Statistic (a) — Pick-off MC (`N = 32`, gain `18.9031 V/V`)**:
      $\sigma = \mathbf{0.1230\text{ mV rms differential}}$, central 90%
      bootstrap interval **`[0.0983, 0.1427] mV`** (order statistics 50 and 950
@@ -166,7 +171,7 @@ and its Amendment 1:
   either the estimate or its interval endpoint to the AC result in quadrature
   would count the preamp twice under different spectral weightings. These
   measurements therefore supply no combined decision-noise margin.
-  [Clocked record](../../sim/comparator-decision/records/20261203-211953-f93187d.md).
+  [Clocked record](../../sim/comparator-decision/records/20261204-000510-ba5e207b.md).
 
 The following evidence is needed for whole-comparator closure.
 
@@ -176,9 +181,9 @@ The following evidence is needed for whole-comparator closure.
      reaches the reset and tail gates through `CLKT`. The extracted deck also
      couples `CLKT` unequally to `OUTN` (2.7415e−17 F) and `OUTP`
      (4.2763e−17 F), so differential cancellation needs verification.
-     [Extracted closure deck](../../sim/comparator-decision/netlist-snapshots/20261203-211953-f93187d.spice#L240-L242).
+     [Extracted closure deck](../../sim/comparator-decision/netlist-snapshots/20261204-000510-ba5e207b.spice#L240-L242).
   2. **Coarse decision-transition cross-check (statistic (b)).** At 4
-     seeds/sign/point (`20261203-211953-f93187d`), only one of two overdrive
+     seeds/sign/point (`20261204-000510-ba5e207b`), only one of two overdrive
      pairs (`k = 0.75`) is non-degenerate (`4/4` vs `1/4` $\to$ `0.0802 mV`),
      so statistic (b) does not provide high-confidence independent
      corroboration of statistic (a).
@@ -199,16 +204,16 @@ The following evidence is needed for whole-comparator closure.
   `sf`/125 °C, `fs`/125 °C) was an artifact of the extra $\sqrt{2}$ multiplier
   pulling `tt`/27 °C (`0.4640 mV`) above `0.6 mV`.
 - Graded before rounding on the verified balanced-drive AC convention (and
-  equivalently on the unscaled archived `Vinp`-only logs), the extracted AC
-  lower bound breaches `≤ 0.6 mV` at **three of seven** corners — specifically
-  all three **125 °C hot corners**: `ff`/125 °C (`0.600903 mV`), `sf`/125 °C
-  (`0.605758 mV`), and `fs`/125 °C (`0.663605 mV`) — and clears at the four
+  equivalently on the unscaled archived `Vinp`-only logs), the loop-broken preamp's
+  1 kHz–1 GHz AC integral exceeds `≤ 0.6 mV` at **three of seven** corners — specifically
+  all three **125 °C hot corners**: `ff`/125 °C (`0.6009033 mV`), `sf`/125 °C
+  (`0.6057585 mV`), and `fs`/125 °C (`0.6636048 mV`) — and clears at the four
   remaining corners (`sf`/−40 °C `0.345431 mV`, `ss`/−40 °C `0.383129 mV`,
   `fs`/−40 °C `0.384398 mV`, and `tt`/27 °C `0.464047 mV`).
-- **The stretch breach stands.** Removing the $\sqrt{2}$ double-count does not
-  make the AC stretch pass; it narrows the breach from 4 of 7 to 3 of 7 (all
-  hot corners). Per `CLAUDE.md`, the `≤ 0.6 mV` stretch bound is unchanged and
-  is not erased by the clocked `noise-tran` figure.
+- **Clocked decision-noise stretch compliance remains open.** The AC
+  integral uses the static preamp transfer. Bounding whole-comparator
+  decision noise requires source spectra weighted through the clocked
+  aperture across all seven graded corners. The three AC breaches stand.
 
 ## Decision (proposed)
 
@@ -223,8 +228,8 @@ The following evidence is needed for whole-comparator closure.
 3. **Update DR-006 Decision §4's AC stretch breach count from 4 of 7 to
    3 of 7** (the three 125 °C corners: `ff`/125 °C, `sf`/125 °C, `fs`/125 °C;
    `tt`/27 °C clears at `0.4640 mV`), graded before rounding against the
-   balanced-drive records `20261203-211444-f93187d` through
-   `20261203-211738-f93187d`.
+   balanced-drive records `20261203-220114-c90b25da` through
+   `20261203-220120-c90b25da`.
 4. **Recommend Option B for operator ratification.** Reopen the ≤1.0 mV
    whole-comparator compliance basis. Measure the decision-input-referred
    contributions of the reset PMOS pair, regenerative PMOS pair and clock
@@ -243,9 +248,18 @@ The following evidence is needed for whole-comparator closure.
 
    Option A would retain the historical closure only for the preamp, steering
    pair and tail equivalent-source model. It leaves whole-comparator noise
-   unbounded. Market review found no like-for-like named-part RMS decision
-   noise comparison at 125 °C. The three AC stretch failures remain recorded
-   under either option. [Operator decision](https://github.com/2AMLogic/sky130-comparator/issues/509).
+   unbounded. Under either option the three hot-corner AC failures stand.
+   The SAR consumer allocates 1.0148 mV baseline and 0.5859 mV stretch.
+   Applying the Option B bounds to that budget requires confirming the
+   consumer's bandwidth and decision aperture. [Consumer noise row](../consumers.md).
+
+   The market reviewers checked TI TLV3603 jitter, TLV3801 hysteresis and
+   TLV3501 offset and hysteresis. Those quantities do not establish differential
+   RMS decision noise at 125 °C under a comparable aperture. A competitive
+   noise claim would require a named-part measurement on that basis.
+   [Market comparison](https://github.com/2AMLogic/sky130-comparator/pull/507#issuecomment-7394978504) ·
+   [Catalog comparison](https://github.com/2AMLogic/sky130-comparator/pull/507#issuecomment-7395004206) ·
+   [Operator decision](https://github.com/2AMLogic/sky130-comparator/issues/509).
 
 ## Alternatives considered
 
@@ -260,8 +274,7 @@ The following evidence is needed for whole-comparator closure.
 - **Claim the `≤ 0.6 mV` stretch now clears based on the `0.1230 mV` clocked
   `noise-tran` measurement.** Rejected: `CLAUDE.md` forbids using a different
   method (especially one that omits reset, regenerative PMOS and clock-shaper noise
-  and uses a white-band proxy) to erase a recorded AC lower-bound breach at three hot
-  corners.
+  and uses a white-band proxy) to erase the measured AC preamp breaches at three hot corners.
 - **Re-run all six other extracted corners and three schematic corners of
   `noise-tran` in this issue.** Deferred: `fs`/125 °C is the binding closure
   corner named by DR-006 Decision §3 and issue #503; historical `noise-tran`
@@ -275,9 +288,9 @@ The following evidence is needed for whole-comparator closure.
   and the historical DR-006 Amendment 1 ruling. Option B is proposed.
   Ratification of the compliance disposition remains with the operator.
 - `sim/characterization-report.md` §2 links this proposed record and the new
-  append-only evidence records (`20261203-211254-a4c07c57`,
-  `20261203-211444-f93187d`–`20261203-211738-f93187d`,
-  `20261203-211953-f93187d`).
+  append-only evidence records (`20261203-220113-c90b25da`,
+  `20261203-220114-c90b25da`–`20261203-220120-c90b25da`,
+  `20261204-000510-ba5e207b`).
 
 ## Consequences
 

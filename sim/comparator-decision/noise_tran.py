@@ -64,25 +64,19 @@ from offset import (  # noqa: E402
 from harness import evidence, pdk, toolchain  # noqa: E402
 
 
-# WHY THIS EXISTS. The `noise` sub-command (noise.py) is, by its own statement, a
-# LOWER BOUND: its loop-broken AC sub-model is the DR-004 preamplifier
-# verbatim, linearized at its static bias -- so it excludes (a) the real
-# time-varying propagation of that noise through the clocked evaluate
-# trajectory (shaper ramp, TAIL2 descent, steering conduction onset) and
-# (b) the latch front-end's own noise entering the decision after the
-# preamp. DR-002's Open items and issue #41's acceptance criteria both ask
-# for a regeneration-inclusive measurement "not the loop-broken
-# lower-bound sub-model". ngspice-46 has NO device-noise-enabled transient
-# analysis (verified against its NEWS: `trnoise` exists only on independent
-# sources), so device noise cannot simply be switched on in a transient.
+# The AC bench integrates differential preamp noise from 1 kHz to 1 GHz
+# at static bias. The clocked comparator samples through a time-varying
+# aperture during evaluate. Relating the two RMS values requires the
+# spectral weighting of that aperture. ngspice-46 supports TRNOISE on
+# independent sources, so this bench models the device terms as follows.
 #
 # METHOD -- equivalent-source injection into the FULL committed fragment,
 # the standard workaround when the simulator lacks device transient noise,
 # used deliberately and with its boundaries stated:
 #
 #  1. PREAMP term: the existing AC `noise` sub-command already yields the
-#     preamp's input-referred rms (single-ended, 1kHz-1GHz). That figure is
-#     re-injected per side as a TRNOISE() source in series with each
+#     preamp's differential input-referred RMS (1 kHz–1 GHz). Each independent
+#     TRNOISE source receives that RMS divided by sqrt(2) in series with its
 #     comparator input -- so the noise then propagates through the REAL
 #     clocked trajectory of the full fragment (the time-varying part the AC
 #     analysis cannot represent), not through a static linearization.
@@ -90,12 +84,12 @@ from harness import evidence, pdk, toolchain  # noqa: E402
 #     pair + strong tail verbatim (gates at the preamp's own static output
 #     common mode from stage 1's op point, CLKT at VDD -- the evaluate
 #     drive), drains DC-biased through ideal inductors to VDD and AC-loaded
-#     only by noiseless capacitors. `inoise_total` referred through one
-#     gate source is that stage's gate-referred rms over the same band.
+#     only by noiseless capacitors. `inoise_total` under balanced gate drive
+#     is the differential gate-referred RMS over the same band.
 #     The gate-referred figure is load-capacitance-insensitive (verified
 #     5f-40fF: +-0.7%), because capacitors are noiseless and the
 #     input-referral divides the load out; the load only shapes onoise.
-#     That rms is re-injected per side as a TRNOISE() source in series
+#     Each steering gate receives that RMS divided by sqrt(2) in series
 #     between each preamp output (OUTP1/OUTN1) and the corresponding
 #     steering gate -- the exact node pair where latch noise physically
 #     enters the decision.
@@ -106,7 +100,7 @@ from harness import evidence, pdk, toolchain  # noqa: E402
 #     `.option rndseed`. A calibration deck measures the actual injected
 #     std at na=1mV and the target amplitudes are scaled off that measured
 #     factor, so the record states achieved-vs-target injection rms
-#     directly. Correlation time is 0.5ns (~the 1GHz AC integration band's
+#     directly. Correlation time is 0.37ns (~the 1GHz AC integration band's
 #     Nyquist interval); the PSD shape mismatch vs. the real shaped device
 #     spectra is a stated approximation -- same band, same integrated rms.
 #  4. MONTE CARLO, two statistics from the same seeded deck family:
@@ -122,18 +116,10 @@ from harness import evidence, pdk, toolchain  # noqa: E402
 #        +/-{0.75, 1.5} * sigma_hat_mv (sigma_hat from (a)) the same deck
 #        runs M seeds per point through the FULL evaluate window and
 #        records the final latched decision. The pair-symmetric estimator
-#        p(+v)-p(-v) ~= 2*Phi(v/sigma)-1 inverts to a sigma per pair; if
-#        the latch's regenerative phase added significant noise beyond
-#        what (a) already sees at pick-off, the transition sigma comes out
-#        LARGER than (a)'s -- the two statistics agreeing (within the
-#        coarser CI of (b)) is the evidence that the regeneration phase
-#        adds no material term beyond the injected device noise, which is
-#        precisely the regeneration-inclusiveness claim this sub-command
-#        exists to make. The residual omissions, stated: the cross-coupled
-#        PMOS pair's noise DURING exponential separation (input-referred,
-#        divided by the exponentially growing regenerative gain -- a
-#        second-order term by the same division argument that demotes
-#        steering-pair Vth mismatch) and the reset PMOS (off in evaluate).
+#        p(+v)-p(-v) ~= 2*Phi(v/sigma)-1 inverts to a sigma per pair.
+#        Both statistics cover the injected preamp, steering and tail
+#        sources. Reset PMOS, regenerative PMOS and clock-shaper device
+#        noise still need decision-referred bounds.
 #
 # Injection topology note: the steering pair's device lines are re-emitted
 # with their GATE terminals moved to injected nodes GST_P/GST_N (via
@@ -1205,32 +1191,23 @@ def write_noise_tran_evidence(
     )
     a(two_statistics_line(result))
     if _shared.dut_provenance() == "extracted":
+        devices = _shared._parse_devices(_dut_lines())
+        legs = []
+        for base, injected_node, _drain, _hub in STEERING_GATE_INJECTION:
+            for instance in _shared._instance_names(devices, base):
+                leg = devices[instance][TERMINAL_GATE]
+                _, resistance = _shared._star_leg_resistor(devices, leg)
+                legs.append(f"`{leg}` to `{injected_node}` ({resistance} ohm)")
         a(
-            "- **How the injection is made post-layout** (issue #65): on the "
-            "extracted netlist each steering device's gate sits on its own "
-            "parasitic star leg (`OUTP1__t4`, `OUTN1__t4`) tied to the "
-            "preamp-output hub through that terminal's share of the net's "
-            "series resistance (75.87 / 97.49 ohm), so there is no node "
-            "on which to insert a series source by naming the gate net. The "
-            "deck therefore RE-POINTS those two star-leg resistors from "
-            "`OUTP1`/`OUTN1` onto the injected nodes `GST_P`/`GST_N` (values "
-            "unchanged) and places the sources `Vstp GST_P OUTP1` / "
-            "`Vstn GST_N OUTN1` exactly as the schematic-level deck does; "
-            "the device lines and every other extracted element are "
-            "byte-identical to the committed fragment, so the whole "
-            "injection is two changed tokens. Inserting on this side of the "
-            "leg rather than between the gate terminal and its leg is not a "
-            "judgement call: a star-leg node carries exactly one device "
-            "terminal and exactly one star resistor (asserted by the deck "
-            "builder, not assumed), so the leg resistor and an ideal source "
-            "are two-terminal elements in series and the two placements are "
-            "the same network. Convention for split devices (a schematic "
-            "device the layout draws as several parallel fingers): all "
-            "fingers are driven from the one injected node, each keeping its "
-            "own re-pointed leg. It is not exercised here -- the steering "
-            "pair is drawn as ONE W=8 device each, and the split devices on "
-            "this layout are the W=13 input pair, whose injection is at the "
-            "comparator PINS and needs no surgery at all."
+            "- **How the injection is made post-layout** (issue #65): "
+            "the deck moves each steering gate's star resistor from its "
+            f"preamp-output hub to the corresponding injected node: {', '.join(legs)}. "
+            "Each resistor keeps its extracted value. "
+            "The series sources connect `GST_P` to `OUTP1` and `GST_N` to "
+            "`OUTN1`. Each leg connects one gate terminal and one resistor, "
+            "so placing the source on either side of the resistor gives the "
+            "same network. Split fingers share the source and retain their "
+            "individual star resistors."
         )
         a(
             "- **Where the stage-2 AC anchor comes from post-layout**: the "
@@ -1312,19 +1289,13 @@ def write_noise_tran_evidence(
     a(
         f"- **Ratified bound comparison (DR-002)**: the Input-referred noise "
         f"row is RATIFIED at <= {NOISE_TARGET_MV:g} mV rms differential "
-        f"(target) / <= {NOISE_STRETCH_MV:g} mV (stretch). This record's "
-        f"clocked pick-off sigma {diff_rms_pickoff:.4f} mV "
-        f"(differential; each equal independent per-side pair is calibrated to "
-        f"diff/sqrt(2) so its differential RMS matches the balanced AC anchor, "
-        f"omitting cross-coupled and reset PMOS noise) "
-        f"{'clears' if diff_rms_pickoff <= NOISE_TARGET_MV else 'DOES NOT clear'} the target bound"
-        + (
-            f" and {'clears' if diff_rms_pickoff <= NOISE_STRETCH_MV else 'DOES NOT yet clear'} "
-            f"the stretch bound."
-            if diff_rms_pickoff <= NOISE_TARGET_MV else
-            " -- new information for the decision records to weigh, never "
-            "silently superseding DR-002's disposition."
-        )
+        f"(target) / <= {NOISE_STRETCH_MV:g} mV (stretch). At this corner the "
+        f"modeled preamp, steering pair and tail give a clocked pick-off sigma "
+        f"of {diff_rms_pickoff:.4f} mV differential, which "
+        f"{'clears' if diff_rms_pickoff <= NOISE_TARGET_MV else 'does not clear'} the target "
+        f"and {'clears' if diff_rms_pickoff <= NOISE_STRETCH_MV else 'does not clear'} the stretch. "
+        "Whole-comparator compliance remains open pending decision-referred "
+        "bounds for the omitted sources across all seven corners."
     )
     lines.extend(post_layout_delta_lines(
         "noise-tran", result.corner, result.temp_c, result.sigma_pickoff_mv,

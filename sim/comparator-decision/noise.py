@@ -58,8 +58,8 @@ from harness import evidence, pdk  # noqa: E402
 # The steering pair's GATE capacitance at OUTx1 is likewise omitted from
 # the sub-model's AC load (the absorber caps, which dominate that node's
 # capacitance, are included); both omissions are stated here so the record
-# inherits them. This remains a deliberate LOWER BOUND on the true
-# regeneration-inclusive noise, per the port source's own DR-004.
+# inherits them. The AC integral weights noise at static bias. Decision noise
+# also depends on the transfer through the clocked sampling aperture.
 #
 # The AC stimulus (issue #503) uses a BALANCED differential reference: one
 # AC=1 reference source `Vdiff` applies +0.5 V to `VINP` and -0.5 V to `VINN`
@@ -299,11 +299,10 @@ def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = 
         f"directly the differential input-referred noise rms with no extra "
         f"branch-doubling factor (issue #503). REDUCED SUB-MODEL, not "
         f"the full comparator_core.spice fragment: "
-        f"{VBIAS_NOTE_PEX if _shared.dut_provenance() == 'extracted' else VBIAS_NOTE}. This is a "
-        "named, flagged simplification (excludes the cross-coupled latch "
-        "pair's own regenerative-phase noise contribution) -- a LOWER BOUND "
-        "on the true regeneration-inclusive noise, per the port source's own "
-        "documented derivation (see README.md)."
+        f"{VBIAS_NOTE_PEX if _shared.dut_provenance() == 'extracted' else VBIAS_NOTE}. "
+        "This band integral describes the preamp at static bias. The clocked "
+        "sampling aperture weights each source spectrum differently. "
+        "Whole-comparator decision noise requires a decision-referred measurement."
     )
     if note:
         a(f"- **Note**: {note}")
@@ -340,8 +339,8 @@ def write_noise_evidence(result: NoiseResult, note: str = "", supersedes: str = 
         f"- **Ratified bound comparison (DR-002)**: the Input-referred noise "
         f"row is RATIFIED at <= {NOISE_TARGET_MV:g} mV rms differential "
         f"(target) / <= {NOISE_STRETCH_MV:g} mV rms (stretch). Graded before "
-        f"rounding ({diff_mv:.6f} mV rms differential, a LOWER BOUND, see Methodology), "
-        f"this record "
+        f"rounding ({diff_mv:.6f} mV rms differential), "
+        f"the loop-broken AC preamp integral "
         f"{'clears' if clears_target else 'DOES NOT clear'} "
         f"the target bound"
         + (
