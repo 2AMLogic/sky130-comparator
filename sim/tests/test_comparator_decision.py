@@ -1412,6 +1412,131 @@ class TestRegenSweepPolarity(unittest.TestCase):
         self.assertEqual(by_v[+20.0].outcome, "resolved")
         self.assertEqual(by_v[+50.0].outcome, "resolved")
 
+    def test_a_sweep_with_a_wrong_polarity_point_fails_the_cli(self):
+        """Issue #526, end to end through the real classifier: every point
+        of this sweep has a crossing time and the +50 mV point resolves,
+        but the five points below the flip decide the wrong way -- so the
+        CLI must exit 1, agreeing with the INCOMPLETE its record states."""
+        with unittest.mock.patch.object(cd_run._shared, "_run_many", self._fake_run_many), \
+                unittest.mock.patch.object(cd_run.pdk, "resolve_or_raise"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            rc = cd_run.main(["regen", "--quiet"])
+        self.assertEqual(rc, 1)
+
+
+class TestRegenOutcomeGates(unittest.TestCase):
+    """Issue #526: the two `regen` gates that consume a point's crossing
+    time read the classified outcome instead. #66 kept the crossing time of
+    an opposite-sign crossing as diagnostic evidence, so a `wrong-polarity`
+    point HAS a time: the CLI exit status (which read `regen_time_ns is
+    None`) exited 0, and the +50 mV post-layout timing reference (which read
+    `regen_time_ns is not None`) handed that opposite-sign time to the delta
+    helper -- for a sweep whose own record says INCOMPLETE, because the
+    record already graded on outcome.
+
+    `TABLE` is the issue's own table, one synthetic +50 mV point per row:
+    (outcome, crossing time, CLI exit, record overall, sent to the delta
+    helper)."""
+
+    TABLE = (
+        ("resolved", 1.0, 0, "PASS", True),
+        ("wrong-polarity", 1.0, 1, "INCOMPLETE", False),
+        ("non-decision", None, 1, "INCOMPLETE", False),
+    )
+
+    def setUp(self):
+        self.addCleanup(cd_run.set_dut_provenance, "schematic")
+
+    @staticmethod
+    def _point(vindiff_mv, outcome, cross_ns):
+        return cd_run.regen.RegenPoint(
+            vindiff_mv=vindiff_mv, regen_time_ns=cross_ns, log_text="",
+            outcome=outcome,
+        )
+
+    def _cli_exit(self, points):
+        with unittest.mock.patch.object(cd_run.regen, "run_regen_sweep", return_value=points):
+            with contextlib.redirect_stdout(io.StringIO()):
+                return cd_run.main(["regen", "--quiet"])
+
+    def _record(self, points):
+        """Render the regen record as an `--dut extracted` run at `tt`/27C
+        (a corner with a committed schematic baseline), record plumbing
+        mocked out. Returns the writer's text and the delta helper as a
+        wrapping spy, so a test asserts both what the record says and what
+        it was handed."""
+        regen = cd_run.regen
+        captured = {}
+
+        def fake_finalize(lines, *a, **k):
+            captured["lines"] = lines
+            return Path("unused")
+
+        with contextlib.ExitStack() as stack:
+            patch = stack.enter_context
+            patch(unittest.mock.patch.object(
+                regen, "_begin_dut_record",
+                lambda kind: (FakePdkInfo(), "rec", "sha", Path("r.md"), Path("c"))))
+            patch(unittest.mock.patch.object(regen, "_record_header", lambda rid: []))
+            patch(unittest.mock.patch.object(regen, "_finalize_record", fake_finalize))
+            patch(unittest.mock.patch.object(regen.evidence, "write_new_text", lambda *a, **k: None))
+            delta = patch(unittest.mock.patch.object(
+                regen, "post_layout_delta_lines", wraps=regen.post_layout_delta_lines))
+            cd_run.set_dut_provenance("extracted")
+            regen.write_regen_evidence(points, "tt", 27.0)
+        return "\n".join(captured["lines"]), delta
+
+    def test_cli_exit_follows_the_classified_outcome(self):
+        """The wrong-polarity row is the one the old time-presence test got
+        wrong: it has a crossing time, and must still exit 1."""
+        for outcome, cross_ns, exit_code, _, _ in self.TABLE:
+            with self.subTest(outcome=outcome):
+                rc = self._cli_exit([self._point(50.0, outcome, cross_ns)])
+                self.assertEqual(rc, exit_code)
+
+    def test_record_overall_and_delta_reference_follow_the_outcome(self):
+        for outcome, cross_ns, exit_code, overall, sent in self.TABLE:
+            with self.subTest(outcome=outcome):
+                text, delta = self._record([self._point(50.0, outcome, cross_ns)])
+                self.assertIn(
+                    f"**Overall**: {overall} ({1 if exit_code == 0 else 0}/1 points resolved",
+                    text)
+                self.assertEqual(delta.called, sent)
+
+    def test_wrong_polarity_row_keeps_the_opposite_sign_crossing_time(self):
+        """Withholding the opposite-sign crossing from the delta reference
+        must not drop it from the record: it is the evidence for the label."""
+        text, delta = self._record([self._point(50.0, "wrong-polarity", 1.0)])
+        self.assertIn(
+            "| +50.00 | 1.0000 (opposite-sign crossing) | WRONG-POLARITY |", text)
+        self.assertNotIn("## Post-layout delta", text)
+        self.assertFalse(delta.called)
+
+    def test_mixed_sweep_exits_1_but_still_reports_its_valid_reference_delta(self):
+        points = [
+            self._point(50.0, "resolved", 0.5325),
+            self._point(5.0, "resolved", 1.1),
+            self._point(1.0, "wrong-polarity", 3.04),
+            self._point(0.5, "wrong-polarity", 2.66),
+        ]
+        self.assertEqual(self._cli_exit(points), 1)
+        text, delta = self._record(points)
+        self.assertIn("- **Overall**: INCOMPLETE (2/4 points resolved", text)
+        self.assertIn("2 WRONG-POLARITY, 0 NON-DECISION", text)
+        self.assertIn(
+            "| +1.00 | 3.0400 (opposite-sign crossing) | WRONG-POLARITY |", text)
+        self.assertEqual(delta.call_args.args, ("regen", "tt", 27.0, 0.5325))
+        self.assertIn("| 0.4025 ns | 0.5325 ns | +0.1300 ns | 1.323x |", text)
+
+    def test_resolved_point_without_a_usable_time_is_not_the_reference(self):
+        """A `resolved` label with a non-finite time is not a timing
+        reference: differencing it would write a NaN delta into evidence."""
+        for cross_ns in (float("nan"), float("inf")):
+            with self.subTest(cross_ns=cross_ns):
+                text, delta = self._record([self._point(50.0, "resolved", cross_ns)])
+                self.assertNotIn("## Post-layout delta", text)
+                self.assertFalse(delta.called)
+
 
 class TestOffsetBisectDeck(unittest.TestCase):
     """The issue #66 `offset-bisect` deck: same stimulus shape as `regen`,
@@ -2046,8 +2171,10 @@ class TestNoiseTranInjectionCalibrationAndInterval(unittest.TestCase):
         self.assertIn("20261121-091933-4d73da9", text)
         self.assertNotIn("| Delta | Ratio |", text)
         self.assertIn("AC diff target", text)
-        self.assertIn("`OUTP1__t4` to `GST_P` (12.34 ohm)", text)
-        self.assertIn("`OUTN1__t4` to `GST_N` (56.78 ohm)", text)
+        # Main's record-prose rule: the extracted resistances are not restated.
+        self.assertIn("`GST_P`/`GST_N`", text)
+        self.assertNotIn("12.34 ohm", text)
+        self.assertNotIn("56.78 ohm", text)
         self.assertIn("achieved diff", text)
         self.assertIn("decision-transition cross-check", text)
 

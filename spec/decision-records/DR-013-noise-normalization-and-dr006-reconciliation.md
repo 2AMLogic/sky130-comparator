@@ -94,9 +94,11 @@ and its Amendment 1:
    The eight provenance-only reissues (`20261203-220113-c90b25da` through
    `20261203-220120-c90b25da`) carry the original decks, logs, PVT and
    simulation environment. The table cites these terminal records. Each links to its
-   original replay through `Supersedes`. The records retain the replay's
-   interpretation of the AC integral. The stretch assessment below explains
-   why that integral cannot bound clocked decision noise.
+   original replay through `Supersedes`. The terminal records grade the integral
+   as a **preamp-only static AC figure**; the superseded replays' "lower bound"
+   wording is withdrawn (EE review F1). The decision aperture weights the same
+   sources differently, so the integral neither bounds nor floors clocked
+   decision noise. The measured integrals are unchanged.
 
 2. **Clocked transient noise (`run.py noise-tran`) injected $\sqrt{2}\times$ too
    much differential RMS on both the preamp inputs and the steering gates.**
@@ -120,6 +122,18 @@ and its Amendment 1:
    - **Preamp input pair**: balanced AC diff target `0.6636 mV` $\to$
      per-side target `0.4692 mV` $\to$ achieved per-side `0.4665 mV`
      (`corr = 0.0030`), achieved differential RMS **`0.6588 mV`**.
+   - **Steering gate bias (EE review F2)**: the archived latch bench biased both
+     gates at `v(OUTP1)` = 1.296623 V, one side's DC. The symmetric proxy now
+     uses the mean of the two preamp outputs, 1.298619 V (`noise_tran.py`,
+     stage 2). Single-corner `fs`/125 °C reruns of the latch AC bench give
+     `0.3943827 mV` at 1.296623 V, `0.3941709 mV` at 1.298619 V and
+     `0.3939601 mV` at 1.300614 V: the anchor moves by **−0.054 %**
+     (−0.21 µV), and the per-side target by the same fraction
+     (0.2789 → 0.2787 mV). That bounds the steering-pair share of the
+     pick-off figure to a change of the same order, far inside the
+     `[0.0983, 0.1427] mV` interval, but **the 32-seed pick-off was not
+     re-run at the corrected bias**; the archived `0.1230 mV` still carries
+     the 1.296623 V anchor. That rerun is a batch job tracked with #508.
    - **Steering gate pair**: balanced AC diff target `0.3944 mV` $\to$
      per-side target `0.2789 mV` $\to$ achieved per-side `0.2791 mV`
      (`corr = 0.0003`), achieved differential RMS **`0.3947 mV`**.
@@ -193,10 +207,20 @@ The following evidence is needed for whole-comparator closure.
      amplitudes; the other six extracted corners and three schematic corners
      remain on historical (un-divided per-side injection) records.
   4. **White-band PSD approximation.** `TRNOISE` uses a white Gaussian update
-     grid (`ts = 0.37 ns`) matched to the `1 kHz–1 GHz` integrated RMS rather
+     grid (source interval `ts = 0.37 ns`; a solver-failed deck is retried at
+     0.41 ns, which changes that seed's injected spectrum) matched to the `1 kHz–1 GHz` integrated RMS rather
      than shaped $1/f$ + thermal device PSDs. Equal integrated input RMS can
      produce different decision variance under a clock-dependent sampling
      aperture. The 0.1230 mV result applies to the injected white sources.
+     **Retry provenance (EE review F3).** The archived record cites 0.37 ns
+     and does not say whether any of its 32 pick-off seeds, or its decision
+     seeds, were retried at 0.41 ns: the harness did not log retries, so the
+     interval behind each cited seed cannot be established from the archive.
+     `noise_tran.py` now records every retried deck in the record's
+     per-seed interval provenance. Until a rerun states that no seed was
+     retried, or reports the affected seeds and their effect, the `0.1230 mV`
+     and `0.0802 mV` figures are cited as 0.37 ns nominal. That rerun is a
+     batch job tracked with #508.
 
 ### 2. Stretch bound ($\le 0.6$ mV rms differential) — DR-006 Decision §4
 

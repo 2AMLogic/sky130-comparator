@@ -160,6 +160,22 @@ def _decision_deck_name(k: float, sign: int, i: int) -> str:
     return f"dec_{k:g}_{'+' if sign > 0 else '-'}_{i}".replace(".", "p")
 
 
+# Decks that only converged on the perturbed grid in this process (EE F3):
+# the retry changes the injected spectrum for that seed, so the record must
+# say which seeds used NOISE_TRAN_RETRY_TS rather than imply one grid.
+RETRIED_DECKS: list[str] = []
+
+
+def interval_provenance_line() -> str:
+    """Per-seed update-interval provenance for the record (EE F3)."""
+    if not RETRIED_DECKS:
+        return (f"every noise-tran deck solved on the source interval "
+                f"{NOISE_TRAN_TS:g} s; none was retried at {NOISE_TRAN_RETRY_TS:g} s")
+    return (f"source interval {NOISE_TRAN_TS:g} s; {len(RETRIED_DECKS)} deck(s) were retried at "
+            f"{NOISE_TRAN_RETRY_TS:g} s after a solver failure ({', '.join(sorted(RETRIED_DECKS))}); "
+            f"the retry changes the injected spectrum for those seeds")
+
+
 def _run_many_ts_retry(builds, scratch_dir: Path, workers: int = 1) -> dict[str, str]:
     """Parallel batch of noise-tran decks, each retried once at the
     perturbed update interval on ngspice failure. `builds` is a list of
@@ -192,6 +208,7 @@ def _run_many_ts_retry(builds, scratch_dir: Path, workers: int = 1) -> dict[str,
                     failed.append((name, build))
     for name, build in failed:
         results[name] = _shared._run(build(NOISE_TRAN_RETRY_TS), scratch_dir, name)
+        RETRIED_DECKS.append(name)
     return results
 
 
@@ -798,8 +815,9 @@ def run_noise_tran(
             # Stage 1: preamp differential input-referred rms + its op point (gate CM for stage 2).
             preamp = noise.run_noise(corner=corner, temp_c=temp_c, quiet=quiet)
             logs["preamp_noise"] = preamp.log_text
-            # Stage 2: latch front-end differential gate-referred rms, biased at the preamp's own CM.
-            gate_cm = preamp.op_outp1_v
+            # Stage 2: latch front-end differential gate-referred rms, biased at the preamp's mean output CM.
+            # Mean of the two outputs: a symmetric proxy must not bias both gates at one side's DC (EE F2).
+            gate_cm = 0.5 * (preamp.op_outp1_v + preamp.op_outn1_v)
             latch = run_latch_noise(corner=corner, temp_c=temp_c, gate_cm_v=gate_cm, quiet=quiet)
             logs["latch_noise"] = latch.log_text
             # Stage 3: calibrate TRNOISE std-per-na, then derive independent per-side
@@ -1182,7 +1200,7 @@ def write_noise_tran_evidence(
         f"{result.cal_achieved_input_diff_rms_v * 1000:.4f} mV input / "
         f"{result.cal_achieved_gate_diff_rms_v * 1000:.4f} mV gate vs the AC diff targets), "
         f"correlation time {NOISE_TRAN_TS:g}s (~the 1GHz AC band's Nyquist "
-        f"interval). Modeled noise sources: preamp devices (+ extracted preamp "
+        f"interval; per-seed provenance: {interval_provenance_line()}). Modeled noise sources: preamp devices (+ extracted preamp "
         f"parasitics) and steering pair + latch tail (+ extracted latch front-end "
         f"parasitics). Stated unmodeled/omitted noise sources: the cross-coupled "
         f"regenerative PMOS pair (`XM_LATP_P`/`XM_LATP_N`), the reset PMOS pair "
@@ -1191,23 +1209,31 @@ def write_noise_tran_evidence(
     )
     a(two_statistics_line(result))
     if _shared.dut_provenance() == "extracted":
-        devices = _shared._parse_devices(_dut_lines())
-        legs = []
-        for base, injected_node, _drain, _hub in STEERING_GATE_INJECTION:
-            for instance in _shared._instance_names(devices, base):
-                leg = devices[instance][TERMINAL_GATE]
-                _, resistance = _shared._star_leg_resistor(devices, leg)
-                legs.append(f"`{leg}` to `{injected_node}` ({resistance} ohm)")
         a(
-            "- **How the injection is made post-layout** (issue #65): "
-            "the deck moves each steering gate's star resistor from its "
-            f"preamp-output hub to the corresponding injected node: {', '.join(legs)}. "
-            "Each resistor keeps its extracted value. "
-            "The series sources connect `GST_P` to `OUTP1` and `GST_N` to "
-            "`OUTN1`. Each leg connects one gate terminal and one resistor, "
-            "so placing the source on either side of the resistor gives the "
-            "same network. Split fingers share the source and retain their "
-            "individual star resistors."
+            "- **How the injection is made post-layout** (issue #65): on the "
+            "extracted netlist each steering device's gate sits on its own "
+            "parasitic star leg tied to the `OUTP1`/`OUTN1` hub through that "
+            "terminal's share of the net's series resistance, so there is "
+            "no node on which to insert a series source by naming the gate "
+            "net. The deck therefore RE-POINTS each steering gate's star-leg "
+            "resistor from its hub onto the injected nodes `GST_P`/`GST_N`, "
+            "so each gate KEEPS its extracted series resistance, and places "
+            "the sources `Vstp GST_P OUTP1` / "
+            "`Vstn GST_N OUTN1` exactly as the schematic-level deck does; "
+            "the device lines and every other extracted element are "
+            "byte-identical to the committed fragment. Inserting on this "
+            "side of the leg rather than between the gate terminal and its "
+            "leg is not a judgement call: a star-leg node carries exactly "
+            "one device terminal and exactly one star resistor (asserted "
+            "by the deck builder, not assumed), so the leg resistor and an "
+            "ideal source are two-terminal elements in series and the two "
+            "placements are the same network. For a device the layout draws "
+            "as several parallel fingers, every finger is driven from the "
+            "one injected node for that device, each keeping its own "
+            "re-pointed leg. The star-leg names and the resistance values "
+            "are those of the extracted fragment "
+            "(`layout/comparator.pex.spice`, the DUT netlist named in this "
+            "record's provenance line), not restated here."
         )
         a(
             "- **Where the stage-2 AC anchor comes from post-layout**: the "
