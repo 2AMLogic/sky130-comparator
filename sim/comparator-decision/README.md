@@ -373,10 +373,14 @@ POST-LAYOUT DECK SURGERY note in
 1. **Which device, when the layout drew one schematic device as several.**
    Naming a schematic device names **every** drawn instance of it
    (`XM_PINP__a`, `XM_PINP__b`, …) and they are transformed together — one
-   device that happens to be drawn in pieces. Not exercised on this layout:
-   the steering pair is drawn unsplit (one W=8 device each), and the split
-   devices are the W=13 input pair, which neither sub-command moves. Both
-   records say so explicitly rather than leaving it implicit.
+   device that happens to be drawn in pieces. Each post-layout record
+   states the rule for its own move, not which devices this layout happens
+   to draw split: a `reset` record says every finger of a split source
+   moves with the terminal, and a `noise-tran` record says every finger of
+   a split device is driven from the one injected node. Which devices those
+   are on the current layout is read from the extracted fragment,
+   [`layout/comparator.pex.spice`](../../layout/comparator.pex.spice),
+   not from either record.
 2. **Where to cut, when no terminal sits on the logical node.** Every
    extracted terminal hangs off its own star leg (`TAIL2__t2`) tied to the
    net hub through that terminal's share of the net's series R. **The star

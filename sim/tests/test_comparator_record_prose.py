@@ -206,6 +206,10 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
         and `_finalize_record` mocked out and the per-point logs discarded,
         and return the lines it handed to `_finalize_record`.
 
+        `_begin_dut_record` is stubbed for either signature: a writer that
+        passes `netlist_text_fn` has it accepted and never invoked, so no
+        deck is built.
+
         Works in either DUT provenance: an extracted-mode writer also
         compares against its schematic-level record through
         `_shared.simulation_versions`, which needs a resolved PDK, so that
@@ -216,12 +220,13 @@ class TestSubsetCornerRecordLinesOmitStaleClaims(unittest.TestCase):
             captured["lines"] = lines
             return Path("unused")
 
+        def fake_begin(kind, *a, **k):
+            return FakePdkInfo(), "rec", "sha", Path("r.md"), Path("c")
+
         with contextlib.ExitStack() as stack:
             patch = stack.enter_context
             patch(unittest.mock.patch.object(
-                module, "_begin_dut_record",
-                lambda kind: (FakePdkInfo(), "rec", "sha",
-                              Path("r.md"), Path("c"))))
+                module, "_begin_dut_record", fake_begin))
             patch(unittest.mock.patch.object(
                 module, "_record_header", lambda rid, **k: []))
             patch(unittest.mock.patch.object(
@@ -429,6 +434,131 @@ class TestResetExtractedCounterfactualParagraph(unittest.TestCase):
                         "edits exactly 2 lines"):
             with self.subTest(retired=retired):
                 self.assertRegex(retired, EDIT_COUNT_RE)
+
+
+EXTRACTED_INJECTION_PREFIX = "- **How the injection is made post-layout**"
+FINGER_GEOMETRY_RE = re.compile(r"\bW\s*=\s*\d")
+NOT_EXERCISED_RE = re.compile(r"\bnot exercised\b", re.IGNORECASE)
+
+
+class TestNoiseTranExtractedInjectionParagraph(unittest.TestCase):
+    """Issue #519: the post-layout paragraph of a `noise-tran` record
+    restated the steering gates' extracted star-leg resistance ("75.87 /
+    97.49 ohm") and counted the edit it describes ("the whole injection is
+    two changed tokens") -- the defect #514 fixed in the `reset` writer,
+    left in this one. The committed fragment's two star-leg resistors are
+    81.0300268944 and 98.7474814997 ohm, so every record the writer minted
+    described an extraction that no longer existed, and nothing failed. The
+    paragraph now states the rule -- each steering gate's star leg is
+    re-pointed onto its injected node keeping its extracted resistance, and
+    every finger of a split device is driven from the one injected node --
+    and points at the fragment for the names and values.
+
+    This renders `write_noise_tran_evidence` in extracted mode with the
+    record writer fixture above and holds that one paragraph to three
+    properties: it states the injection rule, it names the fragment, and it
+    carries no resistance value, no edit count and no finger geometry. The
+    bite tests prove the guards match the retired wording, which stays
+    readable in the append-only committed records. A schematic-mode render
+    must not carry the paragraph at all."""
+
+    def setUp(self):
+        self.addCleanup(cd_run.set_dut_provenance, "schematic")
+        cd_run.set_dut_provenance("extracted")
+
+    @staticmethod
+    def _result():
+        points = [
+            {"k": k, "v_mv": v, "m": 16, "plus_ones": 13,
+             "minus_ones": 3, "unresolved": 0}
+            for k, v in ((0.75, 0.1129), (1.5, 0.2258))
+        ]
+        return cd_run.NoiseTranResult(
+            corner="tt", temp_c=27.0,
+            preamp=cd_run.noise.NoiseResult(
+                single_ended_rms_v=4.66e-4, differential_rms_v=6.59e-4,
+                op_tailp_v=1.2, op_outp1_v=1.1, op_outn1_v=1.1,
+                log_text="", corner="tt", temp_c=27.0,
+            ),
+            latch=cd_run.LatchNoiseResult(
+                gate_rms_v=3.1e-4, op_tail2_v=0.9, log_text="",
+                corner="tt", temp_c=27.0, gate_cm_v=1.18,
+                cl_ff=cd_run.noise_tran.LATCH_NOISE_CL_FF,
+            ),
+            trnoise_factor=0.86, na_input=5.4e-4, na_gate=3.6e-4,
+            cal_achieved_input_rms_v=4.66e-4, cal_achieved_gate_rms_v=3.1e-4,
+            gain_v_per_v=30.46, gain_cal_points=[],
+            pickoff_diffs=[0.0] * 64, sigma_pickoff_mv=0.1506,
+            sigma_pickoff_ci95_mv=(0.1294, 0.1678),
+            decision_points=points, sigma_decision_mv=0.1421,
+        )
+
+    def _injection_paragraphs(self, lines):
+        return [
+            ln for ln in lines if ln.startswith(EXTRACTED_INJECTION_PREFIX)
+        ]
+
+    @property
+    def paragraph(self):
+        hits = self._injection_paragraphs(
+            TestSubsetCornerRecordLinesOmitStaleClaims._render(
+                cd_run.noise_tran,
+                cd_run.noise_tran.write_noise_tran_evidence,
+                self._result()))
+        self.assertEqual(
+            len(hits), 1,
+            "expected exactly one post-layout injection field")
+        return " ".join(hits[0].split())
+
+    def test_paragraph_states_the_rule_and_points_at_the_fragment(self):
+        self.assertIn("RE-POINTS each steering gate's star-leg resistor",
+                      self.paragraph)
+        self.assertIn("onto the injected nodes `GST_P`/`GST_N`",
+                      self.paragraph)
+        self.assertIn("extracted series resistance", self.paragraph)
+        self.assertIn("every finger is driven from the one injected node",
+                      self.paragraph)
+        self.assertIn("`layout/comparator.pex.spice`", self.paragraph)
+
+    def test_paragraph_carries_no_resistance_edit_count_or_finger_geometry(
+            self):
+        self.assertNotRegex(self.paragraph, FIXED_RESISTANCE_RE)
+        self.assertNotRegex(self.paragraph, EDIT_COUNT_RE)
+        self.assertNotRegex(self.paragraph, FINGER_GEOMETRY_RE)
+        self.assertNotRegex(self.paragraph, NOT_EXERCISED_RE)
+
+    def test_resistance_guard_bites_on_the_retired_wording(self):
+        for retired in (
+                "that terminal's share of the net's series resistance "
+                "(75.87 / 97.49 ohm), so there is no node",
+                "each keeping its own 81.03 ohm leg"):
+            with self.subTest(retired=retired):
+                self.assertRegex(retired, FIXED_RESISTANCE_RE)
+
+    def test_edit_count_guard_bites_on_the_retired_wording(self):
+        for retired in (
+                "byte-identical to the committed fragment, so the whole "
+                "injection is two changed tokens.",
+                "exactly two tokens change"):
+            with self.subTest(retired=retired):
+                self.assertRegex(retired, EDIT_COUNT_RE)
+
+    def test_finger_geometry_guards_bite_on_the_retired_wording(self):
+        for retired in (
+                "the steering pair is drawn as ONE W=8 device each, and the "
+                "split devices on this layout are the W=13 input pair",
+                "It is not exercised here -- the steering pair"):
+            with self.subTest(retired=retired):
+                self.assertTrue(
+                    FINGER_GEOMETRY_RE.search(retired)
+                    or NOT_EXERCISED_RE.search(retired))
+
+    def test_schematic_render_carries_no_injection_paragraph(self):
+        cd_run.set_dut_provenance("schematic")
+        lines = TestSubsetCornerRecordLinesOmitStaleClaims._render(
+            cd_run.noise_tran, cd_run.noise_tran.write_noise_tran_evidence,
+            self._result())
+        self.assertEqual(self._injection_paragraphs(lines), [])
 
 
 class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
