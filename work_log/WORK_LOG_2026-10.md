@@ -2,6 +2,11 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-04
+
+- **PR #121**: docs: add erratum for kickback records' hardcoded tt/27C corner prose
+- **Issue #75** (closed): Kickback evidence writer hardcodes 'tt/27C' corner prose into every non-tt record it writes
+
 ### 2026-10-03
 
 - **PR #120**: chore(sim): remove dead ratified_oat_grid and unused measure.py surface
