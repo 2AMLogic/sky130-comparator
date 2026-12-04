@@ -1494,6 +1494,12 @@ class TestRegenOutcomeGates(unittest.TestCase):
         self.assertFalse(delta.called)
 
     def test_mixed_sweep_exits_1_but_still_reports_its_valid_reference_delta(self):
+        """A mixed sweep's record carries what was measured -- every
+        wrong-polarity row, the resolved count and the delta against the
+        valid +50 mV reference -- and interprets none of it (issue #532).
+        Here the times FALL from 1 mV to 0.5 mV (3.04 -> 2.66 ns) and both
+        points decided the wrong way, so "the monotonic growth from 50mV to
+        0.5mV above" would contradict the rows it follows."""
         points = [
             self._point(50.0, "resolved", 0.5325),
             self._point(5.0, "resolved", 1.1),
@@ -1504,10 +1510,17 @@ class TestRegenOutcomeGates(unittest.TestCase):
         text, delta = self._record(points)
         self.assertIn("- **Overall**: INCOMPLETE (2/4 points resolved", text)
         self.assertIn("2 WRONG-POLARITY, 0 NON-DECISION", text)
-        self.assertIn(
-            "| +1.00 | 3.0400 (opposite-sign crossing) | WRONG-POLARITY |", text)
+        for row in (
+            "| +1.00 | 3.0400 (opposite-sign crossing) | WRONG-POLARITY |",
+            "| +0.50 | 2.6600 (opposite-sign crossing) | WRONG-POLARITY |",
+        ):
+            self.assertIn(row, text)
         self.assertEqual(delta.call_args.args, ("regen", "tt", 27.0, 0.5325))
         self.assertIn("| 0.4025 ns | 0.5325 ns | +0.1300 ns | 1.323x |", text)
+        narrative = text.split("| +50.00 | 0.5325 | OK |\n\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("grows roughly as `ln(V_decided/Vindiff)`", narrative)
+        for observed in ("monotonic", "above"):
+            self.assertNotIn(observed, narrative)
 
     def test_resolved_point_without_a_usable_time_is_not_the_reference(self):
         """A `resolved` label with a non-finite time is not a timing

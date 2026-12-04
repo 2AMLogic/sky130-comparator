@@ -213,9 +213,11 @@ def write_regen_evidence(
     a("")
     a(
         "Expected shape: regeneration time grows roughly as `ln(V_decided/Vindiff)` "
-        "(standard positive-feedback latch behavior) as Vindiff shrinks -- the "
-        "monotonic growth from 50mV to 0.5mV above is the qualitative plumbing "
-        "check for that, not a quantitative claim against any spec row."
+        "(standard positive-feedback latch behavior) as Vindiff shrinks. That is "
+        "background for reading the table, not a finding about this sweep and "
+        "not a quantitative claim against any spec row. A committed sweep that "
+        "exhibits the shape is summarized under \"Committed records\" in "
+        "`sim/comparator-decision/README.md`."
     )
     a("")
     ref = next(
