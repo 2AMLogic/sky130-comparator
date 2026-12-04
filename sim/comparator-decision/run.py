@@ -216,6 +216,14 @@ def main(argv: list[str] | None = None) -> int:
         help="power: supply voltage in V for a supply-endpoint point "
         f"(default: the nominal {_shared.VDD} V). Refused for every other mode.",
     )
+    ap.add_argument(
+        "--drive", choices=noise.NOISE_DRIVES, default=None,
+        help="noise: AC input drive convention (`balanced` default: +0.5/-0.5 Vdiff "
+        "around VCM; `vinp-only`: legacy 1 V AC on VINP alone for comparison). "
+        "Noise evidence records require balanced drive.",
+    )
+    ap.add_argument("--differential-only", action="store_true",
+                    help="noise-tran diagnostic: remove common-mode noise from both injected pairs")
     ap.add_argument("--seed", type=int, default=1, help="offset: MC base seed")
     ap.add_argument("--n", type=int, default=16, help="offset / noise-tran: MC sample count")
     ap.add_argument(
@@ -293,6 +301,14 @@ def main(argv: list[str] | None = None) -> int:
     if args.vdd is not None and args.mode != "power":
         ap.error(f"--vdd only applies to `power`, not `{args.mode}`")
 
+    if args.differential_only and (args.mode != "noise-tran" or args.record):
+        ap.error("--differential-only requires noise-tran without --record (sensitivity control)")
+
+    if args.drive is not None and args.mode != "noise":
+        ap.error(f"--drive only applies to `noise`, not `{args.mode}`")
+    if args.record and args.drive == "vinp-only":
+        ap.error("--record requires balanced drive for noise evidence. Omit --record for a VINP-only comparison.")
+
     chunk_flags = [
         name for name, given in (
             ("--resume-dir", bool(args.resume_dir)),
@@ -345,7 +361,10 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if result.converged else 1
 
     if args.mode == "noise":
-        result = noise.run_noise(corner=args.corner, temp_c=args.temp, quiet=args.quiet)
+        result = noise.run_noise(
+            corner=args.corner, temp_c=args.temp, quiet=args.quiet,
+            drive=args.drive or "balanced",
+        )
         if args.record:
             path = noise.write_noise_evidence(result, note=args.note, supersedes=args.supersedes)
             print(f"wrote {path}")
@@ -355,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             result = noise_tran.run_noise_tran(
                 corner=args.corner, temp_c=args.temp, n_pickoff=args.n,
-                seeds_per_point=args.seeds_per_point,
+                seeds_per_point=args.seeds_per_point, differential_only=args.differential_only,
                 quiet=args.quiet, jobs=args.jobs,
                 resume_dir=Path(args.resume_dir) if args.resume_dir else None,
                 chunk_decks=args.chunk_decks, chunk_seconds=args.chunk_seconds,

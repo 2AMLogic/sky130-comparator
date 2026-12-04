@@ -370,19 +370,19 @@ def _emit_requests(gain_v_per_v: float | None) -> dict[str, str]:
         options={"timeout_s": 450, "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
     )
 
-    # -- item 5: input-referred noise (AC, loop-broken sub-model) -----------
+    # -- item 5: input-referred noise (AC, loop-broken sub-model, balanced drive)
     fstart = int(_shared.NOISE_FSTART_HZ)
     fstop = int(_shared.NOISE_FSTOP_HZ)
     requests["noise-request.json"] = _request(
         "bodies/noise-body.spice",
         _graded_corner_block(),
-        analysis={"kind": "noise", "args": f"v(outp1,outn1) Vinp dec 20 {fstart} {fstop} 20"},
+        analysis={"kind": "noise", "args": f"v(outp1,outn1) Vdiff dec 20 {fstart} {fstop} 20"},
         measurements=[
             {
                 "name": "inoise_diff_mv", "unit": "mV",
                 "limits": {"max": NOISE_MAX_MV},
                 "spec_row": ROW_NOISE_AC,
-                "expr": "inoise_total*sqrt(2)*1000",
+                "expr": "inoise_total*1000",
             },
             {
                 "name": "inoise_band_v", "unit": "V",

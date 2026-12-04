@@ -476,21 +476,27 @@ class TestNoiseTranExtractedInjectionParagraph(unittest.TestCase):
         return cd_run.NoiseTranResult(
             corner="tt", temp_c=27.0,
             preamp=cd_run.noise.NoiseResult(
-                single_ended_rms_v=4.66e-4, differential_rms_v=6.59e-4,
+                differential_rms_v=6.59e-4,
                 op_tailp_v=1.2, op_outp1_v=1.1, op_outn1_v=1.1,
                 log_text="", corner="tt", temp_c=27.0,
             ),
             latch=cd_run.LatchNoiseResult(
-                gate_rms_v=3.1e-4, op_tail2_v=0.9, log_text="",
+                gate_differential_rms_v=3.1e-4, op_tail2_v=0.9, log_text="",
                 corner="tt", temp_c=27.0, gate_cm_v=1.18,
                 cl_ff=cd_run.noise_tran.LATCH_NOISE_CL_FF,
             ),
             trnoise_factor=0.86, na_input=5.4e-4, na_gate=3.6e-4,
             cal_achieved_input_rms_v=4.66e-4, cal_achieved_gate_rms_v=3.1e-4,
+            cal_achieved_input_diff_rms_v=6.59e-4, cal_achieved_gate_diff_rms_v=4.4e-4,
             gain_v_per_v=30.46, gain_cal_points=[],
             pickoff_diffs=[0.0] * 64, sigma_pickoff_mv=0.1506,
-            sigma_pickoff_ci95_mv=(0.1294, 0.1678),
+            sigma_pickoff_ci90_mv=(0.1294, 0.1678),
             decision_points=points, sigma_decision_mv=0.1421,
+            logs={
+                "preamp_noise": "", "latch_noise": "",
+                "injcal_input": "cal_std_p=4.66e-4\ncal_std_n=4.66e-4\ncal_std_diff=6.59e-4\n",
+                "injcal_gate": "cal_std_p=3.1e-4\ncal_std_n=3.1e-4\ncal_std_diff=4.4e-4\n",
+            },
         )
 
     def _injection_paragraphs(self, lines):

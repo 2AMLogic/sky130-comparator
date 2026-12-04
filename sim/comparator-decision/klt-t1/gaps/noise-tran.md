@@ -13,8 +13,12 @@ The Input-referred noise row has two measured bases:
 - the **regeneration-inclusive basis** — transient-noise Monte Carlo with
   equivalent-source injection (`run.py noise-tran`), whose per-corner figure
   is a **sample statistic** (input-referred sigma over N pick-off seeds with a
-  95% CI, plus a decision-transition cross-check). This is the half
-  DR-006 Amendment 1 closed the row's compliance basis on.
+  central 90% bootstrap interval, order statistics 50 and 950 of 1,000).
+  The decision-transition estimate is a separate cross-check. DR-006
+  Amendment 1 used the historical convention. Under the superseded adaptive-grid calibration
+  the extracted fs/125 °C pick-off was 0.1230 mV for the preamp, steering
+  pair and tail. That record uses the earlier steering bias and through-origin
+  gain, with unknown per-seed retry intervals. Reset PMOS, regenerative PMOS and clock-shaper noise remain unbounded.
 
 This gap declares the second half for item 6, for two stacked reasons:
 
