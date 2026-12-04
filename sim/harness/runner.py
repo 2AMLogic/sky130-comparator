@@ -70,8 +70,9 @@ def run(
     tol = manifest.supply_tolerance if supply_tolerance is None else supply_tolerance
     supply_points = corners_mod.supply_points(manifest.nominal_supply_v, tol)
 
-    baseline_process = "tt" if "tt" in process_corners else process_corners[0]
-    baseline_temp = 27 if 27 in temperatures_c else temperatures_c[0]
+    baseline_process, baseline_temp = corners_mod.baseline_process_temp(
+        process_corners, temperatures_c
+    )
     baseline_supply = manifest.nominal_supply_v
 
     record_id = evidence.new_record_id()
