@@ -133,10 +133,10 @@ and its Amendment 1:
      per-side target `0.2789 mV` $\to$ achieved per-side `0.2791 mV`
      (`corr = 0.0003`), achieved differential RMS **`0.3947 mV`**.
 
-   Re-running the extracted `fs`/125 °C closure case
-   (`run.py noise-tran --dut extracted --corner fs --temp 125 --n 32 --seeds-per-point 4`,
-   record [`20261204-000510-ba5e207b.md`](../../sim/comparator-decision/records/20261204-000510-ba5e207b.md),
-   a provenance reissue of `20261203-211953-f93187d`, which superseded `20261122-123628-a22c816`):
+   The superseded clocked estimate at extracted `fs`/125 °C used
+   `run.py noise-tran --dut extracted --corner fs --temp 125 --n 32 --seeds-per-point 4`. The archived
+   record [`20261204-000510-ba5e207b.md`](../../sim/comparator-decision/records/20261204-000510-ba5e207b.md)
+   is a provenance reissue of `20261203-211953-f93187d`, which superseded `20261122-123628-a22c816`.
    - **Statistic (a) — Pick-off MC (`N = 32`, gain `18.9031 V/V`)**:
      $\sigma = \mathbf{0.1230\text{ mV rms differential}}$, central 90%
      bootstrap interval **`[0.0983, 0.1427] mV`** (order statistics 50 and 950
@@ -146,6 +146,13 @@ and its Amendment 1:
      $\sigma = \mathbf{0.0802\text{ mV}}$ from `k = 0.75` (`|Vod| = 0.0922 mV`,
      `+Vod 4/4`, `-Vod 1/4`, `0` unresolved); `k = 1.5` (`|Vod| = 0.1845 mV`,
      `+Vod 4/4`, `-Vod 0/4`) is degenerate (all-correct).
+
+   These two estimates describe the archived setup. A uniform-time replay of
+   its recorded input and gate amplitudes (544.335 and 323.5 µV) measured
+   **0.6300 and 0.3744 mV** differential against targets of 0.6636 and
+   0.3944 mV. The adaptive-grid calibration under-injected both by about 5%.
+   With a free decision midpoint the four-trial counts admit arbitrarily
+   small widths at the one mixed level. The 0.0802 mV estimate assumed zero offset.
 
    For a linear response, dividing both injection amplitudes by √2 would
    take 0.1951 mV to about 0.1380 mV. The archive gives 0.1230 mV.
@@ -163,7 +170,35 @@ and its Amendment 1:
    original bias, source amplitudes and unknown retry intervals. New
    campaigns also measure RMS and correlation on a uniform time grid
    (32 samples per source update) for both amplitude calibration and pair
-   verification. A fresh campaign is required to combine those changes.
+   verification. The four signed readings below reproduce the centered gain
+   with the gain decks at `b8fd03ac`, extracted fs/125 °C, 1.8 V, sky130A
+   `f6eeac7`, ngspice-47. The output is measured 0.65 ns after the evaluate
+   edge. These are noise-free diagnostic readings.
+
+   | Signed input (mV) | Differential output pick-off (mV) |
+   |---:|---:|
+   | −0.2 | 11.18780 |
+   | −0.1 | 12.89584 |
+   | +0.1 | 16.30653 |
+   | +0.2 | 18.01154 |
+
+   The calibration-only run at the mean steering bias (1.2986185 V) measured
+   0.817302 V/V RMS per unit source amplitude. Its uniform-grid differential
+   checks gave 0.657851 mV (input target 0.663605) and 0.393808 mV (gate
+   target 0.394171). This run stopped before the Monte Carlo trials. The
+   clocked spread under the current calibration awaits a fleet replay.
+
+   Independent sides also inject common-mode RMS of half the differential
+   target, about 0.332 mV at the input. The differential AC measurement
+   supplies no common-mode calibration. A matched-waveform diagnostic at
+   zero overdrive drove the extracted DUT with one captured input and gate
+   trace. Projecting both pairs onto equal and opposite disturbances kept
+   their instantaneous differences intact. The differential output pick-off
+   moved from 12.46570 to 12.46778 mV. This single draw tests sensitivity
+   to common mode. Estimating the effect on spread requires an ensemble
+   comparison. The runner's `--differential-only` option provides the control.
+   [Replay](../../sim/comparator-decision/pilots/replay-noise-control.py) ·
+   [Archived waveform](../../sim/comparator-decision/pilots/fs125-noise-control-20261204.csv).
 
    To reproduce just the calibration on the supported sim image, start with
    a new scratch directory. This first chunk exits 3 after the four
@@ -201,8 +236,8 @@ and its Amendment 1:
   0.748 mV rms** for that aggregate (`sqrt(1.0² − 0.6636²)`).
   The AC bench measures the band integral without a clock aperture.
   [Balanced-drive AC record](../../sim/comparator-decision/records/20261203-220120-c90b25da.md).
-- **Clocked noise of the modeled sources.** At the same corner the pick-off
-  gives **0.1230 mV rms** over 32 seeds (central 90% bootstrap interval
+- **Superseded clocked measurement.** At the same corner the archived pick-off
+  gave **0.1230 mV rms** over 32 seeds (central 90% bootstrap interval
   **[0.0983, 0.1427] mV**). This bench uses the AC preamp integral to set its
   white input injection and also injects steering-pair and tail noise. Adding
   either the estimate or its interval endpoint to the AC result in quadrature
@@ -218,6 +253,11 @@ The following evidence is needed for whole-comparator closure.
      reaches the reset and tail gates through `CLKT`. The extracted deck also
      couples `CLKT` unequally to `OUTN` (2.7415e−17 F) and `OUTP`
      (4.2763e−17 F), so differential cancellation needs verification.
+     The full extraction also contains 23 resistor branches outside the two AC
+     partitions. For example, the 282.687 Ω regenerative drain leg
+     `R_OUTP__t0_OUTP` contributes thermal noise with open-circuit density
+     squared 4kTR. Option B requires a decision-referred bound for these
+     resistors through the same aperture, with covariance where applicable.
      [Extracted closure deck](../../sim/comparator-decision/netlist-snapshots/20261204-000510-ba5e207b.spice#L240-L242).
   2. **Coarse decision-transition cross-check (statistic (b)).** At 4
      seeds/sign/point (`20261204-000510-ba5e207b`), only one of two overdrive
@@ -234,7 +274,11 @@ The following evidence is needed for whole-comparator closure.
      0.41 ns, which changes that seed's injected spectrum) matched to the `1 kHz–1 GHz` integrated RMS rather
      than shaped $1/f$ + thermal device PSDs. Equal integrated input RMS can
      produce different decision variance under a clock-dependent sampling
-     aperture. The 0.1230 mV result applies to the injected white sources.
+     aperture. Here 1 GHz is the upper edge of the historical preamp screen.
+     It also sets the amplitude assigned to the white transient sources. A
+     density-matched source would scale amplitude with its update interval
+     to hold low-frequency power density fixed. Closure requires measuring
+     aperture-weighted spectra and sensitivity to the update interval.
      For a white plateau, define effective bandwidth as integrated power
      divided by plateau power density. When totals match, the ratio of
      injected to device plateau power density is the device effective
@@ -276,19 +320,33 @@ The following evidence is needed for whole-comparator closure.
 
 1. **Keep the ratified bounds unchanged**: target $\le 1.0$ mV rms differential
    and stretch $\le 0.6$ mV rms differential (DR-002 §2). Nothing is relaxed.
-2. **Adopt balanced `+0.5 / -0.5` differential AC drive with direct
-   `inoise_total` (no extra $\sqrt{2}$) and per-side `diff / sqrt(2)`
-   `TRNOISE` calibration as the standing measurement convention** for
-   `run.py noise` and `run.py noise-tran`, with pick-off bootstrap intervals
-   labeled explicitly as **central 90% bootstrap intervals (order statistics 50
-   and 950 of 1,000)**. For the AC screen, refer each output-noise spectral
-   component through the measured differential transfer at its frequency
-   before integration. This preserves the historical 1 kHz–1 GHz comparison
-   while correcting its drive and branch scaling. At `ff`/125 °C, dividing
-   1.224311 mV of output noise by the 1 kHz gain of 8.377916 V/V instead
-   gives 0.1461 mV. That DC-gain convention answers a different question
-   once the preamp gain rolls off. The frequency-dependent integral is
-   0.6009033 mV. [GF180 DC-gain convention](https://github.com/2AMLogic/gf180-comparator/blob/79b3eed6/sim/comparator-preamp-noise/records/20260910-125200-4805118.md).
+2. **Adopt balanced differential excitation and remove the extra √2.** Keep
+   the 1 kHz–1 GHz integral as the fixed-band historical screen. Its upper
+   edge has no established relationship to the decision aperture. At
+   extracted `ff`/125 °C, the balanced gain-probe deck above with only the
+   upper frequency of its `noise` command varied gives the following
+   diagnostics (ngspice-47, sky130A `f6eeac7`, 20 points/decade).
+
+   | Upper edge | Integrated input RMS (mV) | Integrated output RMS (mV) |
+   |---:|---:|---:|
+   | 250 MHz | 0.2734458 | 1.181033 |
+   | 1 GHz | 0.6009033 | 1.224311 |
+   | 4 GHz | 1.356747 | 1.263180 |
+   | 16 GHz | 2.093402 | 1.352387 |
+
+   Referring each frequency through the falling gain amplifies the
+   high-frequency input integral. Referring integrated output noise through
+   passband gain instead gives 0.1461 mV at `ff`/125 °C and 0.1556 mV at
+   `fs`/125 °C (1.066359 mV / 6.851408 V/V) at the 1 GHz edge. The GF180
+   bench includes the decision stage in reset, whose gate capacitance loads
+   the preamp. A SKY130 comparison on that basis needs its corresponding load
+   and a bandwidth-convergence check. Whole-comparator grading requires the
+   clocked transfer at the consumer aperture. [GF180 measurement](https://github.com/2AMLogic/gf180-comparator/blob/79b3eed6/sim/comparator-preamp-noise/records/20260910-125200-4805118.md).
+
+   For the white-source experiment, each independent side receives its own
+   pair's differential target divided by √2. Report its source band, update
+   intervals and central 90% pick-off bootstrap interval (order statistics
+   50 and 950 of 1,000).
 3. **Update DR-006 Decision §4's AC stretch breach count from 4 of 7 to
    3 of 7** (the three 125 °C corners: `ff`/125 °C, `sf`/125 °C, `fs`/125 °C;
    `tt`/27 °C clears at `0.4640 mV`), graded before rounding against the
@@ -300,15 +358,17 @@ The following evidence is needed for whole-comparator closure.
 4. **Recommend Option B for operator ratification.** Reopen the ≤1.0 mV
    whole-comparator compliance basis. Measure the decision-input-referred
    contributions of the reset PMOS pair, regenerative PMOS pair and clock
-   shaper at all seven graded PVT points, or establish a conservative bound
+   shaper, together with thermal noise from extracted resistors outside both
+   AC partitions, at all seven graded PVT points, or establish a conservative bound
    covering each point. Combine the modeled and omitted contributions with a
    common decision aperture and input reference, weighting each device spectrum
    and accounting for covariance. The 0.748 mV budget applies only if the
    decision-referred preamp RMS is 0.6636 mV under that aperture and is
    uncorrelated with the remaining contribution. At extracted `fs`/125 °C,
    repeat the decision-transition cross-check at informative overdrives with
-   at least 64 independent trials per sign per point and report its uncertainty
-   alongside the pick-off estimate.
+   at least 64 independent trials per sign per point. Fit threshold and width
+   jointly, report signed unresolved counts and uncertainty, and compare
+   with the pick-off estimate under the same injection model.
    [Verification follow-up #508](https://github.com/2AMLogic/sky130-comparator/issues/508) ·
    [Device-noise bounds #510](https://github.com/2AMLogic/sky130-comparator/issues/510) ·
    [Decision cross-check #511](https://github.com/2AMLogic/sky130-comparator/issues/511).
@@ -318,7 +378,9 @@ The following evidence is needed for whole-comparator closure.
    unbounded. Under either option the three hot-corner AC failures stand.
    The SAR consumer allocates 1.0148 mV baseline and 0.5859 mV stretch.
    Applying the Option B bounds to that budget requires confirming the
-   consumer's bandwidth and decision aperture. [Consumer noise row](../consumers.md).
+   consumer's bandwidth and decision aperture. The target leaves 14.8 µV of
+   baseline allocation. A stretch compatibility claim needs ≤0.5859 mV on
+   that basis, 14.1 µV tighter than the comparator stretch. [Consumer noise row](../consumers.md).
 
    The market reviewers checked TI TLV3603 jitter, TLV3801 hysteresis and
    TLV3501 offset and hysteresis. Those quantities do not establish differential
@@ -329,6 +391,14 @@ The following evidence is needed for whole-comparator closure.
    that result. The paper supplies a circuit-class comparison and leaves
    competitiveness at the three SKY130 hot corners unresolved.
    [Bindra et al., Fig. 7](https://ris.utwente.nl/ws/portalfiles/portal/97766430/JSSCFINALVERSION_Harijot.pdf).
+   Miyahara et al. measured 0.6 mV at 1σ with 0.5 V input common mode.
+   ADI specifies a typical input noise density of 5.9 nV/√Hz for the
+   HMC674LC3C and HMC874LC3C. Converting density to clocked RMS requires
+   the noise spectrum and aperture. None of these sources supplies a
+   like-for-like 125 °C result for the operator's ruling in #509.
+   [Miyahara et al., Fig. 9](https://www.ssc.pe.titech.ac.jp/private/publications/2008/ASSCC/miyahara.pdf) ·
+   [HMC674LC3C](https://www.analog.com/media/en/technical-documentation/data-sheets/hmc674lc3c-674lp3e.pdf) ·
+   [HMC874LC3C](https://www.analog.com/media/en/technical-documentation/data-sheets/hmc874lc3c.pdf).
    [Market comparison](https://github.com/2AMLogic/sky130-comparator/pull/507#issuecomment-7394978504) ·
    [Catalog comparison](https://github.com/2AMLogic/sky130-comparator/pull/507#issuecomment-7395004206) ·
    [Operator decision](https://github.com/2AMLogic/sky130-comparator/issues/509).

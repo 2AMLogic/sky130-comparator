@@ -95,8 +95,7 @@ from harness import evidence, pdk, toolchain  # noqa: E402
 #  3. TRNOISE() semantics were characterized empirically on this exact
 #     ngspice build (see `run_trnoise_calibration`): the source emits
 #     interpolated Gaussian noise with build-dependent time-domain RMS,
-#     updated every `ts`; independent streams per source; re-seeded by
-#     `.option rndseed`. A calibration deck measures the actual injected
+#     updated every `ts`, with independent streams per source. A calibration deck measures the actual injected
 #     std at na=1mV and the target amplitudes are scaled off that measured
 #     factor, so the record states achieved-vs-target injection rms
 #     directly. Correlation time is 0.37ns (~the 1GHz AC integration band's
@@ -114,8 +113,8 @@ from harness import evidence, pdk, toolchain  # noqa: E402
 #     b. DECISION-TRANSITION cross-check (regeneration phase): at
 #        +/-{0.75, 1.5} * sigma_hat_mv (sigma_hat from (a)) the same deck
 #        runs M seeds per point through the FULL evaluate window and
-#        records the final latched decision. The pair-symmetric estimator
-#        p(+v)-p(-v) ~= 2*Phi(v/sigma)-1 inverts to a sigma per pair.
+#        records the final latched decision. A binomial probit fit estimates
+#        midpoint and width jointly from the signed overdrives.
 #        Both statistics cover the injected preamp, steering and tail
 #        sources. Reset PMOS, regenerative PMOS and clock-shaper device
 #        noise still need decision-referred bounds.
@@ -509,15 +508,33 @@ def run_latch_noise(
     )
 
 
+def _injection_sources(vindiff_v: float, na_input: float, na_gate: float, ts: float,
+                       differential_only: bool) -> tuple[list[str], list[str]]:
+    """Project each raw pair onto its differential component for the control."""
+    vp, vn = VCM + vindiff_v / 2, VCM - vindiff_v / 2
+    inp, inn = ("raw_ip", "raw_in") if differential_only else ("VINP", "VINN")
+    gp, gn = ("raw_gp 0", "raw_gn 0") if differential_only else ("GST_P OUTP1", "GST_N OUTN1")
+    inputs = [f"Vinp {inp} 0 dc {vp} TRNOISE({na_input:g} {ts:g} 0 0)",
+              f"Vinn {inn} 0 dc {vn} TRNOISE({na_input:g} {ts:g} 0 0)"]
+    gates = [f"Vstp {gp} dc 0 TRNOISE({na_gate:g} {ts:g} 0 0)",
+             f"Vstn {gn} dc 0 TRNOISE({na_gate:g} {ts:g} 0 0)"]
+    if differential_only:
+        inputs.extend([f"Vcm cm 0 dc {VCM}",
+                       "Eip VINP cm raw_ip raw_in 0.5", "Ein VINN cm raw_ip raw_in -0.5"])
+        gates.extend(["Egp GST_P OUTP1 raw_gp raw_gn 0.5", "Egn GST_N OUTN1 raw_gp raw_gn -0.5"])
+    return inputs, gates
+
+
 def _noise_tran_pickoff_deck(
     info: pdk.PdkInfo, corner: str, temp_c: float, vindiff_mv: float, seed: int,
     na_input: float, na_gate: float, log_name: str, ts: float = NOISE_TRAN_TS,
+    *, differential_only: bool = False,
 ) -> str:
     """One noise-seeded pick-off transient (statistic (a) above): the full
     committed fragment, inputs driven through per-side trnoise sources of
     the calibrated preamp rms, steering gates driven through per-side
     trnoise sources of the calibrated latch rms."""
-    vindiff_v = vindiff_mv / 1000.0
+    inputs, gates = _injection_sources(vindiff_mv / 1000.0, na_input, na_gate, ts, differential_only)
     evaluate_ns = PICKOFF_TSTOP_NS - RESET_NS - RESET_TR_NS
     period_ns = RESET_NS + RESET_TR_NS + evaluate_ns + 10.0
     lines = [
@@ -528,8 +545,7 @@ def _noise_tran_pickoff_deck(
             rndseed=seed,
         ),
         _clock_stimulus(evaluate_ns, period_ns),
-        f"Vinp VINP 0 dc {VCM + vindiff_v / 2} TRNOISE({na_input:g} {ts:g} 0 0)",
-        f"Vinn VINN 0 dc {VCM - vindiff_v / 2} TRNOISE({na_input:g} {ts:g} 0 0)",
+        *inputs,
         "",
         "* full committed fragment, with the steering pair's gates moved to",
         "* the injected nodes GST_P/GST_N (sizing verbatim; the series",
@@ -538,8 +554,7 @@ def _noise_tran_pickoff_deck(
     lines += _noise_tran_dut_block()
     lines += [
         "",
-        f"Vstp GST_P OUTP1 dc 0 TRNOISE({na_gate:g} {ts:g} 0 0)",
-        f"Vstn GST_N OUTN1 dc 0 TRNOISE({na_gate:g} {ts:g} 0 0)",
+        *gates,
         "",
         ".control",
         f"tran 0.002n {PICKOFF_TSTOP_NS}n",
@@ -553,11 +568,12 @@ def _noise_tran_pickoff_deck(
 def _noise_tran_decision_deck(
     info: pdk.PdkInfo, corner: str, temp_c: float, vindiff_mv: float, seed: int,
     na_input: float, na_gate: float, log_name: str, ts: float = NOISE_TRAN_TS,
+    *, differential_only: bool = False,
 ) -> str:
     """One noise-seeded full-decision transient (statistic (b) above): same
     injection topology as the pick-off deck, but the full evaluate window
     (NOISE_TRAN_EVALUATE_NS) so the final latched decision is recorded."""
-    vindiff_v = vindiff_mv / 1000.0
+    inputs, gates = _injection_sources(vindiff_mv / 1000.0, na_input, na_gate, ts, differential_only)
     period_ns = RESET_NS + RESET_TR_NS + NOISE_TRAN_EVALUATE_NS + 10.0
     lines = [
         *_deck_preamble(
@@ -567,8 +583,7 @@ def _noise_tran_decision_deck(
             rndseed=seed,
         ),
         _clock_stimulus(NOISE_TRAN_EVALUATE_NS, period_ns),
-        f"Vinp VINP 0 dc {VCM + vindiff_v / 2} TRNOISE({na_input:g} {ts:g} 0 0)",
-        f"Vinn VINN 0 dc {VCM - vindiff_v / 2} TRNOISE({na_input:g} {ts:g} 0 0)",
+        *inputs,
         "",
         "* full committed fragment, steering gates on injected nodes (see",
         "* the pick-off deck above for the topology note):",
@@ -576,8 +591,7 @@ def _noise_tran_decision_deck(
     lines += _noise_tran_dut_block()
     lines += [
         "",
-        f"Vstp GST_P OUTP1 dc 0 TRNOISE({na_gate:g} {ts:g} 0 0)",
-        f"Vstn GST_N OUTN1 dc 0 TRNOISE({na_gate:g} {ts:g} 0 0)",
+        *gates,
         "",
         ".control",
         f"tran 0.01n {RESET_NS + RESET_TR_NS + NOISE_TRAN_EVALUATE_NS}n",
@@ -604,23 +618,67 @@ def _decision_from_csv(csv_path: Path) -> int | None:
 _NORMAL_DIST = statistics.NormalDist()
 
 
+def fit_decision_transition(points: list[dict]) -> tuple[float, float]:
+    """Fit P(OUTP wins | v) = Phi((v - midpoint) / sigma), in mV.
+
+    Use all signed binomial counts, including saturated levels. Unresolved
+    decisions are censored with unknown sign. Withhold both estimates when
+    censoring or separation prevents a finite, increasing transition fit.
+    """
+    unavailable = (math.nan, math.nan)
+    if not points or any(p["unresolved"] for p in points):
+        return unavailable
+    counts = [(sign * p["v_mv"], p[key], p["m"] - p[key])
+              for p in points for sign, key in ((1, "plus_ones"), (-1, "minus_ones"))]
+    wins = [x for x, ones, _ in counts if ones]
+    losses = [x for x, _, zeros in counts if zeros]
+    if not wins or not losses or min(wins) >= max(losses) or max(wins) <= min(losses):
+        return unavailable
+
+    # Scale x so a unit step has the same probit scale at either endpoint.
+    scale = max(abs(x) for x, _, _ in counts)
+    counts = [(x / scale, ones, zeros) for x, ones, zeros in counts]
+    intercept = slope = 0.0
+    for _ in range(100):
+        score0 = score1 = info00 = info01 = info11 = 0.0
+        for x, ones, zeros in counts:
+            z = intercept + slope * x
+            p = 0.5 * math.erfc(-z / math.sqrt(2))
+            q = 0.5 * math.erfc(z / math.sqrt(2))
+            density = _NORMAL_DIST.pdf(z)
+            if p * q == 0:
+                if (p == 0 and ones) or (q == 0 and zeros):
+                    return unavailable
+                continue
+            score = (ones * q - zeros * p) * density / (p * q)
+            weight = (ones + zeros) * density * density / (p * q)
+            score0 += score
+            score1 += x * score
+            info00 += weight
+            info01 += x * weight
+            info11 += x * x * weight
+        det = info00 * info11 - info01 * info01
+        if det <= 0:
+            return unavailable
+        di = (info11 * score0 - info01 * score1) / det
+        ds = (info00 * score1 - info01 * score0) / det
+        step = max(1.0, abs(di) + abs(ds))
+        intercept += di / step
+        slope += ds / step
+        if abs(di) + abs(ds) < 1e-9:
+            if slope <= 1e-12:
+                return unavailable
+            sigma = scale / slope
+            return -intercept * sigma, sigma
+    return unavailable
+
+
 def pair_sigma_mv(v_mv: float, plus_ones: int, plus_n: int, minus_ones: int, minus_n: int) -> float:
-    """Pair-symmetric sigma estimate (mV) from one +/-v_mv decision pair:
-    p+ - p- ~= 2*Phi(v/sigma) - 1 (offset cancels to first order), so
-    sigma = v / Phi^-1((1 + p+ - p-)/2). Returns NaN if the pair is
-    degenerate -- all-same-way at both signs, or p+ == p- (all-unresolved
-    or all-correct, e.g. when v sits below the corner's resolvable-overdrive
-    floor so nothing decides, or so far above it that noise never flips a
-    decision; either way the pair carries no sigma information)."""
-    p_plus = plus_ones / plus_n
-    p_minus = minus_ones / minus_n
-    arg = 0.5 * (1.0 + p_plus - p_minus)
-    if not (0.01 < arg < 0.99):
-        return float("nan")
-    denom = _NORMAL_DIST.inv_cdf(arg)
-    if abs(denom) < 1e-9:
-        return float("nan")
-    return v_mv / denom
+    """Exact two-level probit width for a resolved pair with finite quantiles."""
+    if not (0 < plus_ones < plus_n and 0 < minus_ones < minus_n):
+        return math.nan
+    dz = _NORMAL_DIST.inv_cdf(plus_ones / plus_n) - _NORMAL_DIST.inv_cdf(minus_ones / minus_n)
+    return 2 * v_mv / dz if dz > 0 else math.nan
 
 
 @dataclass
@@ -642,9 +700,11 @@ class NoiseTranResult:
     sigma_pickoff_mv: float
     sigma_pickoff_ci90_mv: tuple[float, float]
     decision_points: list[dict]         # per |vod| point: {v_mv, plus_ones, minus_ones, unresolved, m}
-    sigma_decision_mv: float            # inverse-variance-weighted mean over pairs
+    sigma_decision_mv: float            # binomial probit width at a fitted midpoint
     logs: dict[str, str] = field(default_factory=dict)
     interval_provenance: str = ""
+    decision_midpoint_mv: float = math.nan
+    differential_only: bool = False
 
 
 # ---------------------------------------------------------------------------
@@ -669,16 +729,10 @@ class NoiseTranResult:
 # TWO PROPERTIES THIS IS BUILT AROUND, because the campaign's value depends
 # on them and neither is self-evident from the flags:
 #
-#  1. THE RESULT MUST NOT DEPEND ON THE CHUNKING. Every deck already pins its
-#     own `.option rndseed=<stable seed derived from its index>`, and the
-#     decision points' overdrives are a deterministic function of the
-#     completed pick-off set, so a deck's contribution is a pure function of
-#     its key. The chunked and unchunked paths therefore run the SAME
-#     downstream arithmetic over the SAME per-deck values -- structurally,
-#     not by a parallel re-implementation: `NoiseTranCampaign.resolve()` is
-#     the only thing that differs between them, and in ephemeral mode
-#     (`root is None`) it dispatches exactly the batch `_run_many*` call the
-#     un-chunked runner always made.
+#  1. Chunking preserves every completed observation. The overdrives depend
+#     on the complete, persisted pick-off set. Chunked and unchunked runs use
+#     the same arithmetic for the same observations. A deck's rndseed names a
+#     trial; fresh ngspice processes can draw different TRNOISE waveforms.
 #  2. AN INCOMPLETE CAMPAIGN MUST WRITE NO RECORD. The "a killed run produces
 #     no record" property is a safety property, not an accident: a partial
 #     record would state an N on its face that its own statistics were not
@@ -824,6 +878,7 @@ def run_noise_tran(
     seeds_per_point: int = NOISE_TRAN_SEEDS_PER_POINT, quiet: bool = False,
     jobs: int = 1, resume_dir: Path | None = None,
     chunk_decks: int | None = None, chunk_seconds: float | None = None,
+    *, differential_only: bool = False,
 ) -> NoiseTranResult:
     info = pdk.resolve_or_raise()
     campaign = NoiseTranCampaign(
@@ -835,6 +890,7 @@ def run_noise_tran(
             "seeds_per_point": int(seeds_per_point),
             "dut": dut_provenance(),
             "netlist_sha256": evidence.sha256_file(_dut_fragment()),
+            **({"differential_only": True} if differential_only else {}),
             "injection_normalization": INJECTION_NORMALIZATION,
         },
         chunk_decks=chunk_decks, chunk_seconds=chunk_seconds, quiet=quiet,
@@ -966,7 +1022,7 @@ def run_noise_tran(
             def build(ts: float) -> str:
                 return _noise_tran_pickoff_deck(
                     info, corner, temp_c, 0.0, seed_base + i,
-                    na_input, na_gate, f"po_{i}", ts=ts,
+                    na_input, na_gate, f"po_{i}", ts=ts, differential_only=differential_only,
                 )
             return build
 
@@ -1013,7 +1069,7 @@ def run_noise_tran(
                 def build(ts: float) -> str:
                     return _noise_tran_decision_deck(
                         info, corner, temp_c, vod_mv, dseed,
-                        na_input, na_gate, name, ts=ts,
+                        na_input, na_gate, name, ts=ts, differential_only=differential_only,
                     )
                 return build
 
@@ -1055,32 +1111,15 @@ def run_noise_tran(
                 print(
                     f"  decision pair |v|={v_mv:.4f}mV: p+={point['plus_ones']}/{seeds_per_point} "
                     f"p-={point['minus_ones']}/{seeds_per_point} "
-                    f"unresolved={point['unresolved']}"
+                    f"unresolved (+/-)={point['plus_unresolved']}/{point['minus_unresolved']}"
                 )
 
-    # Combine pairs: inverse-variance weights via the delta-method variance
-    # of each pair's probit (binomial on p+ - p-).
-    pair_sigmas: list[tuple[float, float]] = []  # (sigma_mv, var)
-    for point in decision_points:
-        m = point["m"]
-        sigma_i = pair_sigma_mv(
-            point["v_mv"], point["plus_ones"], m, point["minus_ones"], m,
-        )
-        if sigma_i != sigma_i:  # NaN: degenerate pair
-            continue
-        p_plus = point["plus_ones"] / m
-        p_minus = point["minus_ones"] / m
-        darg = point["v_mv"] / sigma_i
-        # var(sigma_i)/sigma_i^2 ~ (dPhi^-1/darg)^2 * var(arg) / darg^2
-        dprobit = math.sqrt(2 * math.pi) * math.exp(0.5 * darg * darg)
-        var_arg = (p_plus * (1 - p_plus) + p_minus * (1 - p_minus)) / m
-        rel_var = (dprobit * dprobit * var_arg) / (darg * darg)
-        pair_sigmas.append((sigma_i, (sigma_i * sigma_i) * rel_var))
-    if pair_sigmas:
-        wsum = sum(1.0 / v for _, v in pair_sigmas)
-        sigma_decision = sum(s / v for s, v in pair_sigmas) / wsum
-    else:
-        sigma_decision = float("nan")
+    midpoint, sigma_decision = fit_decision_transition(decision_points)
+    if not quiet:
+        if math.isfinite(sigma_decision):
+            print(f"  decision fit: midpoint {midpoint:.4f} mV, sigma {sigma_decision:.4f} mV")
+        else:
+            print(f"  decision fit withheld: {degenerate_cross_check_reason(decision_points)}")
 
     return NoiseTranResult(
         corner=corner, temp_c=temp_c, preamp=preamp, latch=latch,
@@ -1094,14 +1133,15 @@ def run_noise_tran(
         sigma_pickoff_mv=sigma_pickoff_v * 1000,
         sigma_pickoff_ci90_mv=ci,
         decision_points=decision_points,
-        sigma_decision_mv=sigma_decision,
+        sigma_decision_mv=sigma_decision, decision_midpoint_mv=midpoint,
+        differential_only=differential_only,
         logs=logs,
         interval_provenance=campaign.interval_provenance_line(),
     )
 
 
 def degenerate_cross_check_reason(points: list[dict]) -> str:
-    """Why every decision pair came out degenerate, READ OFF THE COUNTS.
+    """Explain why the signed counts do not support a decision width.
 
     A degenerate pair (p+ == p-, or p+ - p- == 1) carries no sigma
     information, but the three ways of getting there are three different
@@ -1131,15 +1171,19 @@ def degenerate_cross_check_reason(points: list[dict]) -> str:
         return "no decision pairs were run"
     total = sum(2 * p["m"] for p in points)
     unresolved = sum(p.get("unresolved", 0) for p in points)
-    if unresolved * 2 >= total:
+    if unresolved == total:
         return (
             f"{unresolved} of {total} runs never separated inside the "
             "decision window: the sigma-scaled overdrives sit below this "
             "corner's own resolvable-overdrive floor, so the pairs carry no "
             "sigma information"
         )
+    if unresolved:
+        return f"{unresolved} of {total} decisions were unresolved, so their unknown signs could bias the fit"
     one_way = all(
-        p["plus_ones"] == p["minus_ones"] and p["plus_ones"] in (0, p["m"])
+        p["plus_ones"] == p["minus_ones"] == 0 for p in points
+    ) or all(
+        p["plus_ones"] == p["minus_ones"] == p["m"]
         for p in points
     )
     if one_way:
@@ -1166,7 +1210,7 @@ def degenerate_cross_check_reason(points: list[dict]) -> str:
         )
     return (
         f"the pair counts below ({unresolved} of {total} runs unresolved) "
-        "leave p+ - p- outside the range the probit estimator can invert"
+        "do not identify a finite, increasing transition with a free midpoint"
     )
 
 
@@ -1185,29 +1229,28 @@ def two_statistics_line(result: NoiseTranResult) -> str:
     )
     if result.sigma_decision_mv == result.sigma_decision_mv:
         seeds = result.decision_points[0]["m"] if result.decision_points else 0
+        midpoint = (f"fitted midpoint {result.decision_midpoint_mv:.4f} mV"
+                    if math.isfinite(result.decision_midpoint_mv) else "midpoint unrecorded")
         return (
             f"{head}; (b) decision-transition cross-check at "
             f"+/-{NOISE_TRAN_DECIDE_PAIRS} sigma_hat, {seeds} "
-            f"seeds/point -> sigma **{result.sigma_decision_mv:.4f} mV**. "
+            f"seeds/sign/point, {midpoint}, "
+            f"sigma **{result.sigma_decision_mv:.4f} mV**. "
             f"(b) is reported separately as a decision-threshold cross-check "
             f"of the same injected-source transient model (which omits "
             f"cross-coupled and reset PMOS noise; see Methodology)."
         )
     return (
         f"{head}. (b) The decision-transition cross-check is NOT MEASURABLE at "
-        f"this corner: every pair was degenerate, and the reason is read off "
-        f"the counts in the table below rather than asserted from a canned "
-        f"string -- {degenerate_cross_check_reason(result.decision_points)}. "
-        f"Either way the consequence for THIS record is the same: at this "
-        f"corner the decision statistics are not noise-bound, so the pick-off "
-        f"figure stands alone and the cross-check is deferred to the corners "
-        f"where it is measurable."
+        f"these overdrives. {degenerate_cross_check_reason(result.decision_points)}."
     )
 
 
 def write_noise_tran_evidence(
     result: NoiseTranResult, note: str = "", supersedes: str = "",
 ) -> Path:
+    if result.differential_only:
+        raise ValueError("Use the resume directory for the differential-only sensitivity control")
     for tag, side, diff in (
         ("input", result.cal_achieved_input_rms_v, result.cal_achieved_input_diff_rms_v),
         ("gate", result.cal_achieved_gate_rms_v, result.cal_achieved_gate_diff_rms_v),
@@ -1248,13 +1291,14 @@ def write_noise_tran_evidence(
         f"(std = {result.trnoise_factor:.4f} x na; pair-calibrated achieved diff "
         f"{result.cal_achieved_input_diff_rms_v * 1000:.4f} mV input / "
         f"{result.cal_achieved_gate_diff_rms_v * 1000:.4f} mV gate vs the AC diff targets), "
-        f"correlation time {NOISE_TRAN_TS:g}s (~the 1GHz AC band's Nyquist "
-        f"interval; per-seed provenance: {result.interval_provenance}). Modeled noise sources: preamp devices (+ extracted preamp "
+        f"independent-side common-mode RMS = diff target / 2. Source update time {NOISE_TRAN_TS:g}s ("
+        f"per-seed provenance: {result.interval_provenance}). Modeled noise sources: preamp devices (+ extracted preamp "
         f"parasitics) and steering pair + latch tail (+ extracted latch front-end "
         f"parasitics). Stated unmodeled/omitted noise sources: the cross-coupled "
         f"regenerative PMOS pair (`XM_LATP_P`/`XM_LATP_N`), the reset PMOS pair "
-        f"(`XM_RST_P`/`XM_RST_N`), and clock-shaper devices (`XR_CLKS`/`XM_CLKCAP`) "
-        f"have no injected transient noise sources in this model."
+        f"(`XM_RST_P`/`XM_RST_N`), clock-shaper devices (`XR_CLKS`/`XM_CLKCAP`), "
+        f"and thermal noise of extracted resistors outside the AC partitions "
+        f"have no equivalent sources in this transient model."
     )
     a(two_statistics_line(result))
     if _shared.dut_provenance() == "extracted":
@@ -1323,6 +1367,11 @@ def write_noise_tran_evidence(
     a(f"| Latch front-end differential gate-referred (steering+tail sub-model, balanced drive, same band, gate CM {result.latch.gate_cm_v:.4f}V, op TAIL2 {result.latch.op_tail2_v:.4f}V) | {result.latch.gate_differential_rms_v * 1000:.6f} mV rms |")
     a(f"| Pick-off gain (noise-free local slope at ±0.1 and ±0.2 mV) | {result.gain_v_per_v:.4f} V/V |")
     a("")
+    a("| Signed input (mV) | Noise-free differential pick-off (mV) |")
+    a("|---:|---:|")
+    for vin, vout in result.gain_cal_points:
+        a(f"| {1000 * vin:+.4f} | {1000 * vout:+.8f} |")
+    a("")
     a("## Pick-off Monte Carlo (statistic (a))")
     a("")
     a("| N | sigma input-referred (mV) | central 90% bootstrap interval (order statistics 50 and 950 of 1,000, mV) |")
@@ -1334,31 +1383,17 @@ def write_noise_tran_evidence(
     a("")
     a("## Decision-transition cross-check (statistic (b))")
     a("")
-    a("| \\|Vod\\| (mV) | k (x sigma_hat) | +Vod: ones/M | -Vod: ones/M | unresolved | pair sigma (mV) |")
-    a("|---|---|---|---|---|---|")
+    a("| Signed overdrive (mV) | Trials | Positive | Negative | Unresolved |")
+    a("|---:|---:|---:|---:|---:|")
     for point in result.decision_points:
-        m = point["m"]
-        pair = pair_sigma_mv(point["v_mv"], point["plus_ones"], m, point["minus_ones"], m)
-        pair_shown = f"{pair:.4f}" if pair == pair else "degenerate"
-        a(
-            f"| {point['v_mv']:.4f} | {point['k']:g} | {point['plus_ones']}/{m} | "
-            f"{point['minus_ones']}/{m} | {point['unresolved']} | {pair_shown} |"
-        )
-    a(
-        "\nInverse-variance-weighted decision sigma: "
-        + (
-            f"**{result.sigma_decision_mv:.4f} mV**"
-            if result.sigma_decision_mv == result.sigma_decision_mv else
-            # Deliberately does NOT restate a cause. The cause is derived
-            # from these same counts in the "Two statistics" bullet above,
-            # and a second, independently-worded copy of it is exactly how
-            # this record grew a wrong one (issue #65).
-            "**not measurable at this corner** (every pair degenerate -- the "
-            "reason is derived from these counts in the **Two statistics** "
-            "bullet above, and is not restated here so the two cannot drift "
-            "apart)"
-        )
-    )
+        for sign, side in ((1, "plus"), (-1, "minus")):
+            ones = point[f"{side}_ones"]
+            # Legacy result objects can carry only the combined unresolved count.
+            unresolved = point.get(f"{side}_unresolved", 0 if point["unresolved"] == 0 else None)
+            zeros = point["m"] - ones - unresolved if unresolved is not None else "unknown"
+            if unresolved is None:
+                unresolved = f"unknown ({point['unresolved']} across both signs)"
+            a(f"| {sign * point['v_mv']:+.4f} | {point['m']} | {ones} | {zeros} | {unresolved} |")
     a("")
     diff_rms_pickoff = result.sigma_pickoff_mv
     a(

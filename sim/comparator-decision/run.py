@@ -222,6 +222,8 @@ def main(argv: list[str] | None = None) -> int:
         "around VCM; `vinp-only`: legacy 1 V AC on VINP alone for comparison). "
         "Noise evidence records require balanced drive.",
     )
+    ap.add_argument("--differential-only", action="store_true",
+                    help="noise-tran diagnostic: remove common-mode noise from both injected pairs")
     ap.add_argument("--seed", type=int, default=1, help="offset: MC base seed")
     ap.add_argument("--n", type=int, default=16, help="offset / noise-tran: MC sample count")
     ap.add_argument(
@@ -299,6 +301,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.vdd is not None and args.mode != "power":
         ap.error(f"--vdd only applies to `power`, not `{args.mode}`")
 
+    if args.differential_only and (args.mode != "noise-tran" or args.record):
+        ap.error("--differential-only requires noise-tran without --record (sensitivity control)")
+
     if args.drive is not None and args.mode != "noise":
         ap.error(f"--drive only applies to `noise`, not `{args.mode}`")
     if args.record and args.drive == "vinp-only":
@@ -369,7 +374,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             result = noise_tran.run_noise_tran(
                 corner=args.corner, temp_c=args.temp, n_pickoff=args.n,
-                seeds_per_point=args.seeds_per_point,
+                seeds_per_point=args.seeds_per_point, differential_only=args.differential_only,
                 quiet=args.quiet, jobs=args.jobs,
                 resume_dir=Path(args.resume_dir) if args.resume_dir else None,
                 chunk_decks=args.chunk_decks, chunk_seconds=args.chunk_seconds,

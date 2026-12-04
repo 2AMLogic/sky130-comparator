@@ -380,6 +380,26 @@ class TestPairSigmaEstimator(unittest.TestCase):
         est = cd_run.pair_sigma_mv(v, round(p_plus * m), m, round(p_minus * m), m)
         self.assertAlmostEqual(est, 0.6, places=2)
 
+    def test_joint_fit_recovers_width_at_large_offset(self):
+        points = []
+        for v in (0.45, 0.9):
+            counts = [round(10000 * (1 + math.erf((x - 0.5) / (0.4 * math.sqrt(2)))) / 2)
+                      for x in (v, -v)]
+            points.append(dict(v_mv=v, m=10000, plus_ones=counts[0], minus_ones=counts[1], unresolved=0))
+        midpoint, sigma = cd_run.noise_tran.fit_decision_transition(points)
+        self.assertAlmostEqual(midpoint, 0.5, places=3)
+        self.assertAlmostEqual(sigma, 0.4, places=3)
+
+        # Even a single unresolved trial could move this midpoint.
+        points[0]["unresolved"] = 1
+        self.assertTrue(all(math.isnan(v) for v in cd_run.noise_tran.fit_decision_transition(points)))
+        self.assertIn("unknown signs", cd_run.degenerate_cross_check_reason(points))
+
+    def test_archived_one_error_does_not_identify_both_parameters(self):
+        points = [dict(v_mv=v, m=4, plus_ones=4, minus_ones=k, unresolved=0)
+                  for v, k in [(0.0922, 1), (0.1845, 0)]]
+        self.assertTrue(all(math.isnan(v) for v in cd_run.noise_tran.fit_decision_transition(points)))
+
     def test_degenerate_pair_is_nan(self):
         est = cd_run.pair_sigma_mv(0.5, 64, 64, 0, 64)
         self.assertNotEqual(est, est)  # NaN
@@ -981,12 +1001,8 @@ class _FakeNgspiceDecks:
 
     Every deck's contribution is a pure function of its LOG NAME (and, for
     the decision decks, of the overdrive sign written into the deck's own
-    header comment). That is exactly the property a resumable runner's
-    equivalence claim rests on: which invocation happened to run a deck must
-    not change what that deck contributes. The real thing has the same
-    property for a different reason -- every Monte Carlo deck pins its own
-    `.option rndseed=<stable seed>` -- so a fake that did NOT have it would
-    be testing something the bench does not do.
+    header comment). Supplying the same observations to both paths lets the
+    test isolate chunking and persistence from simulator draw variation.
 
     Writes the same two-vector `wrdata` csv shape `_pickoff_value()` and
     `_decision_from_csv()` read (`time0 v(OUTP) time1 v(OUTN)`), so both
@@ -1037,7 +1053,7 @@ class _FakeNgspiceDecks:
         elif log_name.startswith("dec_"):
             # Decide with the deck's own overdrive sign, flipped for one seed
             # index in two at the NEGATIVE overdrive, which puts p+ = 1 and
-            # p- = 0.5 -- a pair the probit estimator can actually invert, so
+            # p- = 0.5 at two distinct negative overdrives, so
             # these tests exercise the MEASURABLE cross-check branch and not
             # only the degenerate one every committed corner happens to hit.
             negative = "vindiff=-" in deck_text
@@ -2216,6 +2232,22 @@ class TestNoiseTranInjectionCalibrationAndInterval(unittest.TestCase):
         self.assertIn("central 90% bootstrap interval", out)
         self.assertIn("50 and 950 of 1,000", out)
         self.assertNotIn("95% CI", out)
+
+    def test_common_mode_control_isolates_the_two_pairs_and_its_resume_key(self):
+        with tempfile.TemporaryDirectory() as tmp, _stubbed_noise_tran(_FakeNgspiceDecks()):
+            opts = dict(n_pickoff=6, seeds_per_point=2, quiet=True, resume_dir=Path(tmp))
+            res = cd_run.run_noise_tran(**opts, differential_only=True)
+            with self.assertRaisesRegex(ValueError, "sensitivity control"):
+                cd_run.noise_tran.write_noise_tran_evidence(res)
+            with self.assertRaisesRegex(RuntimeError, "DIFFERENT campaign"):
+                cd_run.run_noise_tran(**opts)
+            for builder in (cd_run.noise_tran._noise_tran_pickoff_deck, cd_run.noise_tran._noise_tran_decision_deck):
+                deck = builder(cd_run.pdk.resolve_or_raise(), "tt", 27, 0.2, 10000,
+                               res.na_input, res.na_gate, "check", differential_only=True)
+                self.assertEqual(deck.count("TRNOISE("), 4)
+                for line in ("Eip VINP cm raw_ip raw_in 0.5", "Ein VINN cm raw_ip raw_in -0.5",
+                             "Egp GST_P OUTP1 raw_gp raw_gn 0.5", "Egn GST_N OUTN1 raw_gp raw_gn -0.5"):
+                    self.assertIn(line, deck)
 
     def test_calibration_samples_uniform_time_and_rejects_an_offset_in_the_gain(self):
         nt = cd_run.noise_tran

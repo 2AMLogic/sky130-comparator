@@ -722,8 +722,14 @@ The fit allows a DC intercept. Use a fresh schema 4 resume directory for
 this calibration. The pick-off’s central 90% bootstrap interval uses order
 statistics 50 and 950 of 1,000 resamples. The separate decision-transition
 cross-check uses repeated decisions at ±0.75 and ±1.5 times the pick-off
-estimate. Agreement between the two statistics checks the estimators within the
-same white-source model.
+estimate. A binomial probit fit estimates both midpoint and width from the
+signed counts. The bench withholds the fit if any outcome is unresolved or
+the data admit no finite increasing transition. For a common-mode sensitivity
+comparison, use `--differential-only` with its own resume directory. This
+projects each raw pair onto ±half its difference while preserving its DC bias.
+Standard and control runs sample the same differential target distribution.
+Matching a particular realization across ngspice processes requires replaying
+the source waveform. [Single-trace replay](pilots/replay-noise-control.py).
 The update interval is 0.37 ns. At 0.5 ns the update grid coincides with the
 reset-to-evaluate edge and collapses the transient timestep (a perturbed
 interval covers other pathological coincidences). The model omits reset PMOS
@@ -853,7 +859,7 @@ the campaign's largest artifact for no evidentiary gain. The three logs a record
 *does* embed (`latch_noise`, `injcal_input`, `injcal_gate`) belong to the
 preamble, which is persisted whole — so a resumed chunk reuses the **identical**
 injection amplitudes rather than re-deriving them, and the record's netlist
-snapshot is bit-identical to an unchunked run's.
+snapshot uses those recorded amplitudes.
 
 **The campaign key, and why a wrong `--resume-dir` is refused rather than
 merged.** `campaign.json` records corner, temperature, `--n`,
@@ -865,10 +871,10 @@ and a fragment that changed underneath a half-finished campaign is not one
 campaign either. Start a new campaign in a fresh directory. (Re-invoking an
 *already complete* campaign re-runs nothing and re-emits the same record.)
 
-**The chunking does not change the result.** Every deck pins its own
-`.option rndseed` derived from its index, and the decision points' overdrives
-are a deterministic function of the completed pick-off set, so a deck's
-contribution does not depend on which invocation ran it. Structurally, the
+**Resuming preserves completed observations.** Each trial has a stable deck
+ID. On ngspice-47 a repeated deck can produce a new TRNOISE waveform at
+the same nominal seed. Resume reuses the saved observations and computes
+the decision overdrives from the complete pick-off set. Structurally, the
 chunked and unchunked paths are the *same* code: `NoiseTranCampaign.resolve()`
 is the only difference, and with no `--resume-dir` it dispatches exactly the
 batch `_run_many*` call the un-chunked runner always made.
