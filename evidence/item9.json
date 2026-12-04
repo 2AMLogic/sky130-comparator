@@ -59,7 +59,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/regen.py",
         "passed": true,
-        "content_hash": "sha256:7418f35e9506bfefcf173c69b43a8875290e38603e50602d6c7f415ba262e197"
+        "content_hash": "sha256:0eb85d9dc0c64cf20b8c33a149bf128abfb2d7182c31e75e3e1adc83620fd86a"
       },
       {
         "check": "present",
@@ -73,7 +73,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/run.py",
         "passed": true,
-        "content_hash": "sha256:dc6ca2a659d46df2941e055f40d5b8e423b64a42a83aa7302a1a8b353065c3ef"
+        "content_hash": "sha256:0552e750ffcab1b09eeb9124de59d6cbd2bb94ec0d582aa62769c486271484b7"
       },
       {
         "check": "present",
