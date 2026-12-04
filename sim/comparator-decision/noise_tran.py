@@ -57,7 +57,6 @@ from noise import (  # noqa: E402
 )
 from offset import (  # noqa: E402
     PICKOFF_TSTOP_NS,
-    VINDIFF_GAIN_CAL_MV,
     _pickoff_deck,
     _pickoff_value,
 )
@@ -95,19 +94,19 @@ from harness import evidence, pdk, toolchain  # noqa: E402
 #     enters the decision.
 #  3. TRNOISE() semantics were characterized empirically on this exact
 #     ngspice build (see `run_trnoise_calibration`): the source emits
-#     band-limited white Gaussian noise with time-domain std ~= 0.86*na,
+#     interpolated Gaussian noise with build-dependent time-domain RMS,
 #     updated every `ts`; independent streams per source; re-seeded by
 #     `.option rndseed`. A calibration deck measures the actual injected
 #     std at na=1mV and the target amplitudes are scaled off that measured
 #     factor, so the record states achieved-vs-target injection rms
 #     directly. Correlation time is 0.37ns (~the 1GHz AC integration band's
 #     Nyquist interval); the PSD shape mismatch vs. the real shaped device
-#     spectra is a stated approximation -- same band, same integrated rms.
+#     spectra limits the inference from matching total RMS.
 #  4. MONTE CARLO, two statistics from the same seeded deck family:
 #     a. PICK-OFF MC (primary): N seeds at Vindiff=0, each recording the
 #        same v(OUTP)-v(OUTN) pick-off the `offset` sub-command uses, at
 #        the same PICKOFF_NS after the evaluate edge. std(pickoff)/gain
-#        (gain from the same ideal-device calibration) is the total
+#        (gain from the local noise-free calibration) is the total
 #        input-referred noise at the pick-off instant, propagated through
 #        the real evaluate onset -- devices the AC sub-model omits are
 #        present here, and both injected terms ride the true clocked
@@ -141,9 +140,10 @@ NOISE_TRAN_TS = 0.37e-9         # trnoise update/correlation interval (s).
 # every critical instant (updates land at 0.37*k ns, never on 5.0 or 5.1)
 # while leaving the injected band (~1.35GHz Nyquist) close to the AC
 # integration band; the calibration targets the INTEGRATED rms, which is
-# band-matched by construction. A per-deck retry with a perturbed interval
+# matched in total power, with a different spectral shape. A per-deck retry with a perturbed interval
 # (0.41ns, see _run_mc_deck) covers any residual pathological coincidence
 # at other seeds/corners.
+NOISE_TRAN_GAIN_CAL_MV = (-0.2, -0.1, 0.1, 0.2)  # Local pick-off slope about zero differential input.
 NOISE_TRAN_EVALUATE_NS = 20.0   # decision window (b): full separation + metastability margin
 NOISE_TRAN_DECIDE_PAIRS = (0.75, 1.5)  # |Vod| points, in units of sigma_hat
 NOISE_TRAN_SEEDS_PER_POINT = 64  # decision-transition seeds per (sign, point)
@@ -231,6 +231,12 @@ def per_side_rms_from_differential(differential_rms_v: float) -> float:
     return differential_rms_v / math.sqrt(2.0)
 
 
+def _calibration_transient(ts: float) -> str:
+    """Resolve each source update and sample both calibration benches on an even grid."""
+    step = ts / 32
+    return f"tran {step:g} {100000 * ts:g} 0 {step:g}"
+
+
 def _trnoise_calibration_deck(na: float, ts: float) -> str:
     """Measure the actual injected time-domain std of a TRNOISE(na, ts, 0, 0)
     source on this ngspice build -- ngspice's manual states the parameter
@@ -239,14 +245,14 @@ def _trnoise_calibration_deck(na: float, ts: float) -> str:
     achieved-vs-target rms). The deck drives a 1-ohm resistor from the
     source and reports mean/std of v(n1) computed inside ngspice, so the
     returned log parses to one `cal_std =` line."""
-    npts = 100000
     return "\n".join([
         f"* trnoise injection calibration -- na={na} ts={ts}",
         ".options rndseed=41",
         f"V1 n1 0 DC 0 TRNOISE({na:g} {ts:g} 0 0)",
         "R1 n1 0 1",
         ".control",
-        f"tran {ts:g} {npts * ts:g}",
+        _calibration_transient(ts),
+        "linearize v(n1)",
         "let m = mean(v(n1))",
         "let s = sqrt(mean((v(n1)-m)*(v(n1)-m)))",
         "echo cal_std=$&s",
@@ -263,7 +269,6 @@ def _trnoise_pair_calibration_deck(na: float, ts: float) -> str:
     reports std(v(n1)), std(v(n2)), std(v(n1) - v(n2)), and their sample
     correlation so each pair's achieved differential RMS is measured rather
     than assumed from a single-source run."""
-    npts = 100000
     return "\n".join([
         f"* trnoise pair injection calibration -- na={na} ts={ts}",
         ".options rndseed=41",
@@ -272,7 +277,8 @@ def _trnoise_pair_calibration_deck(na: float, ts: float) -> str:
         "R1 n1 0 1",
         "R2 n2 0 1",
         ".control",
-        f"tran {ts:g} {npts * ts:g}",
+        _calibration_transient(ts),
+        "linearize v(n1) v(n2)",
         "let m1 = mean(v(n1))",
         "let m2 = mean(v(n2))",
         "let s1 = sqrt(mean((v(n1)-m1)*(v(n1)-m1)))",
@@ -309,7 +315,7 @@ def _pair_calibration(logs: dict[str, str], tag: str) -> tuple[float, float]:
 
 def run_trnoise_calibration(quiet: bool = False) -> float:
     """Return the measured std-per-unit-na of the TRNOISE source at the
-    campaign's correlation time (fraction ~0.86 measured on ngspice-46)."""
+    campaign's correlation time, measured on a uniform time grid."""
     with tempfile.TemporaryDirectory(prefix="comparator-decision-trncal-") as scratch:
         scratch_dir = Path(scratch)
         log_text = _shared._run(_trnoise_calibration_deck(1e-3, NOISE_TRAN_TS), scratch_dir, "trncal")
@@ -701,7 +707,8 @@ class NoiseTranResult:
 # it solved on the perturbed grid), so the record's interval provenance is
 # derived from the store across resumed invocations; a schema-2 directory has
 # no such flag and is refused rather than read as "none retried".
-NOISE_TRAN_CAMPAIGN_SCHEMA = 3
+# Schema 4 changes the calibration time grid and the pick-off gain used to set decision overdrives.
+NOISE_TRAN_CAMPAIGN_SCHEMA = 4
 INJECTION_NORMALIZATION = "diff_over_sqrt2_per_side"
 NOISE_TRAN_INCOMPLETE_EXIT = 3
 
@@ -806,7 +813,7 @@ class NoiseTranCampaign(_shared.ResumableCampaign):
         """Every deck this campaign will ever run: the gain calibration, the
         pick-off MC, and both signs of both decision points."""
         return (
-            len(VINDIFF_GAIN_CAL_MV)
+            len(NOISE_TRAN_GAIN_CAL_MV)
             + int(self.key.get("n_pickoff", 0))
             + 2 * len(NOISE_TRAN_DECIDE_PAIRS) * int(self.key.get("seeds_per_point", 0))
         )
@@ -918,9 +925,8 @@ def run_noise_tran(
                 "logs": logs,
             })
 
-        # Gain calibration: ideal devices, plain corner, NO noise -- the
-        # same calibration the `offset` sub-command performs, so the
-        # pick-off statistic is referred back through the identical gain.
+        # Sample the noise-free transfer on either side of the zero-input
+        # pick-off. The extracted DUT can have a nonzero output at zero input.
         def _cal_build(vindiff_mv: float):
             def build(ts: float) -> str:
                 return _pickoff_deck(
@@ -930,7 +936,7 @@ def run_noise_tran(
 
         cal_values = campaign.resolve(
             "gain calibration",
-            [(f"gaincal_{v}mV", _cal_build(v)) for v in VINDIFF_GAIN_CAL_MV],
+            [(f"gaincal_{v}mV", _cal_build(v)) for v in NOISE_TRAN_GAIN_CAL_MV],
             extract=lambda name: _pickoff_value(scratch_dir / f"{name}.csv"),
             run_batch=lambda batch: _shared._run_many(
                 [(name, build(NOISE_TRAN_TS)) for name, build in batch],
@@ -939,11 +945,14 @@ def run_noise_tran(
             jobs=jobs, logs=logs,
         )
         gain_cal_points = [
-            (v / 1000.0, cal_values[f"gaincal_{v}mV"]) for v in VINDIFF_GAIN_CAL_MV
+            (v / 1000.0, cal_values[f"gaincal_{v}mV"]) for v in NOISE_TRAN_GAIN_CAL_MV
         ]
-        sxy = sum(x * y for x, y in gain_cal_points)
-        sxx = sum(x * x for x, y in gain_cal_points)
-        gain = sxy / sxx if sxx else float("nan")
+        # The signed inputs have zero mean, so fitting a free intercept gives
+        # this slope even when systematic offset shifts every pick-off value.
+        mean_output = statistics.mean(y for _, y in gain_cal_points)
+        gain = sum(x * (y - mean_output) for x, y in gain_cal_points) / sum(
+            x * x for x, _ in gain_cal_points
+        )
         if not quiet:
             print(f"  gain = {gain:.4f} V/V (from {len(gain_cal_points)} calibration points)")
 
@@ -1235,7 +1244,7 @@ def write_noise_tran_evidence(
         f"load-cap insensitivity verified), propagated through the FULL committed "
         f"fragment's real clocked evaluate trajectory. For an equal independent pair "
         f"Var(n_p - n_n) = 2 * sigma_side^2 = sigma_diff^2. Injected rms calibrated "
-        f"empirically against this ngspice build's TRNOISE semantics "
+        f"on a uniform grid of 32 samples per source interval "
         f"(std = {result.trnoise_factor:.4f} x na; pair-calibrated achieved diff "
         f"{result.cal_achieved_input_diff_rms_v * 1000:.4f} mV input / "
         f"{result.cal_achieved_gate_diff_rms_v * 1000:.4f} mV gate vs the AC diff targets), "
@@ -1312,7 +1321,7 @@ def write_noise_tran_evidence(
     a("|---|---|")
     a(f"| Preamp differential input-referred (AC `noise` sub-command, balanced drive, 1kHz-1GHz) | {result.preamp.differential_rms_v * 1000:.6f} mV rms |")
     a(f"| Latch front-end differential gate-referred (steering+tail sub-model, balanced drive, same band, gate CM {result.latch.gate_cm_v:.4f}V, op TAIL2 {result.latch.op_tail2_v:.4f}V) | {result.latch.gate_differential_rms_v * 1000:.6f} mV rms |")
-    a(f"| Pick-off gain (ideal-device calibration) | {result.gain_v_per_v:.4f} V/V |")
+    a(f"| Pick-off gain (noise-free local slope at ±0.1 and ±0.2 mV) | {result.gain_v_per_v:.4f} V/V |")
     a("")
     a("## Pick-off Monte Carlo (statistic (a))")
     a("")

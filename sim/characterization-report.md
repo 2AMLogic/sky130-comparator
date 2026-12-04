@@ -92,7 +92,7 @@ bound on the supply-network contribution**, not a best estimate of it. See
 | # | Row | Status | Target | Stretch | Worst measured (post-layout unless noted) | Target met? | Stretch met? |
 |---|---|---|---|---|---|---|---|
 | 1 | Offset sigma | RATIFIED (DR-002; coverage by DR-005) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | 7.5606 mV 3σ (`ff_mm`/27 °C, N=16) | **yes** (1.98×) | yes (1.06×) |
-| 2 | Input-referred noise | Bounds RATIFIED (DR-002). DR-006 Amendment 1 closed the historical basis. [Proposed DR-013](../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md) recommends Option B. | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | [0.6636 mV balanced AC preamp integral](comparator-decision/records/20261203-220120-c90b25da.md) at `fs`/125 °C. [0.1230 mV clocked pick-off](comparator-decision/records/20261204-000510-ba5e207b.md) there for the modeled sources. | **Open for the whole comparator** pending decision-referred bounds for reset PMOS, regenerative PMOS and clock-shaper noise across all seven graded corners. | **Breached at 3 of 7** on the AC basis, all at 125 °C (ff 0.6009033, sf 0.6057585, fs 0.6636048 mV). Clocked stretch compliance remains open across the seven corners. |
+| 2 | Input-referred noise | Bounds RATIFIED (DR-002). DR-006 Amendment 1 closed the historical basis. [Proposed DR-013](../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md) recommends Option B. | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | [0.6636 mV balanced AC preamp integral](comparator-decision/records/20261203-220120-c90b25da.md) at `fs`/125 °C. [0.1230 mV clocked pick-off](comparator-decision/records/20261204-000510-ba5e207b.md) there for the modeled sources, using the earlier steering bias and gain with unknown retry intervals. | **Open for the whole comparator** pending decision-referred bounds for reset PMOS, regenerative PMOS and clock-shaper noise across all seven graded corners. | **Breached at 3 of 7** on the AC basis, all at 125 °C (ff 0.6009033, sf 0.6057585, fs 0.6636048 mV). Clocked stretch compliance remains open across the seven corners. |
 | 3 | Decision time vs. overdrive | RATIFIED (DR-005) | ≤ 1.5 ns @ 50 mV | ≤ 0.8 ns @ 50 mV | 0.7575 ns (`fs`/125 °C) | **yes** (1.98×) | yes, but 1.06× |
 | 4 | Kickback | RATIFIED (DR-002 bound; DR-004 first compliant design) | ≤ 5 mV into 1 kΩ | ≤ 2 mV | 2.7204 mV (`sf`/−40 °C) | **yes** (1.84×) | no (breached at 5 of 7 — down from 6 of 7; `ff`/125 °C now clears at 1.9604 mV) |
 | 5 | Supply / power | **DRAFT / OPEN** (DR-002) | *(draft)* ≤ 50 µW avg at a TBD clock rate | *(draft)* ≤ 20 µW | ~95 µW static at 1.8 V | **no ratified bound exists** | — |
@@ -326,15 +326,15 @@ injections used the full differential RMS on each side.
 | `fs`/−40 °C | post-layout *(historical, pre-#503 √2× injection)* | 0.1119 | [0.0848, 0.1314] | 32 | 0.5266 mV — **disagrees** (4.7×; 4 seeds/point) | `sim/comparator-decision/records/20261122-123631-a22c816.md` |
 
 **Reconciled `fs`/125 °C closure run (provenance reissue `20261204-000510-ba5e207b`
-of the December run `20261203-211953-f93187d`).** Calibrating each equal independent `TRNOISE`
-pair to `diff / √2` per side so its pair-calibrated differential RMS matches
-its balanced AC anchor (preamp input pair: target `0.6636 mV` diff /
-`0.4692 mV`/side $\to$ achieved `0.6588 mV` diff / `0.4665 mV`/side; steering
-gate pair: target `0.3944 mV` diff / `0.2789 mV`/side $\to$ achieved
-`0.3947 mV` diff / `0.2791 mV`/side) reduces the `fs`/125 °C pick-off σ from
-the historical `0.1951 mV` (`[0.1455, 0.2378] mV`) to **0.1230 mV rms
-differential** (central 90 % bootstrap interval **`[0.0983, 0.1427] mV`**,
-`N = 32` seeds, gain `18.9031 V/V`). Its decision-transition cross-check
+of the December run `20261203-211953-f93187d`).** Both clocked statistics
+used the 1.296623 V steering bias and an 18.9031 V/V through-origin gain.
+The archive predates per-seed retry logging. Its injection calibration
+averaged the adaptive solver points. With equal independent sources set
+to `diff / √2` per side, the archived pair check reported 0.6588 mV
+differential at the preamp input (0.6636 mV target) and 0.3947 mV at the
+steering gates (0.3944 mV target). The pick-off was **0.1230 mV rms
+differential** (central 90% bootstrap interval **[0.0983, 0.1427] mV**,
+32 seeds), compared with 0.1951 mV in the earlier run. Its decision-transition cross-check
 (statistic (b), 4 seeds/sign/point) gives **0.0802 mV** from the single
 non-degenerate `k = 0.75` pair (`+Vod 4/4`, `-Vod 1/4`, 0 unresolved; `k = 1.5`
 was degenerate `4/4` vs `0/4`).
@@ -348,7 +348,7 @@ three schematic corners remain on historical pre-#503 records (injected at
 $\sqrt{2}\times$ differential RMS; their records also
 carry the retired "95% CI" label for the 50th/950th bootstrap order
 statistics). Raising statistic (b) to corroborating sample size and re-running
-the non-binding corners under schema 2 remain open work.
+the non-binding corners under schema 4 remain open work.
 
 ### Verdict — read this before citing the row
 
@@ -364,8 +364,8 @@ change to the ratified disposition.
    the remaining budget would be `sqrt(1.0² − 0.6636²)` = **0.748 mV rms**.
    The AC bench does not measure the clocked preamp contribution.
    [AC record](comparator-decision/records/20261203-220120-c90b25da.md).
-3. **Clocked result at extracted `fs`/125 °C.** The modeled preamp, steering
-   pair and tail give a pick-off σ of **0.1230 mV rms** (32 seeds, central 90%
+3. **Clocked result at extracted `fs`/125 °C.** For the modeled preamp, steering
+   pair and tail the archived gain and source calibration give a pick-off σ of **0.1230 mV rms** (32 seeds, central 90%
    bootstrap interval **[0.0983, 0.1427] mV**). The decision-transition
    cross-check gives 0.0802 mV at four seeds per sign per point. The clocked
    bench sets its white preamp injection from the AC result, then weights it
@@ -382,7 +382,7 @@ change to the ratified disposition.
    and a reported uncertainty.
    [Verification follow-up #508](https://github.com/2AMLogic/sky130-comparator/issues/508).
 4. **The stretch figure is breached at three of seven corners on the corrected
-   balanced-drive AC basis** — specifically the three 125 °C hot corners
+   balanced-drive AC basis** at nominal 1.8 V. The ±10% supply endpoints remain ungraded. The failures occur at the three 125 °C hot corners
    (`ff`/125 °C `0.600903 mV`, `sf`/125 °C `0.605758 mV`, `fs`/125 °C
    `0.663605 mV`), graded before rounding; `tt`/27 °C (`0.464047 mV`) and the
    three −40 °C corners clear. (Historical √2-scaled count was 4 of 7; unscaled

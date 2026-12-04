@@ -994,6 +994,7 @@ class _FakeNgspiceDecks:
     """
 
     GAIN_V_PER_V = 50.0
+    PICKOFF_INTERCEPT_V = 0.0
 
     def __init__(self):
         self.calls: list[str] = []
@@ -1026,7 +1027,7 @@ class _FakeNgspiceDecks:
             )
         if log_name.startswith("gaincal_"):
             vindiff_mv = float(log_name[len("gaincal_"):-len("mV")])
-            diff = self.GAIN_V_PER_V * vindiff_mv / 1000.0
+            diff = self.PICKOFF_INTERCEPT_V + self.GAIN_V_PER_V * vindiff_mv / 1000.0
         elif log_name.startswith("po_"):
             diff = 1e-3 * (2.0 * self._unit(log_name) - 1.0)
         elif log_name.startswith("draw_"):
@@ -1121,7 +1122,7 @@ class TestNoiseTranResumableCampaign(unittest.TestCase):
         )
 
     def _expected_deck_names(self) -> list[str]:
-        names = [f"gaincal_{v}mV" for v in cd_run.VINDIFF_GAIN_CAL_MV]
+        names = [f"gaincal_{v}mV" for v in cd_run.noise_tran.NOISE_TRAN_GAIN_CAL_MV]
         names += [f"po_{i}" for i in range(self.N_PICKOFF)]
         for k in cd_run.NOISE_TRAN_DECIDE_PAIRS:
             for sign in ("+", "-"):
@@ -2215,6 +2216,21 @@ class TestNoiseTranInjectionCalibrationAndInterval(unittest.TestCase):
         self.assertIn("central 90% bootstrap interval", out)
         self.assertIn("50 and 950 of 1,000", out)
         self.assertNotIn("95% CI", out)
+
+    def test_calibration_samples_uniform_time_and_rejects_an_offset_in_the_gain(self):
+        nt = cd_run.noise_tran
+        for builder, nodes in ((nt._trnoise_calibration_deck, "v(n1)"),
+                               (nt._trnoise_pair_calibration_deck, "v(n1) v(n2)")):
+            deck = builder(1e-3, nt.NOISE_TRAN_TS)
+            step = nt.NOISE_TRAN_TS / 32
+            self.assertIn(f"tran {step:g} {100000 * nt.NOISE_TRAN_TS:g} 0 {step:g}\n"
+                          f"linearize {nodes}\nlet ", deck)
+        fake = _FakeNgspiceDecks()
+        fake.PICKOFF_INTERCEPT_V = 0.0146
+        with _stubbed_noise_tran(fake):
+            result = cd_run.run_noise_tran(n_pickoff=6, seeds_per_point=2, quiet=True)
+        self.assertEqual([x for x, _ in result.gain_cal_points], [-2e-4, -1e-4, 1e-4, 2e-4])
+        self.assertAlmostEqual(result.gain_v_per_v, fake.GAIN_V_PER_V)
 
     def test_write_noise_tran_evidence_reports_diff_targets_and_central_90_interval(self):
         cd_run.set_dut_provenance("extracted")

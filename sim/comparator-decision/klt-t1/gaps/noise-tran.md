@@ -17,7 +17,8 @@ The Input-referred noise row has two measured bases:
   The decision-transition estimate is a separate cross-check. DR-006
   Amendment 1 used the historical convention. Under reconciled injection
   the extracted fs/125 °C pick-off is 0.1230 mV for the preamp, steering
-  pair and tail. Reset PMOS, regenerative PMOS and clock-shaper noise remain unbounded.
+  pair and tail. That record uses the earlier steering bias and through-origin
+  gain, with unknown per-seed retry intervals. Reset PMOS, regenerative PMOS and clock-shaper noise remain unbounded.
 
 This gap declares the second half for item 6, for two stacked reasons:
 

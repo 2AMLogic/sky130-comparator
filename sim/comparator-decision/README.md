@@ -713,10 +713,13 @@ the decision-relevant dispersion they produce. The differential AC anchors
 are the input-referred preamp RMS and the steering-pair-plus-tail gate-referred
 RMS at the preamp output common mode. Each independent source in an input or
 gate pair receives its pair's differential RMS divided by √2. Calibration
-measures both sides and the difference for each pair before the run proceeds.
+uses a uniform grid of 32 samples per update to measure each side, the
+differential RMS and the sample correlation.
 
 At `Vindiff=0` the primary statistic is the pick-off standard deviation
-divided by the calibrated gain. Its central 90% bootstrap interval uses order
+divided by the local gain from noise-free pick-offs at ±0.1 and ±0.2 mV.
+The fit allows a DC intercept. Use a fresh schema 4 resume directory for
+this calibration. The pick-off’s central 90% bootstrap interval uses order
 statistics 50 and 950 of 1,000 resamples. The separate decision-transition
 cross-check uses repeated decisions at ±0.75 and ±1.5 times the pick-off
 estimate. Agreement between the two statistics checks the estimators within the

@@ -38,7 +38,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/noise_tran.py",
         "passed": true,
-        "content_hash": "sha256:ff122e42583486573fd734404520c12f9eb42d4c133ca7e1cabb683f09f91179"
+        "content_hash": "sha256:4fe18d016ed6472248ed78d16e4f2f740c76c841df7a6ec03d6044e3af076462"
       },
       {
         "check": "present",
