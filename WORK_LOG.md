@@ -9,8 +9,23 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-05
+
+- **PR #538**: chore(loom): resync installed Loom to v0.20.92
+- **PR #537**: Install Repo Skills 0.27.8
+- **Issue #253** (closed): Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records
+- **PR #288**: docs: condense target-spec Basis cells to method + links; file DR-009
+
 ### 2026-12-04
 
+- **PR #536**: chore(loom): resync installed Loom to v0.20.87
+- **Issue #532** (closed): Remove the unconditional monotonic-growth claim from regeneration records
+- **PR #535**: fix: drop the unconditional growth claim from regen records
+- **Issue #531** (closed): Share the regeneration ladder’s baseline selection between request building and grading
+- **PR #533**: fix: use the manifest baseline for regeneration sweeps
+- **PR #529**: chore(loom): resync installed Loom to v0.20.86
+- **Issue #521** (closed): Remove the blanket DR-005 coverage claim from single-point kickback records
+- **PR #522**: fix: describe the measured point in kickback records
 - **Issue #526** (closed): Use the regen outcome for CLI status and the +50 mV post-layout delta
 - **PR #527**: fix(sim): grade regen exit status and +50 mV delta on the classified outcome
 - **Issue #519** (closed): noise-tran post-layout paragraph restates stale leg resistances and an edit count; README's "both records say so" goes stale
