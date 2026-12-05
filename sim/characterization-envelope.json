@@ -11,7 +11,7 @@
     ],
     "report": {
       "path": "sim/characterization-report.md",
-      "content_hash": "sha256:60a24c7d8d13ca00cf9d61016825bac5a1ff6d5c807ad26c56081955f5ceb3de"
+      "content_hash": "sha256:b00ae196be95f68a312831e8a11cfdb5c8708e83834281717cdc2098fd938492"
     },
     "artifacts": [
       {
@@ -63,6 +63,10 @@
         "content_hash": "sha256:4b96853fe9aadc43ba8c80d37d010f89e9ffdd5b7185a211c38746814c2323b9"
       },
       {
+        "path": "sim/comparator-decision/records/20261002-000502-e2b808c.md",
+        "content_hash": "sha256:6d3afd7e1912a246a1b50a41cdd82282dfcdcc3d760457728af96b013baedc75"
+      },
+      {
         "path": "sim/comparator-decision/records/20261121-080004-4d73da9.md",
         "content_hash": "sha256:dfcc6937df9b228ff0a03757b9da54a2ab29074b5972b07e50bc3f429761109a"
       },
@@ -95,6 +99,10 @@
         "content_hash": "sha256:3653bacb18896af286f63f1da01514f98ea6c02e358dc17c95ea7fb321f62e88"
       },
       {
+        "path": "sim/comparator-decision/corners/20261122-083656-0e27f80/noise.log",
+        "content_hash": "sha256:6efd1bc0bc758544242822373b657aade8175ce21729fe76ec871e6ff0e1ef2d"
+      },
+      {
         "path": "sim/comparator-decision/records/20261122-123607-a22c816.md",
         "content_hash": "sha256:62c9098b67ff450b263b40f8bbda5cd205764067d8786d4b04784d7a9f0dc8e6"
       },
@@ -121,6 +129,14 @@
       {
         "path": "sim/comparator-decision/records/20261121-100659-4d73da9.md",
         "content_hash": "sha256:95eaed5fb87831861451579dbb8fd42dbebba829a99c5e5f3cbcbd590f81a800"
+      },
+      {
+        "path": "sim/comparator-decision/records/20260925-214740-81f594b.md",
+        "content_hash": "sha256:79fdb29dabc886e03912ee9bbefcfb7e18e2e034856c7346d4377fe5f7a42ee1"
+      },
+      {
+        "path": "sim/comparator-decision/records/20260926-102605-b64004b.md",
+        "content_hash": "sha256:a4ddc4d21ab71f2e63370085fa85d3c7b18dc011efd1f6af900f1764dcf871cc"
       },
       {
         "path": "sim/comparator-decision/records/20261122-123625-a22c816.md",
@@ -181,6 +197,10 @@
       {
         "path": "sim/comparator-decision/records/20261122-123611-a22c816.md",
         "content_hash": "sha256:17edabcaf7b8d5849f6fda9dd2d9e6542b7fda89fc9181c4f97ef4aabaf6d0e7"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261001-232341-e2b808c.md",
+        "content_hash": "sha256:4dc189cea1cc42d7ed37005817fea0add19a080ee622425d0c01cfdb772e3725"
       },
       {
         "path": "sim/comparator-decision/records/20261122-123612-a22c816.md",

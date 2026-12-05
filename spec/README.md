@@ -76,7 +76,8 @@ cover.
 2026-09-26).** The closure condition DR-006 named for itself ran, and it
 closes. Post-layout `noise-tran` at `fs`/125 °C — regeneration-inclusive,
 extracted netlist, the corner that binds the row — measures **0.2540 mV rms
-differential** (N=32 pick-off seeds, 95% CI [0.1961, 0.3009];
+differential** (N=32 pick-off seeds, [5th–95th bootstrap percentiles](../sim/characterization-report.md#transient-noise-on-the-clocked-circuit-noise-tran)
+[0.1961, 0.3009] mV in
 `sim/comparator-decision/records/20260926-055806-3034c41.md`), clearing the
 ≤ 1.0 mV target with **3.94×** margin and **3.32×** read at the CI's upper
 bound. Again **no bound changes**: what moves is the same *disposition*
@@ -106,6 +107,22 @@ plus a stated-limitation sentence on the Decision-time row's basis — and
 changes nothing until an operator ratifies it. Per `CLAUDE.md`, the
 proposal is filed by the pass that measured the facts; the ratification is
 not the agent's to give.
+
+**Update (issue #253,
+[DR-009](decision-records/DR-009-target-spec-basis-column-condensed.md),
+2026-11-16, **proposed**).** The ratified table's **Basis** column itself is
+the artifact this record disposes: the four graded rows' cells had grown to
+~40 KB of per-campaign narrative (~76% of `README.md`), duplicating figures
+that already live in the records above and in
+`sim/characterization-report.md`, and had twice gone stale and needed hand
+repair (#148, #130). Under @rjwalters' operator ruling of 2026-11-15
+(#253), each cell is condensed to its measurement method plus links to the
+owning DRs and the row's section of the characterization report — no
+Parameter/Status/Target/Stretch cell changes, no bound changes. The three
+prior-art figures that existed only in `README.md` moved (not dropped) into
+a "Prior art — sky130-sar-adc" section of the characterization report. From
+this record on, Basis cells stay at method + links: campaign results land in
+the report and records, not in the table.
 
 ## Review bar
 
