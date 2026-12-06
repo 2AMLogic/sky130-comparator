@@ -333,11 +333,8 @@ def _harness_version() -> str:
 
 
 def write_netlist_snapshot_text(experiment_dir: Path, record_id: str, netlist_text: str) -> Path:
-    """Text-accepting sibling of write_netlist_snapshot(), for netlists that
-    are generated text (e.g. a derived reduced sub-model deck) rather than a
-    static on-disk fragment. Snapshot the netlist under
-    <experiment_dir>/netlist-snapshots/ and set up <experiment_dir>/records/,
-    returning the path the caller's evidence record should be written to."""
+    """Save the supplied netlist text under netlist-snapshots/ using exclusive
+    creation. Ensure records/ exists and return the corresponding record path."""
     snapshots_dir = experiment_dir / "netlist-snapshots"
     snapshots_dir.mkdir(parents=True, exist_ok=True)
     write_new_text(snapshots_dir / f"{record_id}.spice", netlist_text)
@@ -345,15 +342,6 @@ def write_netlist_snapshot_text(experiment_dir: Path, record_id: str, netlist_te
     records_dir = experiment_dir / "records"
     records_dir.mkdir(parents=True, exist_ok=True)
     return records_dir / f"{record_id}.md"
-
-
-def write_netlist_snapshot(experiment_dir: Path, record_id: str, netlist_fragment: Path) -> Path:
-    """Snapshot the DUT netlist under <experiment_dir>/netlist-snapshots/ and
-    set up <experiment_dir>/records/, returning the path the caller's
-    evidence record should be written to. Shared by both write_evidence()
-    implementations (PVT corner runner and Monte Carlo runner) -- see
-    module docstring."""
-    return write_netlist_snapshot_text(experiment_dir, record_id, netlist_fragment.read_text())
 
 
 def run_klt_yield(measurements: list[dict], out_json_path: Path) -> dict | None:

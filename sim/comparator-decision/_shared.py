@@ -938,13 +938,9 @@ def _begin_dut_record(
     # never reuses an existing record id / log directory / snapshot.
     resv = evidence.reserve_record(EXPERIMENT_DIR, (subdir,))
     record_id = resv.record_id
-    if netlist_text_fn is None:
-        netlist_sha = evidence.sha256_file(_dut_fragment())
-        evidence.write_netlist_snapshot(EXPERIMENT_DIR, record_id, _dut_fragment())
-    else:
-        netlist_text = netlist_text_fn(info)
-        netlist_sha = evidence.sha256_text(netlist_text)
-        evidence.write_netlist_snapshot_text(EXPERIMENT_DIR, record_id, netlist_text)
+    netlist_text = _dut_lines() if netlist_text_fn is None else netlist_text_fn(info)
+    netlist_sha = evidence.sha256_text(netlist_text)
+    evidence.write_netlist_snapshot_text(EXPERIMENT_DIR, record_id, netlist_text)
     record_path = resv.record_path
     logs_dir = resv.log_dirs[subdir]
     return info, record_id, netlist_sha, record_path, logs_dir

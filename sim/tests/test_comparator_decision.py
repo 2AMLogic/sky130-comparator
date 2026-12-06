@@ -159,6 +159,86 @@ class TestKickbackPointOk(unittest.TestCase):
         self.assertAlmostEqual(point.peak_dev_v, 0.12)
 
 
+class TestDutRecordSnapshot(unittest.TestCase):
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        self.experiment = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        self.info = FakePdkInfo()
+        shared = cd_run._shared
+        patch = unittest.mock.patch
+        stack.enter_context(patch.object(shared, "EXPERIMENT_DIR", self.experiment))
+        stack.enter_context(patch.object(shared.pdk, "resolve", return_value=self.info))
+        stack.enter_context(
+            patch.object(
+                shared,
+                "simulation_versions",
+                return_value=("sky130A @ fixture", "ngspice-fixture"),
+            )
+        )
+        stack.enter_context(patch.dict(os.environ, {"RS_SOURCE_COMMIT": "1" * 40}))
+
+    def assert_record_snapshot(self, record, expected):
+        snapshot = self.experiment / "netlist-snapshots" / f"{record.stem}.spice"
+        contents = snapshot.read_bytes()
+        digest = hashlib.sha256(contents).hexdigest()
+        self.assertIn(
+            f"- DUT netlist sha256: `{digest}`", record.read_text().splitlines()
+        )
+        self.assertEqual(contents, expected.encode("utf-8"))
+
+    def test_kickback_snapshots_the_first_read_of_a_changing_fragment(self):
+        fragment = self.experiment / "dut.spice"
+        original = "* original DUT\n.end\n"
+        fragment.write_text(original)
+
+        def read_then_change():
+            text = fragment.read_text()
+            fragment.write_text("* changed DUT\n.end\n")
+            return text
+
+        source = unittest.mock.Mock(spec=Path)
+        source.read_text.side_effect = read_then_change
+        points = [
+            cd_run.KickbackPoint(
+                corner="tt",
+                temp_c=27.0,
+                variant=variant,
+                quiescent_vinp_v=0.9,
+                quiescent_vinn_v=0.9,
+                peak_dev_vinp_v=peak,
+                peak_dev_vinn_v=0.0,
+                log_text="",
+            )
+            for variant, peak in (("loaded", 0.05), ("ideal", 0.0))
+        ]
+        with unittest.mock.patch.object(
+            cd_run._shared, "_dut_fragment", return_value=source
+        ):
+            record = cd_run.kickback.write_kickback_evidence(points)
+        self.assert_record_snapshot(record, original)
+        source.read_text.assert_called_once_with()
+
+    def test_noise_snapshots_the_generated_deck(self):
+        deck = "* generated noise deck\n.end\n"
+        result = cd_run.noise.NoiseResult(
+            single_ended_rms_v=0.00046,
+            differential_rms_v=0.00065,
+            op_tailp_v=0.18,
+            op_outp1_v=1.20,
+            op_outn1_v=1.21,
+            log_text="",
+            corner="ff",
+            temp_c=125.0,
+        )
+        with unittest.mock.patch.object(
+            cd_run.noise, "_noise_deck", return_value=deck
+        ) as generate:
+            record = cd_run.noise.write_noise_evidence(result)
+        generate.assert_called_once_with(self.info, result.corner, result.temp_c)
+        self.assert_record_snapshot(record, deck)
+
+
 class TestNoiseDeckPreampSubModel(unittest.TestCase):
     """`_noise_deck()` -- the DR-004 static-preamp sub-model (issue #34).
 
