@@ -6,7 +6,7 @@ into the netlist `sim/` simulates.
 | File | What it is |
 |---|---|
 | `comparator.sch` | The design. xschem schematic of the dynamic latched comparator. Carries its own topology and sizing-rationale text blocks — read those before changing any `W`/`L`. |
-| `netlist.sh` | The derivation. Runs the xschem netlister over `comparator.sch` and writes `sim/comparator-decision/testbench/comparator_core.spice`. |
+| `netlist.sh` | The derivation. Runs `klt netlist` (the xschem netlister, headless) over `comparator.sch` and writes `sim/comparator-decision/testbench/comparator_core.spice`. |
 
 Nothing else lives here yet — see [What is not here](#what-is-not-here).
 
@@ -163,8 +163,10 @@ drain capacitance sitting on `OUTP`/`OUTN` is what costs regeneration time.
 ## Regenerating the netlist
 
 `sim/comparator-decision/testbench/comparator_core.spice` is a **build
-product** of `comparator.sch` and carries a "do not hand-edit" header. After
-any change to the schematic:
+product** of `comparator.sch` and carries a "do not hand-edit" header.
+Regenerating it needs `klt` on `PATH` (the pinned install is in
+[`docs/environment-setup.md`](../docs/environment-setup.md)). After any
+change to the schematic:
 
 ```sh
 source sim/env.sh
@@ -178,18 +180,15 @@ mismatch):
 ./design/netlist.sh --check
 ```
 
-The script runs the xschem netlister, strips xschem's `**`-prefixed wrapper
-comments and the trailing `.end`, and prepends a provenance header; every
-device line is passed through byte-for-byte as the netlister emitted it. It
-asserts that exactly 13 MOSFET device lines plus three `XR_` resistor lines
-(the DR-004 preamp+latch set, the two preamp loads, and the DR-003 shaper)
-came out, so a schematic edit that accidentally drops or duplicates a
-device fails loudly instead of silently netlisting.
-
-> **Tooling note.** xschem 3.4.7 exits with status `10` on a *successful*
-> batch netlist-and-quit (`-q`) run, so its exit status is not usable as a
-> success signal. `netlist.sh` therefore gates on the output instead. This
-> is noted here so the next person does not spend an afternoon on it.
+The script runs `klt netlist` — the xschem netlister driven headlessly,
+time-bounded, and judged by its output rather than by xschem's exit
+status — then strips xschem's `**`-prefixed wrapper comments and the
+trailing `.end`, and prepends a provenance header; every device line is
+passed through byte-for-byte as the netlister emitted it. It asserts that
+exactly 13 MOSFET device lines plus three `XR_` resistor lines (the DR-004
+preamp+latch set, the two preamp loads, and the DR-003 shaper) came out, so
+a schematic edit that accidentally drops or duplicates a device fails loudly
+instead of silently netlisting.
 
 ## Verification
 
