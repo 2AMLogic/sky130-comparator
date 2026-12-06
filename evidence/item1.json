@@ -24,7 +24,7 @@
         "role": "source",
         "path": "design/netlist.sh",
         "passed": true,
-        "content_hash": "sha256:f5fd587d2ef6c2244bb2bdf2fde8c33f629693c659ca383bd412d6244a613e33"
+        "content_hash": "sha256:fd259a8fdb26d052800d66118471df2385006c643c5b9619a59f01e8b695aa50"
       },
       {
         "check": "present",
