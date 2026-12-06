@@ -425,9 +425,13 @@ issue's acceptance criteria ask for:
 | 3/4 | `harness-corner-smoke` PVT run and `mc-smoke` Monte Carlo run (incl. its negative control) both pass end to end | yes |
 | 4/4 | **negative control**: re-running `harness-corner-smoke` with `--sabotage-corners` (the process-corner `.lib` section forced to `tt`, everything else untouched) must **FAIL** its process-axis sensitivity floor | yes |
 
-CI runs this same unfiltered stage 1/4 discovery, PDK-free, in
-`.github/workflows/t1-signoff.yml`'s "sim/tests unit suite (hermetic)" step —
-so the acceptance test and the gate cannot drift apart. The freshness gates in
+CI runs this same unfiltered stage 1/4 discovery, PDK-free, as the
+`harness-unit-tests` entry of the item-10 attestation inventory
+(`attest/item10.json`), which t1-signoff.yml's "Re-check the item-10
+attestation envelope" step re-runs on every signoff event — so the acceptance
+test and the gate cannot drift apart, and a failing test stops the signoff job
+there (issue #534 retired the standalone step that repeated the discovery
+later in the same job). The freshness gates in
 stage 1/4 mirror t1-signoff.yml's own envelope steps with the same command
 strings; each gate runs to completion even when an earlier one failed, so
 drift in several envelopes is reported in one run.
