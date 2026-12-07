@@ -9,8 +9,19 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-07
+
+- **Issue #547** (closed): Hash and snapshot the comparator DUT from a single read
+- **Issue #544** (closed): WORK_PLAN plan-body gate denies the stamp the installed Guide now writes: every Guide docs PR is red
+- **Issue #534** (closed): Remove the standalone sim unit-suite step already covered by the item 10 check
+- **Issue #432** (closed): Remove or correct the generic Monte Carlo runner (only mc-smoke uses it; docstring contradicts spec)
+- **PR #549**: fix: hash and archive the same comparator netlist text
+- **PR #550**: chore(loom): resync installed Loom to v0.20.101
+
 ### 2026-12-06
 
+- **PR #546**: fix: accept the Guide's line-1 stamp in the WORK_PLAN plan-body gate
+- **PR #545**: ci: drop the standalone sim/tests unit-suite step covered by the item-10 check
 - **PR #542**: docs(sim): say monte_carlo.py is not the comparator offset driver
 - **PR #541**: refactor: netlist comparator.sch through klt netlist, not raw xschem
 - **Issue #146** (closed): Auditor Capability Request: worker toolchain ngspice-46 / xschem 3.4.7 to match sim/toolchain.json
