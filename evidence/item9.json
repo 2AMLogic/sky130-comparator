@@ -150,7 +150,7 @@
         "role": "testbench",
         "path": "sim/harness/mc_runner.py",
         "passed": true,
-        "content_hash": "sha256:cb573e2a11bd409fb133dfe64903528b3b95002a7051b3729659662e47b16f27"
+        "content_hash": "sha256:e667fb66833ad73e7ffde26a4edd2955fde2804521dac36ee8cce336aba13fe8"
       },
       {
         "check": "present",
@@ -171,7 +171,7 @@
         "role": "testbench",
         "path": "sim/harness/runner.py",
         "passed": true,
-        "content_hash": "sha256:b40b2b2f6a523ab8775966d7d7cb36646366d4833e6da4fc74f370a1a126c9a6"
+        "content_hash": "sha256:c611a0adf126ff01bc40aedf5e64a654580dbe4bb94b3552198bb27d9e6eff91"
       },
       {
         "check": "present",

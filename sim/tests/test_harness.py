@@ -16,6 +16,7 @@ numbering."""
 from __future__ import annotations
 
 import contextlib
+import hashlib
 import io
 import json
 import os
@@ -275,7 +276,8 @@ class TestReservation(unittest.TestCase):
             log_text="LOG\n", ok=True,
         )
         res = runner.RunResult(manifest=manifest, points=[pt], record_id=self.RID,
-                               netlist_sha256="0" * 64, overall_ok=True)
+                               netlist_sha256="0" * 64, netlist_text=frag.read_text(),
+                               overall_ok=True)
         # prior published record under the proposed ID must survive
         (self.exp / "records").mkdir()
         prior = self.exp / "records" / f"{self.RID}.md"
@@ -415,7 +417,7 @@ Written by `sim/run_corners.py`. Append-only: never edit or delete this file -- 
             }
             res = runner.RunResult(
                 manifest=manifest, points=pts, record_id="20260101-000000-abc1234",
-                netlist_sha256="0" * 64, overall_ok=False,
+                netlist_sha256="0" * 64, netlist_text=frag.read_text(), overall_ok=False,
             )
             captured: dict = {}
             with contextlib.ExitStack() as stack:
@@ -493,6 +495,7 @@ Written by `sim/monte_carlo.py`. Append-only: never edit or delete this file -- 
                 draws=[draw(7, 0.700, 0.500), draw(8, 0.704, 0.502)],
                 negative_control_draws=[draw(7, 0.700, 0.500), draw(8, 0.700, 0.500)],
                 record_id="20260202-000000-def5678", netlist_sha256="1" * 64,
+                netlist_text=frag.read_text(),
             )
             captured: dict = {}
             with contextlib.ExitStack() as stack:
@@ -502,6 +505,119 @@ Written by `sim/monte_carlo.py`. Append-only: never edit or delete this file -- 
                 out = mc_runner.write_evidence(res, note="golden mc note", supersedes="")
         self.assertEqual(captured["text"], self.MC_GOLDEN)
         self.assertEqual(out, exp / "records" / "20260202-000000-def5678.md")
+
+
+class TestHarnessNetlistSnapshot(unittest.TestCase):
+    """Issue #552: the generic PVT and Monte Carlo writers must hash and
+    archive the SAME read of the DUT fragment -- the harness counterpart of
+    sim/tests/test_comparator_decision.py::TestDutRecordSnapshot (#547).
+
+    Before the fix, runner.run()/mc_runner.run() hashed one read_text() of
+    manifest.netlist_fragment and record.finalize_record() re-read the path
+    for the netlist-snapshots/ blob, so a fragment edited while the sweep
+    ran published a `- DUT netlist sha256:` line identifying text other than
+    the bytes stored beside it. Each test drives the real run() and
+    write_evidence() with simulation and storage stubbed: store_run() is
+    captured so the assertions see exactly the record text and blobs handed
+    to the artifact store."""
+
+    RID = "20260101-000000-abc1234"
+    ORIGINAL = "* original DUT\n.end\n"
+    CHANGED = "* changed DUT\n.end\n"
+
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        self.root = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        self.exp = self.root / "sim" / "harness-corner-smoke"
+        self.exp.mkdir(parents=True)
+        self.stored: dict = {}
+        stack.enter_context(mock.patch.object(pdk, "resolve", return_value=_fake_pdk_info()))
+        stack.enter_context(mock.patch.object(pdk, "resolved_commit", return_value="0123456789abcdef"))
+        stack.enter_context(mock.patch.object(toolchain, "_ngspice_version", return_value="ngspice-44"))
+        stack.enter_context(mock.patch.object(evidence, "git_info", return_value=evidence.GitInfo(
+            commit="c0ffee0", branch="main", dirty=False)))
+        stack.enter_context(mock.patch.object(evidence, "REPO_ROOT", self.root))
+        stack.enter_context(mock.patch.object(evidence, "new_record_id", return_value=self.RID))
+        stack.enter_context(mock.patch.object(evidence_store, "store_run", self._capture_store_run))
+        # Rendering re-reads the fragment per deck; stub it so the only
+        # reads counted below are the evidence reads these tests are about.
+        stack.enter_context(mock.patch.object(testbench, "_render_body", return_value=[]))
+        stack.enter_context(mock.patch.object(toolchain, "run_ngspice", return_value="LOG\n"))
+        stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+
+    def _capture_store_run(self, **kw):
+        self.stored = kw
+        return kw["experiment_dir"] / "manifests" / "x.json"
+
+    def _manifest(self, netlist_fragment) -> testbench.Manifest:
+        return testbench.Manifest(
+            experiment_dir=self.exp, name="harness-corner-smoke", claim="c",
+            netlist_fragment=netlist_fragment, nominal_supply_v=1.8, supply_tolerance=0.0,
+            temperatures_c=[27.0], process_corners=["tt"], measure={}, checks={},
+        )
+
+    def _changing_fragment(self) -> mock.Mock:
+        """A fragment stand-in whose every read_text() returns the file's
+        current text and then replaces the file, so a second read sees
+        changed bytes (the #547 TestDutRecordSnapshot seam)."""
+        path = self.exp / "testbench.spice"
+        path.write_text(self.ORIGINAL)
+        source = mock.Mock(spec=Path)
+        source.relative_to.return_value = Path("sim/harness-corner-smoke/testbench.spice")
+
+        def read_then_change():
+            text = path.read_text()
+            path.write_text(self.CHANGED)
+            return text
+
+        source.read_text.side_effect = read_then_change
+        return source
+
+    def _pvt(self, manifest):
+        result, axis_spreads = runner.run(manifest, quiet=True)
+        runner.write_evidence(result, axis_spreads)
+
+    def _mc(self, manifest):
+        result = mc_runner.run(manifest, "tt", 27.0, 1.8, seed=7, n=2, quiet=True)
+        mc_runner.write_evidence(result)
+
+    def assert_snapshot_matches_published_digest(self) -> str:
+        snapshot = self.stored["blobs"][f"netlist-snapshots/{self.RID}.spice"]
+        digest = hashlib.sha256(snapshot.encode("utf-8")).hexdigest()
+        self.assertIn(
+            f"- DUT netlist sha256: `{digest}`", self.stored["record_text"].splitlines()
+        )
+        return snapshot
+
+    def test_pvt_writer_archives_the_text_it_hashed(self):
+        source = self._changing_fragment()
+        self._pvt(self._manifest(source))
+        self.assertEqual(self.assert_snapshot_matches_published_digest(), self.ORIGINAL)
+        source.read_text.assert_called_once_with()
+
+    def test_mc_writer_archives_the_text_it_hashed(self):
+        source = self._changing_fragment()
+        self._mc(self._manifest(source))
+        self.assertEqual(self.assert_snapshot_matches_published_digest(), self.ORIGINAL)
+        source.read_text.assert_called_once_with()
+
+    def test_stable_fragment_digest_and_snapshot_are_unchanged(self):
+        # sha256_file(p) is sha256_text(p.read_text()): threading the text
+        # through changes neither a published digest nor the archived bytes.
+        text = "* stable DUT\n.include sky130.lib.spice\n.end\n"
+        for label, drive in (("pvt", self._pvt), ("mc", self._mc)):
+            with self.subTest(writer=label):
+                fragment = self.exp / f"{label}.spice"
+                fragment.write_text(text)
+                drive(self._manifest(fragment))
+                self.assertEqual(
+                    self.stored["blobs"][f"netlist-snapshots/{self.RID}.spice"], text
+                )
+                self.assertIn(
+                    f"- DUT netlist sha256: `{evidence.sha256_file(fragment)}`",
+                    self.stored["record_text"].splitlines(),
+                )
 
 
 class TestRecordFailClosedGates(unittest.TestCase):

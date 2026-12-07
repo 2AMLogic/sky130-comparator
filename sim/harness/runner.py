@@ -36,6 +36,7 @@ class RunResult:
     points: list[CornerPointResult]
     record_id: str
     netlist_sha256: str
+    netlist_text: str
     overall_ok: bool
 
 
@@ -76,7 +77,8 @@ def run(
     baseline_supply = manifest.nominal_supply_v
 
     record_id = evidence.new_record_id()
-    netlist_sha = evidence.sha256_file(manifest.netlist_fragment)
+    netlist_text = manifest.netlist_fragment.read_text()
+    netlist_sha = evidence.sha256_text(netlist_text)
 
     corners_out_dir = manifest.experiment_dir / "corners" / record_id
     points: list[CornerPointResult] = []
@@ -161,6 +163,7 @@ def run(
         points=points,
         record_id=record_id,
         netlist_sha256=netlist_sha,
+        netlist_text=netlist_text,
         overall_ok=overall_ok,
     ), axis_spreads
 
