@@ -9,6 +9,13 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-06
+
+- **PR #542**: docs(sim): say monte_carlo.py is not the comparator offset driver
+- **PR #541**: refactor: netlist comparator.sch through klt netlist, not raw xschem
+- **Issue #146** (closed): Auditor Capability Request: worker toolchain ngspice-46 / xschem 3.4.7 to match sim/toolchain.json
+- **PR #540**: chore(loom): resync installed Loom to v0.20.95
+
 ### 2026-12-05
 
 - **PR #538**: chore(loom): resync installed Loom to v0.20.92
