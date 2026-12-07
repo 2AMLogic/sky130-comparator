@@ -17,7 +17,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/_shared.py",
         "passed": true,
-        "content_hash": "sha256:2869b8cf087d0ec5f2316205329d0536f2cb2896b38f9bef5098b2cf31623c62"
+        "content_hash": "sha256:195ea6a9da0684bfbc42b66e8385d0dd1b97935ba4bf525529d42e3aa324b9b4"
       },
       {
         "check": "present",
@@ -136,7 +136,7 @@
         "role": "testbench",
         "path": "sim/harness/evidence.py",
         "passed": true,
-        "content_hash": "sha256:47609ad61adf0c472b8661147673f0261b68881fa6e951408d325d1473fd9cd6"
+        "content_hash": "sha256:fce74949910cde1a807d913ae0098682279ff78a839e62f61b07c37d231c1d1e"
       },
       {
         "check": "present",
