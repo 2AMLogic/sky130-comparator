@@ -63,15 +63,25 @@ set -uo pipefail
          "(scripts/pex-measure-command.py not found; cwd=$(pwd))" >&2
     exit 2
 }
+# The repo pin, read from the single source of truth (layout/
+# gen_comparator.py KLT_VERSION / KLAYOUT_VERSION -- never restated here, the
+# rule sim/selftest.sh follows): both the PATH hint and the off-pin refusal
+# below name it, so a pin bump touches this script not at all.
+read -r KLT_PIN KLAYOUT_PIN < <(python3 -c 'import sys; sys.path.insert(0, "layout"); from gen_comparator import KLT_VERSION, KLAYOUT_VERSION; print(KLT_VERSION, KLAYOUT_VERSION)' 2>/dev/null)
+[ -n "${KLT_PIN:-}" ] && [ -n "${KLAYOUT_PIN:-}" ] || {
+    echo "pex-batch.sh: could not read KLT_VERSION / KLAYOUT_VERSION from" \
+         "layout/gen_comparator.py (the repo pin)" >&2
+    exit 2
+}
 command -v klt >/dev/null 2>&1 || {
     echo "pex-batch.sh: klt not on PATH -- submit with" \
-         "--pip klayout-tools==0.8.0 --pip klayout==0.30.12" \
+         "--pip klayout-tools==${KLT_PIN} --pip klayout==${KLAYOUT_PIN}" \
          "(the repo pin; the sim image bakes no klt)" >&2
     exit 2
 }
 KLT_VERSION="$(klt --version 2>/dev/null | awk '{print $2}')"
-[ "${KLT_VERSION:-}" = "0.8.0" ] || {
-    echo "pex-batch.sh: klt ${KLT_VERSION:-unknown} is off the repo pin 0.8.0" \
+[ "${KLT_VERSION:-}" = "${KLT_PIN}" ] || {
+    echo "pex-batch.sh: klt ${KLT_VERSION:-unknown} is off the repo pin ${KLT_PIN}" \
          "(layout/gen_comparator.py); extracted resistances differ across" \
          "builds, so this would be a different measurement" >&2
     exit 2
