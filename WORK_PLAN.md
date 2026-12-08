@@ -3,6 +3,7 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
+_Generated: 2026-12-08T10:40:44Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -61,17 +62,17 @@ Issues carrying `loom:curated`.
 - **#229**: klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist *(curated)* *(held)*
 - **#280**: Attestation envelopes still go stale via merge-order races: nothing requires a PR's base to be current before merge *(curated)* *(held)*
 - **#412**: Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor) *(curated)* *(held)*
-- **#432**: Remove or correct the generic Monte Carlo runner (only mc-smoke uses it; docstring contradicts spec) *(curated)* *(held)*
 - **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006 *(curated)*
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch *(curated)*
+- **#509**: Decide DR-013 target basis and disposition of the three AC noise stretch failures *(curated)* *(held)*
 - **#510**: Quantify input-referred reset and regenerative PMOS noise at the seven graded corners *(curated)* *(held)*
-- **#534**: Remove the standalone sim unit-suite step already covered by the item 10 check *(curated)*
 
 ## Proposed (Architect / Hermit)
 
 - **#375**: Remove run.py compatibility re-exports in comparator-decision (test-only shim from #224) *(hermit)* *(held)*
 - **#475**: Remove dead run_klt_yield() in sim/harness/evidence.py (#188 shipped T1 item 6 via klt-t1/yield/ without it) *(hermit)* *(held)*
-- **#534**: Remove the standalone sim unit-suite step already covered by the item 10 check *(hermit)*
+- **#551**: Remove the three stale 'target-spec … (top-level README, DRAFT)' clauses #246 missed: both harness tb.json claims and the sim/pdk.json note *(hermit)* *(held)*
+- **#555**: Run integrator-view validation once through the item 10 attestation *(hermit)* *(held)*
 
 ## Epics
 
@@ -86,10 +87,10 @@ _None._
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 9 |
+| Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 10 |
-| Architect / Hermit proposals | 3 |
+| Curated | 9 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

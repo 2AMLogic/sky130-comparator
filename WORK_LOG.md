@@ -9,12 +9,25 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-08
+
+- **PR #561**: chore(loom): resync installed Loom to v0.20.112
+
 ### 2026-12-07
 
+- **Issue #552** (closed): sim/harness: the generic PVT and Monte Carlo record writers still hash and snapshot the DUT from two separate reads
+- **Issue #548** (closed): Reduce docs/ROADMAP.md to direction: drop the 2026-11-13 tracker snapshot that WORK_PLAN.md generates live
+- **Issue #554** (closed): Remove the klt-pin literals from pex-batch.sh: derive them from gen_comparator.py like selftest.sh does (the pin gate cannot see them)
+- **Issue #184** (closed): Simplify design/netlist.sh: replace raw xschem call with klt netlist
 - **Issue #547** (closed): Hash and snapshot the comparator DUT from a single read
 - **Issue #544** (closed): WORK_PLAN plan-body gate denies the stamp the installed Guide now writes: every Guide docs PR is red
 - **Issue #534** (closed): Remove the standalone sim unit-suite step already covered by the item 10 check
 - **Issue #432** (closed): Remove or correct the generic Monte Carlo runner (only mc-smoke uses it; docstring contradicts spec)
+- **PR #560**: chore(loom): resync installed Loom to v0.20.108
+- **PR #559**: chore(loom): resync installed Loom to v0.20.103
+- **PR #553**: fix: hash and archive the same netlist read in the harness writers
+- **PR #557**: docs: drop the dated tracker snapshot from docs/ROADMAP.md
+- **PR #558**: refactor: derive the klt pin in pex-batch.sh from gen_comparator.py
 - **PR #549**: fix: hash and archive the same comparator netlist text
 - **PR #550**: chore(loom): resync installed Loom to v0.20.101
 
