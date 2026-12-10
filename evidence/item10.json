@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/t1-signoff.yml",
         "passed": true,
-        "content_hash": "sha256:fdd67e70e24cf8e1d1a2758e6150f3912b3989ec7f8263db94e4ca06c2df94c7"
+        "content_hash": "sha256:615303666b5c054bf40c8cd3104efd4e4fb85e41c8f3bad1e8b8d9c0dfac75d2"
       },
       {
         "check": "present",

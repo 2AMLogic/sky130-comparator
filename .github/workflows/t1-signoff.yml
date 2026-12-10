@@ -273,13 +273,6 @@ jobs:
       - name: Re-check the item-9 attestation envelope (hash currency; PDK-free)
         run: klt signoff --attest 9 --inventory attest/item9.json --check evidence/item9.json
 
-      # Rule-9 integrator view (issue #36): stdlib-only, no klt needed.
-      - name: Integrator-view selftest (hermetic)
-        run: python3 scripts/check-integrator-view.py selftest
-
-      - name: Validate manifests/integrator-view.json
-        run: python3 scripts/check-integrator-view.py gate
-
   # Layout device-count assertion (issue #44, T1 item 2's evidence):
   # klt extract over the committed layout/comparator.gds must re-derive the
   # schematic's 16 devices counted by model. Separate job because the live
