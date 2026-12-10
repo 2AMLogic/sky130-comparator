@@ -585,9 +585,11 @@ see `sim/selftest.sh:95-104`.
 
 ## The integrator-view gate (issue #36)
 
-`scripts/check-integrator-view.py` is the rot gate for
-`integrator-view.json`, and runs in the same CI workflow (selftest first,
-then the live gate). It fails on a missing required key, on any non-null
+`scripts/check-integrator-view.py` validates `integrator-view.json`.
+The `signoff` job runs it through the item 10 attestation. In
+`attest/item10.json`, `integrator-view-selftest` exercises the validator
+on fixtures, then `integrator-view-gate` checks the committed view.
+The gate fails on a missing required key, on any non-null
 cited path that does not exist in-tree (a stale netlist/GDS/schematic
 reference — the view must never point an integrator at a vanished file),
 and on a `maturity_rung` that disagrees with `t1-signoff-report.json`'s
