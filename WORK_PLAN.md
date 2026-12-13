@@ -3,7 +3,7 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-08T10:40:44Z (snapshot; compare against live labels)_
+_Generated: 2026-12-12T23:30:01Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -51,7 +51,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#564**: chore(loom): resync installed Loom to v0.20.125
 
 ## Proposed
 
@@ -72,7 +72,6 @@ Issues carrying `loom:curated`.
 - **#375**: Remove run.py compatibility re-exports in comparator-decision (test-only shim from #224) *(hermit)* *(held)*
 - **#475**: Remove dead run_klt_yield() in sim/harness/evidence.py (#188 shipped T1 item 6 via klt-t1/yield/ without it) *(hermit)* *(held)*
 - **#551**: Remove the three stale 'target-spec … (top-level README, DRAFT)' clauses #246 missed: both harness tb.json claims and the sim/pdk.json note *(hermit)* *(held)*
-- **#555**: Run integrator-view validation once through the item 10 attestation *(hermit)* *(held)*
 
 ## Epics
 
@@ -89,8 +88,8 @@ _None._
 | In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
+| Approved PRs awaiting merge | 1 |
 | Curated | 9 |
-| Architect / Hermit proposals | 4 |
+| Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
