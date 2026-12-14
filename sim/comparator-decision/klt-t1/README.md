@@ -26,7 +26,7 @@ manifest citation moves with it.
 | `noise_ir_ac` | Input-referred noise, AC corner-spread basis (DR-002) | 5 | covered by `report-noise.json` |
 | `power` | Supply / power | 5 | **declared gap**: DRAFT/OPEN, no ratified bound exists to verify against (DR-002; re-anchoring deliberately open per DR-004) |
 | `offset_sigma` | Offset sigma, schematic-DUT MC (DR-002/DR-005) | 6 | covered by `yield/report-tt_mm.json` + `yield/report-ss_mm.json` |
-| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | covered by `yield/report-extracted-tt_mm.json` + `yield/report-extracted-ff_mm.json` ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
+| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | `yield/report-extracted-tt_mm.json` at nominal process. The `ff_mm` comparison is pending ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
 | `noise_ir_tran` | Input-referred noise, regeneration-inclusive basis (DR-006 Amdt 1) | 6 | **justified gap**: waiting on [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762) — see [`gaps/noise-tran.md`](gaps/noise-tran.md) |
 
 The Input-referred noise row is deliberately split across the two items the
@@ -131,23 +131,37 @@ signoff pin and reads schema-1 yield reports whatever wrote them.
 
 ### The extracted-DUT legs (issue #412)
 
-The same five legs over `layout/comparator.pex.spice` (body
-`bodies/offset-pickoff-extracted-body.spice`), at `tt_mm` and `ff_mm`, the
-largest post-layout cell of the N=16 evidence. All 1004 simulations passed.
+The 1004 archived simulations cover the four-point `tt` calibration, nominal
+and 4× populations at both corners, and the `tt_mm` mismatch-off population.
+The `tt` slope with a free intercept is **32.367273 V/V**. At `tt_mm`, the
+nominal mean is 0.4868 mV and s is **2.2882 mV**. The 4× control has s of
+8.1834 mV and the mismatch-off control has mean 0.7255 mV and zero spread.
+The yield report passes with a lower `sigma_to_spec` limit of 5.70.
+[Nominal-process record](../records/20261214-061708-d59849e7.md)
 
-- **Calibration** (`report-offset-extracted-calib.json`): free-intercept slope
-  **32.367273 V/V** (`offset-extracted-gain.json`). This differs on purpose
-  from the schematic legs. The extracted DUT has a systematic offset, so a fit
-  forced through zero gives 35.8571 V/V and understates every input-referred σ
-  by 9.7 %. Multiply these figures by 0.9027 to compare with the zero-intercept
-  convention of the N=16 records.
-- **Nominal**: `tt_mm` mean 0.4868 mV, σ **2.2882 mV**; `ff_mm` mean 0.5297 mV,
-  σ **2.4914 mV**.
-- **Known-bad (4×)**: σ 8.1834 / 8.8885 mV, graded `detected` at both corners.
-- **Determinism** (`mismatch_scale: 0`, `tt_mm`): stdev exactly 0 over 200
-  draws, mean 0.7255 mV.
-- **Yield**: both reports `pass`, `sigma_to_spec` lower bound 5.70 / 5.22 ≥ 3,
-  `sample_size.verdict: "sufficient"`.
+The archived `ff_mm` measurement cards divide the interpolated output
+difference in mV at 5.75 ns by 32.367273. The original yield report therefore
+uses the `tt` gain. To recover the corner-specific input offset, multiply
+each archived draw by 32.367273 and divide by the free-intercept slope of the
+four-point interpolated `ff` sweep. This linear conversion applies to both
+the nominal and 4× populations. The `ff_mm` mismatch-off request measures
+the same output difference directly, with nominal seeds 1–200. Divide its
+mean and standard deviation in output mV by the same `ff` slope.
+
+Run the two outstanding measurements from this directory on the batch fleet:
+
+```sh
+klt sim offset-extracted-calib-ff-request.json --backend batch --wait-for-capacity 600 \
+    -o out-offset-extracted-calib-ff --format json --report-out report-offset-extracted-calib-ff.json
+klt sim offset-extracted-det-ff_mm-request.json --backend batch --wait-for-capacity 600 \
+    -o out-offset-extracted-det-ff_mm --format json --report-out report-offset-extracted-det-ff_mm.json
+python3 ../../../scripts/t1-items56-envelope.py --yield-step ff_mm --extracted
+```
+
+The yield step records the measured slope, source hash and conversion in
+`yield/samples-extracted-ff_mm-calibrated.json`. Grade it from the repo root
+with the pinned yield tool and `yield/spec-limits-extracted.json`, using
+repo-relative input paths. Save the result as `yield/report-extracted-ff_mm-calibrated.json`.
 
 ## Provenance
 
@@ -180,7 +194,8 @@ klt sim offset-calib-request.json   -o out-calib          --format json > report
 klt sim offset-mc-tt_mm-request.json    -o out-offset-mc-tt_mm    --format json > report-offset-mc-tt_mm.json
 # ... likewise mc-ss_mm, ctl-tt_mm, ctl-ss_mm, det-tt_mm
 # extracted DUT: offset-extracted-calib, then --write --extracted-calib-report,
-# then offset-extracted-{mc,ctl}-{tt_mm,ff_mm} and -det-tt_mm;
+# the archived offset-extracted-{mc,ctl}-{tt_mm,ff_mm} and -det-tt_mm use that gain.
+# For the ff calibration, mismatch-off run and input referral, see above.
 # --yield-step <corner> --extracted, and --limits yield/spec-limits-extracted.json
 python3 ../../../scripts/t1-items56-envelope.py --yield-step tt_mm
 python3 ../../../scripts/t1-items56-envelope.py --yield-step ss_mm

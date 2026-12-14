@@ -81,6 +81,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -92,7 +93,6 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SIM_DIR = REPO_ROOT / "sim"
 EXPERIMENT_DIR = SIM_DIR / "comparator-decision"
 KLT_T1_DIR = EXPERIMENT_DIR / "klt-t1"
-YIELD_DIR = KLT_T1_DIR / "yield"
 FRAGMENT = EXPERIMENT_DIR / "testbench" / "comparator_core.spice"
 PEX_FRAGMENT = REPO_ROOT / "layout" / "comparator.pex.spice"
 
@@ -144,6 +144,11 @@ EXTRACTED_MC_CORNERS = ["tt_mm", "ff_mm"]
 EXTRACTED_CALIB_TIMEOUT_S = 900
 EXTRACTED_MC_TIMEOUT_S = 120
 EXTRACTED_BODY = "offset-pickoff-extracted-body.spice"
+# Divisor in the archived ff_mm nominal and 4x-control measurement cards.
+# Those fleet reports are immutable. Recover their output mV before applying
+# the interpolated ff calibration in --yield-step.
+FF_ARCHIVED_GAIN = 32.367273
+FF_CALIB_REPORT = "report-offset-extracted-calib-ff.json"
 #: Known-bad leg: 4x nominal per-instance mismatch sigma, independently
 #: seeded. 4x is the smallest round scale that degrades the +/-15 mV window
 #: far enough for N=200 to separate the control's Clopper-Pearson interval
@@ -166,6 +171,9 @@ ITEM5_REPORTS = {
 _ITEM6_LEGS = [*MC_CORNERS, *(f"extracted-{c}" for c in EXTRACTED_MC_CORNERS)]
 ITEM6_REPORTS = {leg: f"yield/report-{leg}.json" for leg in _ITEM6_LEGS}
 ITEM6_SAMPLES = {leg: f"yield/samples-{leg}.json" for leg in _ITEM6_LEGS}
+# Keep the first ff_mm yield artifacts alongside their source reports.
+ITEM6_REPORTS["extracted-ff_mm"] = "yield/report-extracted-ff_mm-calibrated.json"
+ITEM6_SAMPLES["extracted-ff_mm"] = "yield/samples-extracted-ff_mm-calibrated.json"
 
 
 def _sha256_file(path: Path) -> str:
@@ -439,21 +447,21 @@ def _emit_requests(gain_v_per_v: float | None,
     calib_points = [float(v) for v in offset.VINDIFF_GAIN_CAL_MV]
     tstop = f"0.002n {offset.PICKOFF_TSTOP_NS}n"
     pickoff_at = f"AT={offset.pickoff_time_ns()}n"
-    def calib(body: str, timeout_s: int) -> str:
+    pkdiff_meas = {
+        "name": "pkdiff_mv", "unit": "mV",
+        "spice": f".meas tran pkdiff_mv FIND par('(v(OUTP) - v(OUTN))*1000') {pickoff_at}",
+    }
+
+    def calib(body: str, timeout_s: int, process: str = "tt") -> str:
         return _request(
             f"bodies/{body}",
             {"corners": {
-                "process": ["tt"],
+                "process": [process],
                 "temperature_c": [MC_TEMP_C],
                 "params": {"vind_diff_mv": calib_points},
             }},
             analysis={"kind": "tran", "args": tstop},
-            measurements=[
-                {
-                    "name": "pkdiff_mv", "unit": "mV",
-                    "spice": f".meas tran pkdiff_mv FIND par('(v(OUTP) - v(OUTN))*1000') {pickoff_at}",
-                },
-            ],
+            measurements=[pkdiff_meas],
             options={"timeout_s": timeout_s,
                      "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
         )
@@ -482,15 +490,23 @@ def _emit_requests(gain_v_per_v: float | None,
     # -- item 6: the same legs over the extracted DUT (issue #412) -----------
     # Its own calibration: parasitics change the pick-off gain.
     requests["offset-extracted-calib-request.json"] = calib(EXTRACTED_BODY, EXTRACTED_CALIB_TIMEOUT_S)
+    requests["offset-extracted-calib-ff-request.json"] = calib(
+        EXTRACTED_BODY, EXTRACTED_CALIB_TIMEOUT_S, "ff")
+    # Measure output mV directly so this control can run alongside the ff
+    # calibration. Divide by its fitted slope when reporting the input mean.
+    requests["offset-extracted-det-ff_mm-request.json"] = _offset_mc_request(
+        "ff_mm", pkdiff_meas, MC_SEED, 0, EXTRACTED_BODY, EXTRACTED_MC_TIMEOUT_S)
     if extracted_gain is not None:
-        meas = offset_meas(extracted_gain, ROW_OFFSET_EXTRACTED)
         for corner in EXTRACTED_MC_CORNERS:
+            card_gain = FF_ARCHIVED_GAIN if corner == "ff_mm" else extracted_gain
+            meas = offset_meas(card_gain, ROW_OFFSET_EXTRACTED)
             requests[f"offset-extracted-mc-{corner}-request.json"] = _offset_mc_request(
                 corner, meas, MC_SEED, None, EXTRACTED_BODY, EXTRACTED_MC_TIMEOUT_S)
             requests[f"offset-extracted-ctl-{corner}-request.json"] = _offset_mc_request(
                 corner, meas, MC_CONTROL_SEED, MC_CONTROL_SCALE, EXTRACTED_BODY, EXTRACTED_MC_TIMEOUT_S)
         requests["offset-extracted-det-tt_mm-request.json"] = _offset_mc_request(
-            "tt_mm", meas, MC_SEED, 0, EXTRACTED_BODY, EXTRACTED_MC_TIMEOUT_S)
+            "tt_mm", offset_meas(extracted_gain, ROW_OFFSET_EXTRACTED), MC_SEED, 0,
+            EXTRACTED_BODY, EXTRACTED_MC_TIMEOUT_S)
     return requests
 
 
@@ -549,14 +565,24 @@ def _fit_gain_from_calib_report(report: dict) -> float:
     return sum(x * y for x, y in zip(xs, ys)) / sum(x * x for x in xs)
 
 
-def _fit_slope_from_calib_report(report: dict) -> float:
+def _fit_slope_from_calib_report(report: dict, process: str = "tt") -> float:
     """Least-squares slope with a free intercept. The extracted DUT has a
     systematic offset, so a fit forced through zero overstates its gain and
     understates every input-referred sigma derived from it."""
+    if Path(report["netlist"]["path"]).name != EXTRACTED_BODY:
+        raise ValueError("calibration must use the extracted pick-off body")
+    if report.get("status") != "pass" or any(
+        c.get("process") != process or c.get("temperature_c") != MC_TEMP_C
+        or c.get("status") != "pass" for c in report["corners"]
+    ):
+        raise ValueError(f"expected a passing extracted {process}/{MC_TEMP_C} C calibration")
     xs, ys = _calib_points(report)
     mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
-    return (sum((x - mx) * (y - my) for x, y in zip(xs, ys))
-            / sum((x - mx) ** 2 for x in xs))
+    slope = (sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+             / sum((x - mx) ** 2 for x in xs))
+    if not math.isfinite(slope) or slope <= 0:
+        raise ValueError(f"invalid extracted {process} pick-off gain: {slope}")
+    return slope
 
 
 def _recorded_gain(t1_dir: Path, name: str = "offset-gain.json") -> float | None:
@@ -600,9 +626,11 @@ def cmd_write(update: bool, calib_report: str | None,
         print("note: no gain recorded yet; Monte Carlo requests deferred "
               "(run the calibration leg, then --write --calib-report)")
     extracted_gain = _recorded_gain(KLT_T1_DIR, "offset-extracted-gain.json")
-    if extracted_calib_report is not None:
-        extracted_gain = _fit_slope_from_calib_report(
-            json.loads(Path(extracted_calib_report).read_text()))
+    source = KLT_T1_DIR / "report-offset-extracted-calib.json"
+    if extracted_calib_report:
+        source = Path(extracted_calib_report)
+    if extracted_calib_report or source.is_file():
+        extracted_gain = _fit_slope_from_calib_report(json.loads(source.read_text()))
         print(f"fitted post-layout pick-off gain: {extracted_gain:.6f} V/V")
     files = _generated_files(gain, extracted_gain=extracted_gain)
     KLT_T1_DIR.mkdir(parents=True, exist_ok=True)
@@ -629,9 +657,25 @@ def _check_tree(root: Path) -> list[str]:
     fragment = root / "sim/comparator-decision/testbench/comparator_core.spice"
     problems: list[str] = []
     pex_fragment = root / "layout/comparator.pex.spice"
+    manifest = json.loads((root / "manifests/sky130-comparator.json").read_text())
+    evidence = manifest.get("evidence", {})
+    citations = evidence.get("6", [])
+    if isinstance(citations, dict):
+        citations = [citations]
+    extracted_gain = _recorded_gain(t1_dir, "offset-extracted-gain.json")
+    if any(ROW_OFFSET_EXTRACTED in entry.get("rows", []) for entry in citations):
+        # Refit the source sweep independently of the optional --write inputs.
+        # Losing both the gain and all its derived files must fail closed.
+        source = t1_dir / "report-offset-extracted-calib.json"
+        if source.is_file():
+            try:
+                extracted_gain = _fit_slope_from_calib_report(json.loads(source.read_text()))
+            except (ValueError, KeyError, SystemExit) as error:
+                problems.append(f"invalid {source.name}: {error}")
+        else:
+            problems.append(f"missing: {source.name}")
     files = _generated_files(
-        _recorded_gain(t1_dir), fragment,
-        _recorded_gain(t1_dir, "offset-extracted-gain.json"), pex_fragment)
+        _recorded_gain(t1_dir), fragment, extracted_gain, pex_fragment)
     for rel, text in sorted(files.items()):
         path = t1_dir / rel
         if not path.exists():
@@ -652,8 +696,6 @@ def _check_tree(root: Path) -> list[str]:
             problems.append(f"stale fragment anchor: bodies/{name}")
     # Report/pin agreement: every manifest item-5/6 citation's
     # content_hash must match the pinned artifact as it reads today.
-    manifest = json.loads((root / "manifests/sky130-comparator.json").read_text())
-    evidence = manifest.get("evidence", {})
     for item in ("5", "6"):
         entries = evidence.get(item, [])
         if isinstance(entries, dict):
@@ -673,6 +715,23 @@ def _check_tree(root: Path) -> list[str]:
             # recorded input hash.
             doc = json.loads(path.read_text())
             samples = doc.get("samples") if isinstance(doc, dict) else None
+            if path == t1_dir / "yield/report-extracted-ff_mm.json":
+                problems.append("uncalibrated ff_mm yield citation (archived tt gain)")
+            if path == t1_dir / ITEM6_REPORTS["extracted-ff_mm"]:
+                corrected = t1_dir / ITEM6_SAMPLES["extracted-ff_mm"]
+                if samples != str(corrected.relative_to(root)):
+                    problems.append("ff_mm yield report must cite the corner-calibrated samples")
+                calibration = t1_dir / FF_CALIB_REPORT
+                control = t1_dir / "report-offset-extracted-det-ff_mm.json"
+                original = t1_dir / "yield/samples-extracted-ff_mm.json"
+                for required in (calibration, control, original):
+                    if not required.is_file():
+                        problems.append(f"missing: {required.name}")
+                if corrected.is_file() and calibration.is_file() and original.is_file():
+                    expected = json.loads(original.read_text())
+                    _calibrate_ff_samples(expected, calibration)
+                    if json.loads(corrected.read_text()) != expected:
+                        problems.append("drifted: calibrated ff_mm samples or derivation")
             if isinstance(samples, str):
                 samples_path = root / samples
                 if not samples_path.exists():
@@ -706,9 +765,31 @@ def cmd_pins() -> int:
         pins[rel] = report["provenance"]["input"]["content_hash"]
     for corner, rel in ITEM6_REPORTS.items():
         samples = ITEM6_SAMPLES[corner]
+        if corner == "extracted-ff_mm" and not (KLT_T1_DIR / samples).exists():
+            continue  # pins are only available after the ff calibration
         pins[rel] = _sha256_file(KLT_T1_DIR / samples)
     print(json.dumps(pins, indent=2))
     return 0
+
+
+def _calibrate_ff_samples(doc: dict, calibration: Path) -> None:
+    """Recover the archived output differences, then refer them to the ff input."""
+    if not calibration.is_file():
+        raise SystemExit(f"missing {calibration.name}: run the interpolated ff sweep first")
+    gain = _fit_slope_from_calib_report(json.loads(calibration.read_text()), "ff")
+    measurement, = doc["measurements"]
+    if measurement["name"] != "vos_ir_mv" or measurement["unit"] != "mV":
+        raise ValueError("expected archived input-referred offset in mV")
+    for population in (measurement, measurement["negative_control"]):
+        population["samples"] = [v * FF_ARCHIVED_GAIN / gain for v in population["samples"]]
+    doc["derivation"]["input_referral"] = {
+        "formula": "sample_mV * archived_gain / ff_gain",
+        "archived_gain": FF_ARCHIVED_GAIN,
+        "ff_gain": gain,
+        "fit": "least-squares slope with free intercept",
+        "calibration": calibration.name,
+        "calibration_sha256": _sha256_file(calibration),
+    }
 
 
 def cmd_yield_step(corner: str, extracted: bool = False) -> int:
@@ -721,7 +802,7 @@ def cmd_yield_step(corner: str, extracted: bool = False) -> int:
     for p in (nominal, control):
         if not p.exists():
             raise SystemExit(f"missing {p.name}: run both Monte Carlo legs first")
-    out = YIELD_DIR / f"samples-{tag}{corner}.json"
+    out = KLT_T1_DIR / ITEM6_SAMPLES[tag + corner]
     # Repo-relative paths from the repo root, the convention committed
     # artifacts follow (klt yield's report echoes the samples path as given,
     # and the signoff grader resolves it against its own working directory;
@@ -740,6 +821,8 @@ def cmd_yield_step(corner: str, extracted: bool = False) -> int:
         sys.stderr.write(proc.stdout + proc.stderr)
         raise SystemExit(f"klt yield-samples exited {proc.returncode}")
     doc = json.loads(proc.stdout)
+    if extracted and corner == "ff_mm":
+        _calibrate_ff_samples(doc, KLT_T1_DIR / FF_CALIB_REPORT)
     # Run provenance, the block the yield report records on its own source:
     # seed/N from the campaign, the corner matrix the row's MC basis covers,
     # and the RNG identity (sky130 AGAUSS per-instance terms via the
@@ -768,7 +851,10 @@ def _selftest_files() -> list[str]:
         *(f"{t1}/{rel}" for rel in _generated_files(
             _recorded_gain(KLT_T1_DIR),
             extracted_gain=_recorded_gain(KLT_T1_DIR, "offset-extracted-gain.json"))),
-        *(f"{t1}/{rel}" for rel in cited),
+        *(f"{t1}/{rel}" for rel in (*cited, "yield/samples-extracted-ff_mm.json",
+                                    "report-offset-extracted-calib.json",
+                                    FF_CALIB_REPORT, "report-offset-extracted-det-ff_mm.json")
+          if (KLT_T1_DIR / rel).is_file()),
     ]
 
 
@@ -822,8 +908,49 @@ def run_selftest() -> int:
         cite(root, "6", {"file": f"{t1}/yield/report-fs_mm.json",
                          "rows": ["offset_sigma"], "content_hash": "sha256:" + "2" * 64})
 
+    extracted_files = {"offset-extracted-gain.json"}
+    extracted_files.update(
+        f"offset-extracted-{leg}-{corner}-request.json"
+        for corner in EXTRACTED_MC_CORNERS for leg in ("mc", "ctl", "det"))
+
+    def remove_extracted_files(root: Path) -> None:
+        for name in extracted_files:
+            (root / t1 / name).unlink()
+
+    def remove_calibration_report(root: Path) -> None:
+        remove_extracted_files(root)
+        (root / t1 / "report-offset-extracted-calib.json").unlink()
+
     cases = [("untouched tree checks clean", check() == [])]
+    missing = check(remove_extracted_files)
+    cases.append(("a cited campaign requires the gain and every MC/control request",
+                  all(f"missing: {name}" in missing for name in extracted_files)))
+    # A known four-point line with a nonzero intercept makes both a forced-zero
+    # fit and use of the tt slope observable in each population.
+    with tempfile.TemporaryDirectory() as tmp:
+        calibration = Path(tmp) / FF_CALIB_REPORT
+        sweep = json.loads((KLT_T1_DIR / "report-offset-extracted-calib.json").read_text())
+        calibration.write_text(_dump_json(sweep))
+        try:
+            _calibrate_ff_samples({}, calibration)
+        except ValueError:
+            cases.append(("the ff correction rejects a tt sweep", True))
+        else:
+            cases.append(("the ff correction rejects a tt sweep", False))
+        for point in sweep["corners"]:
+            point["process"] = "ff"
+            point["measurements"][0]["value"] = 17 + 40 * point["params"]["vind_diff_mv"]
+        calibration.write_text(_dump_json(sweep))
+        measurement = {"name": "vos_ir_mv", "unit": "mV", "samples": [-2.0, 1.0],
+                       "negative_control": {"samples": [4.0, -8.0]}}
+        _calibrate_ff_samples({"measurements": [measurement], "derivation": {}}, calibration)
+        cases.append(("both archived ff populations use the ff slope",
+                      measurement["samples"] == [v * FF_ARCHIVED_GAIN / 40 for v in (-2, 1)]
+                      and measurement["negative_control"]["samples"]
+                      == [v * FF_ARCHIVED_GAIN / 40 for v in (4, -8)]))
     for name, expected, mutate in [
+        ("a cited campaign requires its source calibration after all derived files vanish",
+         "missing: report-offset-extracted-calib.json", remove_calibration_report),
         ("an edited body is reported as drifted",
          "drifted: bodies/regen-body.spice", edit_body),
         ("a moved DUT fragment is reported as body drift",

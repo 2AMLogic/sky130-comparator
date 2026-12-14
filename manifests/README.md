@@ -31,7 +31,7 @@ item 7 "Post-layout verification" (cited from `layout/pex-report.json`, a
 
 Items 5 and 6 moved off `no_evidence` in #188: both now carry real `klt`
 envelopes over the ratified rows — three `klt sim` reports across the seven
-graded PVT corners for item 5, four `klt yield` reports over N=200
+graded PVT corners for item 5, three `klt yield` reports over N=200
 offset campaigns (schematic and extracted DUT) for item 6 — with the manifest's `spec_rows` declaring each
 item's row set, every row either covered by a **derived** citation (the
 envelope's own `spec_row`-tagged, limits-bearing measurements) or a declared
@@ -39,7 +39,8 @@ gap naming the issue that would close it. They stay `unmet` because a
 declared gap blocks the tier by design (operator ruling on klayout-tools
 #5858: a gap is pending work, never coverage). See
 [`sim/comparator-decision/klt-t1/README.md`](../sim/comparator-decision/klt-t1/README.md)
-for the row map, the campaign record and every stated convention difference
+for the row map, the measured extracted `tt_mm` result, the pending `ff_mm`
+calibration and control, and every stated convention difference
 (the item-5 decision-time measurement's 50 ps trigger convention; the
 interpolated pick-off behind item 6's 64.052698 V/V gain), and the gap
 rationales under its `gaps/` directory. The open gaps: **`power`** (item 5 —

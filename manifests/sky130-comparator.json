@@ -91,13 +91,6 @@
           "offset_sigma_extracted"
         ],
         "content_hash": "sha256:f5a632207a810899e5b22bb147e22dbd52e7bff7c403552ad83fb1471819ce06"
-      },
-      {
-        "file": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm.json",
-        "rows": [
-          "offset_sigma_extracted"
-        ],
-        "content_hash": "sha256:b1f6e83946fd33ffa79fc3fe99f9682cf04d33d664e93df062968aed47fdec1d"
       }
     ],
     "7": {
