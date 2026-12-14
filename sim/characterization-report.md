@@ -96,7 +96,7 @@ offset, noise, delay or kickback, and no controlled comparison bounds it. See
 
 | # | Row | Status | Target | Stretch | Worst measured (post-layout unless noted) | Target met? | Stretch met? |
 |---|---|---|---|---|---|---|---|
-| 1 | Offset sigma | RATIFIED (DR-002; coverage by DR-005) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | 7.5607 mV 3σ with the recorded gain fit (`ff_mm`/27 °C, N=16) | yes on the sample estimates in §1 | calibration-dependent. At `ff_mm` the near-zero slope gives 8.12 mV and the free-intercept fit gives 8.38 mV |
+| 1 | Offset sigma | RATIFIED (DR-002; coverage by DR-005) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | 7.5607 mV 3σ with the recorded gain fit (`ff_mm`/27 °C, N=16) | yes on the calibrated sample estimates in §1 | calibration-dependent. At `ff_mm` the N=16 near-zero and free-intercept fits give 8.12 and 8.38 mV. At N=200 with free-intercept fits, 3σ is 6.86 mV (`tt_mm`) and 6.89 mV (`ff_mm`), with one-sided 95 % upper limits of 7.49 and 7.52 mV. The other three corners have N=16 only |
 | 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms fixed-time transient pick-off (`fs`/125 °C) and 0.9372 mV rms scaled AC estimate at the same corner | **yes** for the modeled fixed-time pick-off (5.13×). The margin is 4.21× at the 95th bootstrap percentile for the injected sources. The model omits regenerative and reset PMOS noise | no (4 of 7 with the recorded √2 scaling, 3 of 7 using the unscaled AC logs) |
 | 3 | Decision time vs. overdrive | RATIFIED (DR-005) | ≤ 1.5 ns @ 50 mV | ≤ 0.8 ns @ 50 mV | 0.7575 ns (`fs`/125 °C) | **yes** (1.98×) | yes, but 1.06× |
 | 4 | Kickback | RATIFIED (DR-002 bound; DR-004 first compliant design) | ≤ 5 mV into 1 kΩ | ≤ 2 mV | 2.7204 mV (`sf`/−40 °C) | **yes** (1.84×) | no (breached at 5 of 7 — down from 6 of 7; `ff`/125 °C now clears at 1.9604 mV) |
@@ -196,6 +196,29 @@ decisions at +0.5 and +1 mV. At extracted `sf`/−40 °C all 16 cross-check tria
 decided positive, and this report has no bisection at that corner, so the cause
 is not established.
 
+### Post-layout, N=200, seed 1, 27 °C ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412))
+
+| Corner | Mean | Post-layout σ | 3σ | One-sided 95 % upper limit on 3σ | Report |
+|---|---|---|---|---|---|
+| `tt_mm`/27 °C | 0.4868 mV | 2.2882 mV | 6.8646 mV | 7.49 mV | `sim/comparator-decision/records/20261214-061708-d59849e7.md` |
+| `ff_mm`/27 °C | 0.4885 mV | 2.2977 mV | 6.8931 mV | 7.52 mV | `sim/comparator-decision/records/20261214-072500-ea548ea3.md` |
+
+At `tt_mm`, the same-seed mismatch-off mean is 0.7255 mV with zero spread.
+The independent 4× control has s = 8.1834 mV. The one-sided χ² limit assumes
+independent Gaussian draws and a fixed 32.367273 V/V free-intercept gain.
+The two-sided 95% interval for σ is [2.0838, 2.5374] mV. The N=16 extracted
+anchor gave 2.4932 mV using a nearest-sample pick-off, through-zero fit and
+different draw stream. The schematic N=200 estimates of 2.3197 mV (`tt_mm`)
+and 2.3782 mV (`ss_mm`) omit the 0.35 µm layout’s extracted parasitics.
+
+At `ff_mm`, the same-seed mismatch-off mean is 0.7236 mV with zero spread, and
+the independent 4× control has s = 8.1974 mV. The measurement cards of the
+nominal and 4× draws used the `tt` gain. Both populations were converted to
+the 35.096022 V/V free-intercept slope of an interpolated `ff` sweep. The
+two-sided 95% interval for σ is [2.0924, 2.5479] mV and overlaps the
+`tt_mm` interval. The nominal draws are paired by seed across the two
+corners.
+
 ### The decision-referred systematic offset ([#66](https://github.com/2AMLogic/sky130-comparator/issues/66), DR-007)
 
 The `offset-bisect` sub-command measures the mismatch-disabled decision
@@ -234,16 +257,19 @@ layout-only shift. DR-012 records the movement past the stated tolerance.
   extracted corners the free-intercept estimates span 8.18–8.38 mV. The 15 mV
   target clears under either recalculation. Stretch clearance depends on the
   calibration even before considering sampling uncertainty.
-- **Sampling uncertainty.** Assuming independent Gaussian draws and a fixed
+- **N=16 sampling uncertainty.** Assuming independent Gaussian draws and a fixed
   gain, the one-sided 95 % upper limit on population 3σ at `ff_mm` is
   7.5607 × √(16 / 7.261) = **11.22 mV**. The offset runner uses
   `statistics.pstdev`, which divides the sum of squared deviations by 16.
   Estimating the mean leaves 15 degrees of freedom, for which the 5th
   percentile of χ² is 7.261. This single-corner limit excludes calibration
-  uncertainty. The 8 mV population stretch remains unresolved.
+  uncertainty. The N=16 limit exceeds the 8 mV stretch bound.
+- **At N=200** the one-sided 95% upper limits on 3σ are 7.4854 mV at
+  `tt_mm` and 7.5164 mV at `ff_mm` (both at 27 °C). Both limits are below
+  the 15 mV target and the 8 mV stretch bound.
 - **Post-layout coverage is 5 of 5 `_mm` corners** (all at 27 °C, #80). What
-  remains open on this row is **sample size, not corner count**: no post-layout
-  large-N campaign exists, and at N=16 no corner-to-corner difference is
+  remains open on this row is **sample size, not corner count**: N=200 covers
+  `tt_mm` and `ff_mm` only, and at N=16 no corner-to-corner difference is
   resolved.
 - **The systematic term is not bounded by this row.** It is measured at all
   five corners (0.6515–0.6622 mV pick-off-referred; −0.0391/+1.9141 mV
@@ -711,7 +737,7 @@ The record IDs below refer to the [SAR-ADC measurement archive at
 | `kickback` | 4 | **7 of 7** graded corners | none |
 | `regen` | 3 | **7 of 7** graded corners | none |
 | `noise` (AC) | 2 | **7 of 7** graded corners | 3 paired schematic measurements (`tt`/27 °C, `ss`/−40 °C and `ff`/125 °C). The four `sf` and `fs` corners have extracted AC data only |
-| `offset` | 1 | **5 of 5** `_mm` corners (all at 27 °C; the four non-`tt_mm` ones by [#80](https://github.com/2AMLogic/sky130-comparator/issues/80)) | none at N=16; no post-layout large-N campaign, and at N=16 the 2.3 % post-layout corner spread is unresolved inside an 18.3 % relative SE |
+| `offset` | 1 | **5 of 5** `_mm` corners (all at 27 °C; the four non-`tt_mm` ones by [#80](https://github.com/2AMLogic/sky130-comparator/issues/80)) | none at N=16; N=200 post-layout at `tt_mm` and `ff_mm` only (#412), and at N=16 the 2.3 % post-layout corner spread is unresolved inside an 18.3 % relative SE |
 | `offset-bisect` | 1 (systematic term) | 2 corners (`tt`/27 °C, `ss`/−40 °C), both provenances — proposed DR-007 companion row | not a PVT sweep; the other five graded corners carry no decision-referred offset |
 | `noise-tran` | 2 | **7 of 7** graded corners | Only `tt`/27 °C, `ss`/−40 °C and `ff`/125 °C have schematic counterparts (128 pick-off seeds). The extracted runs used 64 pick-off seeds at `tt`/27 °C and 32 elsewhere. Decision seeds per sign per overdrive were 16 at `tt`/27 °C and four at each other extracted corner. The population ratios for extracted versus schematic pick-off remain unresolved (§2). |
 | `reset` | 5 (current column) | **5 of 5** of its own corner set | none |
@@ -744,8 +770,9 @@ one:
 - **Offset after re-qualification.** Schematic σ rose 27.8–31.3 % across
   five corners at N=16. At N=200 it rose 6.1 % at `tt_mm` and 6.4 % at
   `ss_mm`. The PDK and ngspice changed together, leaving the cause unresolved.
-  The schematic sample estimates clear both figures. The extracted population
-  stretch result remains unresolved (§1).
+  The schematic sample estimates clear both figures. At N=200 the extracted
+  95 % upper limits clear the stretch at `tt_mm` and `ff_mm`. The other three
+  corners remain unresolved (§1).
 - **Row 2’s final-decision cross-check.** At the five extracted corners with
   measurable decision σ, the estimates span 0.67×–4.7× the fixed-time pick-off.
   The cross-check used 16 seeds per sign per overdrive at `tt`/27 °C and four
@@ -770,10 +797,10 @@ one:
 - The Supply / power row's ratification decision (DR-004 Open items) — row 5 has
   no ratified bound and cannot acquire one without a clock-rate framing
   decision.
-- **Row 1's post-layout sample size.** Every post-layout figure is N=16, whose
-  ≈ 18.3 % relative SE on a stdev is eight times the 2.3 % spread the five
-  corners actually show. No post-layout large-N (O(100s)-draw) campaign
-  exists, and adding corners cannot substitute for one.
+- **Row 1's post-layout sample size at three corners.** `ss_mm`, `sf_mm` and
+  `fs_mm` have N=16 only, whose ≈ 18.3 % relative SE on a stdev is eight times
+  the 2.3 % spread the five corners actually show. `tt_mm` and `ff_mm` have
+  N=200 (#412).
 - `klt extract --distributed-rc` on the supply nets, for every row's
   post-layout figure.
 
@@ -870,6 +897,10 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261122-123620-a22c816.md` | 1 | `offset` N=16 **`ff_mm`/27 °C, post-layout** — corrected reissue; largest recorded zero-intercept sample estimate (7.5607 mV 3σ) and largest observed extracted/schematic σ ratio (1.232×) |
 | `sim/comparator-decision/records/20261122-123621-a22c816.md` | 1 | `offset` N=16 **`sf_mm`/27 °C, post-layout** — corrected reissue |
 | `sim/comparator-decision/records/20261122-123622-a22c816.md` | 1 | `offset` N=16 **`fs_mm`/27 °C, post-layout** — corrected reissue; carries the largest systematic term (0.6622 mV) |
+| `sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json` | 1 | `klt yield` over the N=200 post-layout offset campaign at `tt_mm`/27 °C |
+| `sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json` | 1 | `klt yield` over the N=200 post-layout offset campaign at `ff_mm`/27 °C, referred to the input with the `ff` slope |
+| `sim/comparator-decision/records/20261214-072500-ea548ea3.md` | 1 | N=200 post-layout offset at `ff_mm`/27 °C, both controls, `ff` calibration and χ² confidence limits |
+| `sim/comparator-decision/records/20261214-061708-d59849e7.md` | 1 | N=200 post-layout offset at `tt_mm`/27 °C, both controls, calibration and χ² confidence limits |
 | `sim/comparator-decision/records/20261002-000502-e2b808c.md` | 1 | Superseded `offset-bisect` at schematic `tt`/27 °C, midpoint −0.0391 mV |
 | `sim/comparator-decision/records/20261121-080004-4d73da9.md` | 1 | `offset-bisect` `tt`/27 °C, schematic — decision flip +0.0391 mV (the DR-007 / #66 counterfactual) |
 | `sim/comparator-decision/records/20261121-080454-4d73da9.md` | 1 | `offset-bisect` `ss`/−40 °C, schematic — no single flip; non-decision band [−0.8203, +0.8203] mV |

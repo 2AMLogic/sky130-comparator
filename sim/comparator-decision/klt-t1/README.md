@@ -26,7 +26,7 @@ manifest citation moves with it.
 | `noise_ir_ac` | Input-referred noise, AC corner-spread basis (DR-002) | 5 | covered by `report-noise.json` |
 | `power` | Supply / power | 5 | **declared gap**: DRAFT/OPEN, no ratified bound exists to verify against (DR-002; re-anchoring deliberately open per DR-004) |
 | `offset_sigma` | Offset sigma, schematic-DUT MC (DR-002/DR-005) | 6 | covered by `yield/report-tt_mm.json` + `yield/report-ss_mm.json` |
-| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | **justified gap**: waiting on [#412](https://github.com/2AMLogic/sky130-comparator/issues/412) — see [`gaps/offset-extracted.md`](gaps/offset-extracted.md) |
+| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | `yield/report-extracted-tt_mm.json` + `yield/report-extracted-ff_mm-calibrated.json` ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
 | `noise_ir_tran` | Input-referred noise, regeneration-inclusive basis (DR-006 Amdt 1) | 6 | **justified gap**: waiting on [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762) — see [`gaps/noise-tran.md`](gaps/noise-tran.md) |
 
 The Input-referred noise row is deliberately split across the two items the
@@ -129,9 +129,32 @@ The `klt` producer pin for the yield steps is recorded in the generator
 (`klayout-tools[yield]==0.9.2` via uvx); the grading side is the repo's
 signoff pin and reads schema-1 yield reports whatever wrote them.
 
+### The extracted-DUT legs (issue #412)
+
+The 1208 archived simulations cover four-point `tt` and `ff` calibrations and
+the nominal, 4× and mismatch-off populations at both corners.
+The `tt` slope with a free intercept is **32.367273 V/V**. At `tt_mm`, the
+nominal mean is 0.4868 mV and s is **2.2882 mV**. The 4× control has s of
+8.1834 mV and the mismatch-off control has mean 0.7255 mV and zero spread.
+The yield report passes with a lower `sigma_to_spec` limit of 5.70.
+[Nominal-process record](../records/20261214-061708-d59849e7.md)
+
+The archived `ff_mm` measurement cards divide the interpolated output
+difference in mV at 5.75 ns by 32.367273, the `tt` gain. The yield step
+multiplies each archived draw by 32.367273 / **35.096022**, the free-intercept
+slope of the four-point interpolated `ff` sweep. At `ff_mm` the nominal mean
+is 0.4885 mV and s is **2.2977 mV**. The 4× control has s of 8.1974 mV and the
+mismatch-off control has mean 0.7236 mV and zero spread. The yield report
+passes with a lower `sigma_to_spec` limit of 5.68.
+[Fast-process record](../records/20261214-072500-ea548ea3.md)
+
+`yield/report-extracted-ff_mm.json` and its samples keep the `tt` gain. They
+are the conversion's input and are not cited.
+
 ## Provenance
 
-All fleet runs: runner/client klt 0.9.x (`runner_version_check: "warn"`,
+The extracted-DUT legs ran on 2026-12-14 with klt 0.10.0 on client and runner
+(`runner_compatibility: match`). All other fleet runs: runner/client klt 0.9.x (`runner_version_check: "warn"`,
 versions recorded per report), ngspice-47 on the fleet `sim` image, sky130A
 @ `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (the repo pin; each report's
 `worker_environment.pdk` records the stamp comparison). Batch receipts under
@@ -158,6 +181,10 @@ klt sim offset-calib-request.json   -o out-calib          --format json > report
 # then: --write --calib-report report-offset-calib.json (bakes the fitted gain)
 klt sim offset-mc-tt_mm-request.json    -o out-offset-mc-tt_mm    --format json > report-offset-mc-tt_mm.json
 # ... likewise mc-ss_mm, ctl-tt_mm, ctl-ss_mm, det-tt_mm
+# extracted DUT: offset-extracted-calib, then --write --extracted-calib-report,
+# the archived offset-extracted-{mc,ctl}-{tt_mm,ff_mm} and -det-tt_mm use that gain.
+# For the ff calibration, mismatch-off run and input referral, see above.
+# --yield-step <corner> --extracted, and --limits yield/spec-limits-extracted.json
 python3 ../../../scripts/t1-items56-envelope.py --yield-step tt_mm
 python3 ../../../scripts/t1-items56-envelope.py --yield-step ss_mm
 # then, from the repo root:

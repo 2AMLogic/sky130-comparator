@@ -31,21 +31,21 @@ item 7 "Post-layout verification" (cited from `layout/pex-report.json`, a
 
 Items 5 and 6 moved off `no_evidence` in #188: both now carry real `klt`
 envelopes over the ratified rows — three `klt sim` reports across the seven
-graded PVT corners for item 5, two `klt yield` reports over a fresh N=200
-offset campaign for item 6 — with the manifest's `spec_rows` declaring each
+graded PVT corners for item 5, four `klt yield` reports over N=200
+offset campaigns (schematic and extracted DUT) for item 6 — with the manifest's `spec_rows` declaring each
 item's row set, every row either covered by a **derived** citation (the
 envelope's own `spec_row`-tagged, limits-bearing measurements) or a declared
 gap naming the issue that would close it. They stay `unmet` because a
 declared gap blocks the tier by design (operator ruling on klayout-tools
 #5858: a gap is pending work, never coverage). See
 [`sim/comparator-decision/klt-t1/README.md`](../sim/comparator-decision/klt-t1/README.md)
-for the row map, the campaign record and every stated convention difference
+for the row map, the extracted `tt_mm` and `ff_mm` results, and every stated
+convention difference
 (the item-5 decision-time measurement's 50 ps trigger convention; the
 interpolated pick-off behind item 6's 64.052698 V/V gain), and the gap
 rationales under its `gaps/` directory. The open gaps: **`power`** (item 5 —
-DRAFT/OPEN, no ratified bound exists to verify against),
-**`offset_sigma_extracted`** (item 6 — waiting on #412, the extracted-DUT
-N=200 campaign) and **`noise_ir_tran`** (item 6 — waiting on
+DRAFT/OPEN, no ratified bound exists to verify against) and
+**`noise_ir_tran`** (item 6 — waiting on
 [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762);
 the transient-noise MC has no `klt sim` expression and its per-draw values
 are not committed, so no `klt yield` report can be derived without inventing
@@ -239,9 +239,8 @@ re-draw representation, 16 drawn vs 18 extracted device cards), and
 `measurement.mode: "command"` records that both legs were measured by the
 caller-supplied adapter, not by `klt sim` testbenches. Offset sigma and
 `noise-tran` are **not** rows of this envelope (Monte Carlo / chunked
-campaigns that cannot fit one `--measure-timeout-s` invocation); they remain
-item-6 gaps (`offset_sigma_extracted` → #412, `noise_ir_tran` →
-klayout-tools#7762), unchanged by this citation.
+campaigns that cannot fit one `--measure-timeout-s` invocation). Item 6
+covers extracted offset sigma (#412); `noise_ir_tran` remains a gap there.
 
 **Item 11 ("Power delivery (structural)")** is cited as the compound entry
 `layout/erc-report.json` + `layout/lvs-report.json`. The ERC half is clean:
@@ -281,7 +280,7 @@ old premise — "the `sim/` harness records evidence as append-only Markdown
 records, not `klt` JSON envelopes, so nothing gradeable can be cited" — is
 what #188 retired, by making the envelope-producing runs themselves klt-native.
 Both items stay `unmet`/`partial_coverage` because of their declared gaps
-(`power`; `offset_sigma_extracted` → #412; `noise_ir_tran` →
+(`power`; `noise_ir_tran` →
 klayout-tools#7762): a gap blocks the tier by design, and each gap names
 the issue that would close it.
 
