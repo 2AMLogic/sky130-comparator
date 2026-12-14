@@ -215,8 +215,9 @@ At `ff_mm`, the same-seed mismatch-off mean is 0.7236 mV with zero spread, and
 the independent 4× control has s = 8.1974 mV. The measurement cards of the
 nominal and 4× draws used the `tt` gain. Both populations were converted to
 the 35.096022 V/V free-intercept slope of an interpolated `ff` sweep. The
-two-sided 95% interval for σ is [2.0924, 2.5479] mV, so `tt_mm` and `ff_mm`
-are not distinguishable at N=200.
+two-sided 95% interval for σ is [2.0924, 2.5479] mV and overlaps the
+`tt_mm` interval. The nominal draws are paired by seed across the two
+corners.
 
 ### The decision-referred systematic offset ([#66](https://github.com/2AMLogic/sky130-comparator/issues/66), DR-007)
 
@@ -256,15 +257,16 @@ layout-only shift. DR-012 records the movement past the stated tolerance.
   extracted corners the free-intercept estimates span 8.18–8.38 mV. The 15 mV
   target clears under either recalculation. Stretch clearance depends on the
   calibration even before considering sampling uncertainty.
-- **Sampling uncertainty.** Assuming independent Gaussian draws and a fixed
+- **N=16 sampling uncertainty.** Assuming independent Gaussian draws and a fixed
   gain, the one-sided 95 % upper limit on population 3σ at `ff_mm` is
   7.5607 × √(16 / 7.261) = **11.22 mV**. The offset runner uses
   `statistics.pstdev`, which divides the sum of squared deviations by 16.
   Estimating the mean leaves 15 degrees of freedom, for which the 5th
   percentile of χ² is 7.261. This single-corner limit excludes calibration
-  uncertainty. The 8 mV population stretch remains unresolved.
-- **At N=200** the one-sided 95% upper limit of 7.49 mV at `tt_mm` clears
-  both bounds. The `ff_mm` target and stretch comparison is pending.
+  uncertainty. The N=16 limit exceeds the 8 mV stretch bound.
+- **At N=200** the one-sided 95% upper limits on 3σ are 7.4854 mV at
+  `tt_mm` and 7.5164 mV at `ff_mm` (both at 27 °C). Both limits are below
+  the 15 mV target and the 8 mV stretch bound.
 - **Post-layout coverage is 5 of 5 `_mm` corners** (all at 27 °C, #80). What
   remains open on this row is **sample size, not corner count**: N=200 covers
   `tt_mm` and `ff_mm` only, and at N=16 no corner-to-corner difference is
