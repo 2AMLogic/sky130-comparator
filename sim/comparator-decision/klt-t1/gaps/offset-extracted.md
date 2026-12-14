@@ -1,9 +1,10 @@
 # Declared gap: extracted-DUT offset sigma (item 6 sub-case)
 
-Status on 2026-12-14. The manifest cites the calibrated N=200 `tt_mm` result.
-At `ff_mm`, the nominal and 4× populations are archived. The corner-specific
-gain and same-seed mismatch-off measurements remain open. The original gap
-description follows. [Campaign and remaining measurements](../README.md#the-extracted-dut-legs-issue-412)
+Status: **closed 2026-12-14** by
+[#412](https://github.com/2AMLogic/sky130-comparator/issues/412). The manifest
+cites calibrated N=200 results at `tt_mm` and `ff_mm`
+([campaign](../README.md#the-extracted-dut-legs-issue-412)). The original gap
+description follows.
 
 The Offset sigma row's ratified basis is the **schematic-DUT** Monte Carlo
 campaign (DR-002/DR-005: N=200 at `tt_mm` and `ss_mm`, seed 1, plus N=16 at

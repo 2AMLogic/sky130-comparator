@@ -26,7 +26,7 @@ manifest citation moves with it.
 | `noise_ir_ac` | Input-referred noise, AC corner-spread basis (DR-002) | 5 | covered by `report-noise.json` |
 | `power` | Supply / power | 5 | **declared gap**: DRAFT/OPEN, no ratified bound exists to verify against (DR-002; re-anchoring deliberately open per DR-004) |
 | `offset_sigma` | Offset sigma, schematic-DUT MC (DR-002/DR-005) | 6 | covered by `yield/report-tt_mm.json` + `yield/report-ss_mm.json` |
-| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | `yield/report-extracted-tt_mm.json` at nominal process. The `ff_mm` comparison is pending ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
+| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | `yield/report-extracted-tt_mm.json` + `yield/report-extracted-ff_mm-calibrated.json` ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
 | `noise_ir_tran` | Input-referred noise, regeneration-inclusive basis (DR-006 Amdt 1) | 6 | **justified gap**: waiting on [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762) — see [`gaps/noise-tran.md`](gaps/noise-tran.md) |
 
 The Input-referred noise row is deliberately split across the two items the
@@ -131,8 +131,8 @@ signoff pin and reads schema-1 yield reports whatever wrote them.
 
 ### The extracted-DUT legs (issue #412)
 
-The 1004 archived simulations cover the four-point `tt` calibration, nominal
-and 4× populations at both corners, and the `tt_mm` mismatch-off population.
+The 1208 archived simulations cover four-point `tt` and `ff` calibrations and
+the nominal, 4× and mismatch-off populations at both corners.
 The `tt` slope with a free intercept is **32.367273 V/V**. At `tt_mm`, the
 nominal mean is 0.4868 mV and s is **2.2882 mV**. The 4× control has s of
 8.1834 mV and the mismatch-off control has mean 0.7255 mV and zero spread.
@@ -140,28 +140,16 @@ The yield report passes with a lower `sigma_to_spec` limit of 5.70.
 [Nominal-process record](../records/20261214-061708-d59849e7.md)
 
 The archived `ff_mm` measurement cards divide the interpolated output
-difference in mV at 5.75 ns by 32.367273. The original yield report therefore
-uses the `tt` gain. To recover the corner-specific input offset, multiply
-each archived draw by 32.367273 and divide by the free-intercept slope of the
-four-point interpolated `ff` sweep. This linear conversion applies to both
-the nominal and 4× populations. The `ff_mm` mismatch-off request measures
-the same output difference directly, with nominal seeds 1–200. Divide its
-mean and standard deviation in output mV by the same `ff` slope.
+difference in mV at 5.75 ns by 32.367273, the `tt` gain. The yield step
+multiplies each archived draw by 32.367273 / **35.096022**, the free-intercept
+slope of the four-point interpolated `ff` sweep. At `ff_mm` the nominal mean
+is 0.4885 mV and s is **2.2977 mV**. The 4× control has s of 8.1974 mV and the
+mismatch-off control has mean 0.7236 mV and zero spread. The yield report
+passes with a lower `sigma_to_spec` limit of 5.68.
+[Fast-process record](../records/20261214-072500-ea548ea3.md)
 
-Run the two outstanding measurements from this directory on the batch fleet:
-
-```sh
-klt sim offset-extracted-calib-ff-request.json --backend batch --wait-for-capacity 600 \
-    -o out-offset-extracted-calib-ff --format json --report-out report-offset-extracted-calib-ff.json
-klt sim offset-extracted-det-ff_mm-request.json --backend batch --wait-for-capacity 600 \
-    -o out-offset-extracted-det-ff_mm --format json --report-out report-offset-extracted-det-ff_mm.json
-python3 ../../../scripts/t1-items56-envelope.py --yield-step ff_mm --extracted
-```
-
-The yield step records the measured slope, source hash and conversion in
-`yield/samples-extracted-ff_mm-calibrated.json`. Grade it from the repo root
-with the pinned yield tool and `yield/spec-limits-extracted.json`, using
-repo-relative input paths. Save the result as `yield/report-extracted-ff_mm-calibrated.json`.
+`yield/report-extracted-ff_mm.json` and its samples keep the `tt` gain. They
+are the conversion's input and are not cited.
 
 ## Provenance
 

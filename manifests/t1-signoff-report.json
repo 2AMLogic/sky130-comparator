@@ -337,6 +337,14 @@
           ],
           "status": "met",
           "reason": null
+        },
+        {
+          "citation": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json",
+          "rows": [
+            "offset_sigma_extracted"
+          ],
+          "status": "met",
+          "reason": null
         }
       ],
       "detail": {
