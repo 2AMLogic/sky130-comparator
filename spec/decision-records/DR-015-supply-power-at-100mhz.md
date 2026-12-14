@@ -1,8 +1,8 @@
 # DR-015: Supply power bound at 100 MHz
 
-- **Status**: proposed
+- **Status**: ratified
 - **Date**: 2026-12-13
-- **Decided by**: the operator chose the 100 MHz clock rate (2026-12-13). The bounds below await operator ratification.
+- **Decided by**: the operator (2026-12-13), who chose the 100 MHz clock rate and then approved both bounds and the 50 % duty condition.
 
 ## Context
 
