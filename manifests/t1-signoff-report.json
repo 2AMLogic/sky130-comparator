@@ -329,6 +329,22 @@
           ],
           "status": "met",
           "reason": null
+        },
+        {
+          "citation": "sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json",
+          "rows": [
+            "offset_sigma_extracted"
+          ],
+          "status": "met",
+          "reason": null
+        },
+        {
+          "citation": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm.json",
+          "rows": [
+            "offset_sigma_extracted"
+          ],
+          "status": "met",
+          "reason": null
         }
       ],
       "detail": {
@@ -336,17 +352,14 @@
         "uncovered_rows": [],
         "declared_gaps": [
           {
-            "id": "offset_sigma_extracted",
-            "gap": "waiting on #412: the extracted-DUT N=200 offset campaign has not run (committed post-layout offset evidence is N=16 per corner, which cannot resolve the corners) -- rationale pinned at sim/comparator-decision/klt-t1/gaps/offset-extracted.md"
-          },
-          {
             "id": "noise_ir_tran",
             "gap": "waiting on 2AMLogic/klayout-tools#7762: the regeneration-inclusive transient-noise Monte Carlo has no klt sim expression and its per-draw values are not committed (records carry summary statistics only), so no klt yield report can be derived without inventing numbers -- rationale pinned at sim/comparator-decision/klt-t1/gaps/noise-tran.md"
           }
         ],
         "unratified_rows": [],
         "row_sources": {
-          "offset_sigma": "derived"
+          "offset_sigma": "derived",
+          "offset_sigma_extracted": "derived"
         }
       }
     },

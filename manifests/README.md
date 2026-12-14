@@ -31,8 +31,8 @@ item 7 "Post-layout verification" (cited from `layout/pex-report.json`, a
 
 Items 5 and 6 moved off `no_evidence` in #188: both now carry real `klt`
 envelopes over the ratified rows — three `klt sim` reports across the seven
-graded PVT corners for item 5, two `klt yield` reports over a fresh N=200
-offset campaign for item 6 — with the manifest's `spec_rows` declaring each
+graded PVT corners for item 5, four `klt yield` reports over N=200
+offset campaigns (schematic and extracted DUT) for item 6 — with the manifest's `spec_rows` declaring each
 item's row set, every row either covered by a **derived** citation (the
 envelope's own `spec_row`-tagged, limits-bearing measurements) or a declared
 gap naming the issue that would close it. They stay `unmet` because a
@@ -43,9 +43,8 @@ for the row map, the campaign record and every stated convention difference
 (the item-5 decision-time measurement's 50 ps trigger convention; the
 interpolated pick-off behind item 6's 64.052698 V/V gain), and the gap
 rationales under its `gaps/` directory. The open gaps: **`power`** (item 5 —
-DRAFT/OPEN, no ratified bound exists to verify against),
-**`offset_sigma_extracted`** (item 6 — waiting on #412, the extracted-DUT
-N=200 campaign) and **`noise_ir_tran`** (item 6 — waiting on
+DRAFT/OPEN, no ratified bound exists to verify against) and
+**`noise_ir_tran`** (item 6 — waiting on
 [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762);
 the transient-noise MC has no `klt sim` expression and its per-draw values
 are not committed, so no `klt yield` report can be derived without inventing

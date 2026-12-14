@@ -22,8 +22,7 @@
         "id": "offset_sigma"
       },
       {
-        "id": "offset_sigma_extracted",
-        "gap": "waiting on #412: the extracted-DUT N=200 offset campaign has not run (committed post-layout offset evidence is N=16 per corner, which cannot resolve the corners) -- rationale pinned at sim/comparator-decision/klt-t1/gaps/offset-extracted.md"
+        "id": "offset_sigma_extracted"
       },
       {
         "id": "noise_ir_tran",
@@ -85,6 +84,20 @@
           "offset_sigma"
         ],
         "content_hash": "sha256:4e11b9f5112bf14804d56a386b67e6805c97b64608d73dd7761ae7e39cace750"
+      },
+      {
+        "file": "sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json",
+        "rows": [
+          "offset_sigma_extracted"
+        ],
+        "content_hash": "sha256:f5a632207a810899e5b22bb147e22dbd52e7bff7c403552ad83fb1471819ce06"
+      },
+      {
+        "file": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm.json",
+        "rows": [
+          "offset_sigma_extracted"
+        ],
+        "content_hash": "sha256:b1f6e83946fd33ffa79fc3fe99f9682cf04d33d664e93df062968aed47fdec1d"
       }
     ],
     "7": {

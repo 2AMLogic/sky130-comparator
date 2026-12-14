@@ -1,0 +1,5 @@
+{
+  "gain_v_per_v": 32.367273,
+  "fit": "least-squares slope (free intercept) of pkdiff_mv over vindiff_mv",
+  "source": "report-offset-extracted-calib.json"
+}

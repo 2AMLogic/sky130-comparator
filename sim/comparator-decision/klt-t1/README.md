@@ -26,7 +26,7 @@ manifest citation moves with it.
 | `noise_ir_ac` | Input-referred noise, AC corner-spread basis (DR-002) | 5 | covered by `report-noise.json` |
 | `power` | Supply / power | 5 | **declared gap**: DRAFT/OPEN, no ratified bound exists to verify against (DR-002; re-anchoring deliberately open per DR-004) |
 | `offset_sigma` | Offset sigma, schematic-DUT MC (DR-002/DR-005) | 6 | covered by `yield/report-tt_mm.json` + `yield/report-ss_mm.json` |
-| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | **justified gap**: waiting on [#412](https://github.com/2AMLogic/sky130-comparator/issues/412) — see [`gaps/offset-extracted.md`](gaps/offset-extracted.md) |
+| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | covered by `yield/report-extracted-tt_mm.json` + `yield/report-extracted-ff_mm.json` ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
 | `noise_ir_tran` | Input-referred noise, regeneration-inclusive basis (DR-006 Amdt 1) | 6 | **justified gap**: waiting on [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762) — see [`gaps/noise-tran.md`](gaps/noise-tran.md) |
 
 The Input-referred noise row is deliberately split across the two items the
@@ -129,9 +129,30 @@ The `klt` producer pin for the yield steps is recorded in the generator
 (`klayout-tools[yield]==0.9.2` via uvx); the grading side is the repo's
 signoff pin and reads schema-1 yield reports whatever wrote them.
 
+### The extracted-DUT legs (issue #412)
+
+The same five legs over `layout/comparator.pex.spice` (body
+`bodies/offset-pickoff-extracted-body.spice`), at `tt_mm` and `ff_mm`, the
+largest post-layout cell of the N=16 evidence. All 1004 simulations passed.
+
+- **Calibration** (`report-offset-extracted-calib.json`): free-intercept slope
+  **32.367273 V/V** (`offset-extracted-gain.json`). This differs on purpose
+  from the schematic legs. The extracted DUT has a systematic offset, so a fit
+  forced through zero gives 35.8571 V/V and understates every input-referred σ
+  by 9.7 %. Multiply these figures by 0.9027 to compare with the zero-intercept
+  convention of the N=16 records.
+- **Nominal**: `tt_mm` mean 0.4868 mV, σ **2.2882 mV**; `ff_mm` mean 0.5297 mV,
+  σ **2.4914 mV**.
+- **Known-bad (4×)**: σ 8.1834 / 8.8885 mV, graded `detected` at both corners.
+- **Determinism** (`mismatch_scale: 0`, `tt_mm`): stdev exactly 0 over 200
+  draws, mean 0.7255 mV.
+- **Yield**: both reports `pass`, `sigma_to_spec` lower bound 5.70 / 5.22 ≥ 3,
+  `sample_size.verdict: "sufficient"`.
+
 ## Provenance
 
-All fleet runs: runner/client klt 0.9.x (`runner_version_check: "warn"`,
+The extracted-DUT legs ran on 2026-12-14 with klt 0.10.0 on client and runner
+(`runner_compatibility: match`). All other fleet runs: runner/client klt 0.9.x (`runner_version_check: "warn"`,
 versions recorded per report), ngspice-47 on the fleet `sim` image, sky130A
 @ `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (the repo pin; each report's
 `worker_environment.pdk` records the stamp comparison). Batch receipts under
@@ -158,6 +179,9 @@ klt sim offset-calib-request.json   -o out-calib          --format json > report
 # then: --write --calib-report report-offset-calib.json (bakes the fitted gain)
 klt sim offset-mc-tt_mm-request.json    -o out-offset-mc-tt_mm    --format json > report-offset-mc-tt_mm.json
 # ... likewise mc-ss_mm, ctl-tt_mm, ctl-ss_mm, det-tt_mm
+# extracted DUT: offset-extracted-calib, then --write --extracted-calib-report,
+# then offset-extracted-{mc,ctl}-{tt_mm,ff_mm} and -det-tt_mm;
+# --yield-step <corner> --extracted, and --limits yield/spec-limits-extracted.json
 python3 ../../../scripts/t1-items56-envelope.py --yield-step tt_mm
 python3 ../../../scripts/t1-items56-envelope.py --yield-step ss_mm
 # then, from the repo root:
