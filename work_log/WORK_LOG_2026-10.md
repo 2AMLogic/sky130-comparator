@@ -2,6 +2,17 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-14
+
+- **PR #174**: feat(sim): supplemental reverse-polarity regeneration ladder (#170)
+- **Issue #170** (closed): Mirror gf180's supplemental reverse-polarity ladder fragment (bench-structure parity, gf180-comparator#158/#166)
+- **PR #172**: feat(sim): forward regeneration ladder with gf180 measure names (#171)
+- **Issue #171** (closed): Port gf180's forward regeneration ladder bench structure (prerequisite for #170)
+
+### 2026-10-13
+
+- **PR #169**: chore(loom): disable buildGate for now (pre-PR preflight off)
+
 ### 2026-10-12
 
 - **PR #166**: fix: drop empty split-artifact tokens in guard heredoc opener scan; close scratch-symlink bypass

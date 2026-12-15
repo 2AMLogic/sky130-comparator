@@ -3,12 +3,12 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-12T23:30:01Z (snapshot; compare against live labels)_
+_Generated: 2026-12-15T07:05:00Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#569**: chore(loom): resync installed Loom to v0.20.136 *(held: champion merge-risk hold)*
 
 ## Very Important
 
@@ -51,7 +51,7 @@ _None._
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#564**: chore(loom): resync installed Loom to v0.20.125
+- **#569**: chore(loom): resync installed Loom to v0.20.136 *(held: champion merge-risk hold)*
 
 ## Proposed
 
@@ -61,7 +61,6 @@ Issues carrying `loom:curated`.
 - **#154**: Measure larger-sample post-layout offset with resumable serial campaigns *(curated)* *(held)*
 - **#229**: klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist *(curated)* *(held)*
 - **#280**: Attestation envelopes still go stale via merge-order races: nothing requires a PR's base to be current before merge *(curated)* *(held)*
-- **#412**: Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor) *(curated)* *(held)*
 - **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006 *(curated)*
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch *(curated)*
 - **#509**: Decide DR-013 target basis and disposition of the three AC noise stretch failures *(curated)* *(held)*
@@ -81,7 +80,7 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
@@ -89,7 +88,7 @@ _None._
 | Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 1 |
-| Curated | 9 |
+| Curated | 8 |
 | Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->

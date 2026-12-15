@@ -9,6 +9,16 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-14
+
+- **PR #567**: spec: DR-015, a supply power bound at 100 MHz
+- **Issue #412** (closed): Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor)
+- **PR #566**: sim: N=200 post-layout offset campaign at tt_mm and ff_mm
+
+### 2026-12-13
+
+- **PR #564**: chore(loom): resync installed Loom to v0.20.125
+
 ### 2026-12-10
 
 - **Issue #555** (closed): Run integrator-view validation once through the item 10 attestation
@@ -404,15 +414,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **Issue #191** (closed): layout-envelope.py module docstring still describes a provenance.input.paths set
 - **PR #190**: feat: cite T1 item 2 with an artifact-anchored envelope; add item 1/9/10 inventories
 - **Issue #186** (closed): Cite T1 items 1, 2, 9 and 10 with artifact-anchored evidence
-
-### 2026-10-14
-
-- **PR #174**: feat(sim): supplemental reverse-polarity regeneration ladder (#170)
-- **Issue #170** (closed): Mirror gf180's supplemental reverse-polarity ladder fragment (bench-structure parity, gf180-comparator#158/#166)
-- **PR #172**: feat(sim): forward regeneration ladder with gf180 measure names (#171)
-- **Issue #171** (closed): Port gf180's forward regeneration ladder bench structure (prerequisite for #170)
-
-### 2026-10-13
-
-- **PR #169**: chore(loom): disable buildGate for now (pre-PR preflight off)
 
