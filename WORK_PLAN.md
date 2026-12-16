@@ -3,7 +3,7 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-16T07:36:09Z (snapshot; compare against live labels)_
+_Generated: 2026-12-16T23:27:54Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -40,7 +40,6 @@ Issues currently being built (`loom:building`).
 
 - **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch
-- **#571**: manifests: reconcile stale measured_area in integrator-view.json and layout/README.md against compose-report.json and gate bbox drift
 
 ## PRs Awaiting Review
 
@@ -66,7 +65,6 @@ Issues carrying `loom:curated`.
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch *(curated)*
 - **#509**: Decide DR-013 target basis and disposition of the three AC noise stretch failures *(curated)* *(held)*
 - **#510**: Quantify input-referred reset and regenerative PMOS noise at the seven graded corners *(curated)* *(held)*
-- **#571**: manifests: reconcile stale measured_area in integrator-view.json and layout/README.md against compose-report.json and gate bbox drift *(curated)*
 
 ## Proposed (Architect / Hermit)
 
@@ -86,11 +84,11 @@ _None._
 | Very important | 0 |
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 3 |
+| In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 7 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
-| Curated | 9 |
+| Curated | 8 |
 | Architect / Hermit proposals | 3 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
