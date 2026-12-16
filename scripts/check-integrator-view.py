@@ -27,9 +27,8 @@ Once a GDS and a measured area are both published, the area is held to the
 compose report its note cites (issue #571): `measured_area.value_um2` must
 agree with the `bbox_um` span area of layout/compose-report.json within
 0.1 um^2, and a note stating `<W> x <H> um` must agree with that span within
-0.01 um -- so a regenerated layout that moves the bbox cannot leave the
-published figure behind. Honest nulls, and a tree without the report, skip
-the cross-check.
+0.01 um. Both limits are inclusive. The report must have finite, positive
+spans. An honest null in either field or an absent report skips the cross-check.
 
 `selftest` exercises the validation logic against hermetic fixtures (no
 network, no klt binary, no PDK) so the gate's own behavior is itself a
@@ -47,7 +46,10 @@ Exit codes: 0 gate pass, 1 gate failure, 2 usage error.
 """
 
 import argparse
+import json
+import math
 import re
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -67,7 +69,10 @@ AREA_TOL_UM2 = 0.1
 DIM_TOL_UM = 0.01
 
 # The `<W> x <H> um` figure measured_area.note states for the composed bbox.
-BBOX_NOTE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(?:um|µm)\b")
+BBOX_NUMBER = r"[+−-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+−-]?\d+)?"
+BBOX_NOTE_RE = re.compile(
+    rf"(?<![\w.+−-])({BBOX_NUMBER})\s*[x×]\s*({BBOX_NUMBER})\s*(?:um|µm)\b"
+)
 
 REQUIRED_KEYS = (
     "schema_version",
@@ -121,7 +126,24 @@ def composed_bbox_um(compose_report: dict):
     if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in vals):
         return None
     x0, y0, x1, y1 = vals
-    return (x1 - x0, y1 - y0)
+    try:
+        width, height = float(x1 - x0), float(y1 - y0)
+    except OverflowError:
+        return None
+    if not all(math.isfinite(span) and span > 0 for span in (width, height)):
+        return None
+    if not math.isfinite(width * height):
+        return None
+    return width, height
+
+
+def within_tolerance(actual: float, expected: float, tolerance: float) -> bool:
+    # Allow one float step at the expected value's scale for roundoff at
+    # the inclusive limit.
+    try:
+        return abs(actual - expected) <= tolerance + math.ulp(expected)
+    except OverflowError:
+        return False
 
 
 def check_path_in_tree(repo: Path, value, what: str) -> None:
@@ -140,12 +162,12 @@ def check_path_in_tree(repo: Path, value, what: str) -> None:
 
 
 def validate_view(
-    view: dict, signoff_report: dict, repo: Path, what: str, compose_report=None
+    view: dict, signoff_report: dict, repo: Path, what: str,
+    compose_report_path: Path | None = None,
 ) -> None:
     """The gate proper. Records failures in FAILURES; returns nothing.
 
-    `compose_report` is the loaded layout/compose-report.json, or None when
-    the tree carries none (the area cross-check is then skipped).
+    The optional compose report path may be absolute or relative to repo.
     """
     # Rule 1: required keys present.
     for key in REQUIRED_KEYS:
@@ -228,17 +250,21 @@ def validate_view(
         fail(f"{what} gds must be a JSON object with 'path'/'note'")
 
     area = view.get("measured_area")
+    value = area.get("value_um2") if isinstance(area, dict) else None
+    area_ok = (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and value > 0
+        and (isinstance(value, int) or math.isfinite(value))
+    )
     if isinstance(area, dict):
-        value = area.get("value_um2")
         if value is None:
             if not (isinstance(area.get("note"), str) and area["note"]):
                 fail(
                     f"{what} measured_area.value_um2 is null without a "
                     "'not yet produced' note"
                 )
-        elif (
-            not isinstance(value, (int, float)) or isinstance(value, bool) or value <= 0
-        ):
+        elif not area_ok:
             fail(
                 f"{what} measured_area.value_um2 must be null or a positive "
                 f"number, got {value!r} -- never a placeholder"
@@ -249,42 +275,43 @@ def validate_view(
     # Rule 5b (issue #571): a published GDS + area are held to the compose
     # report the note cites. Honest nulls, or an absent report, skip it.
     gds_path = gds.get("path") if isinstance(gds, dict) else None
-    area_ok = (
-        isinstance(area, dict)
-        and isinstance(area.get("value_um2"), (int, float))
-        and not isinstance(area.get("value_um2"), bool)
-        and area.get("value_um2") > 0
-    )
-    if compose_report is not None and gds_path is not None and area_ok:
-        report_rel = REPO_DEFAULTS["compose_report"]
-        dims = composed_bbox_um(compose_report)
+    if (
+        gds_path is not None
+        and area_ok
+        and compose_report_path is not None
+        and (repo / compose_report_path).exists()
+    ):
+        dims = composed_bbox_um(load_json(repo / compose_report_path, "compose report"))
         if dims is None:
             fail(
                 f"{what} measured_area is held to the compose report "
-                f"({report_rel}) but its bbox_um is missing or malformed -- "
+                f"({compose_report_path}) but its bbox_um is missing or malformed -- "
                 "regenerate the report"
             )
         else:
             width, height = dims
             bbox_area = width * height
-            if abs(area["value_um2"] - bbox_area) > AREA_TOL_UM2:
+            if not within_tolerance(value, bbox_area, AREA_TOL_UM2):
                 fail(
-                    f"{what} measured_area.value_um2 is {area['value_um2']} but "
-                    f"the compose report ({report_rel}) bbox_um spans "
+                    f"{what} measured_area.value_um2 is {value} but "
+                    f"the compose report ({compose_report_path}) bbox_um spans "
                     f"{width:.2f} x {height:.2f} um = {bbox_area:.4f} um^2 -- "
                     f"the published area must agree with the composed bbox "
                     f"within {AREA_TOL_UM2} um^2"
                 )
             note = area.get("note")
             for m in BBOX_NOTE_RE.finditer(note if isinstance(note, str) else ""):
-                note_w, note_h = float(m.group(1)), float(m.group(2))
+                note_w, note_h = (
+                    float(number.replace("−", "-")) for number in m.groups()
+                )
                 if (
-                    abs(note_w - width) > DIM_TOL_UM
-                    or abs(note_h - height) > DIM_TOL_UM
+                    min(note_w, note_h) < 0
+                    or not within_tolerance(note_w, width, DIM_TOL_UM)
+                    or not within_tolerance(note_h, height, DIM_TOL_UM)
                 ):
                     fail(
                         f"{what} measured_area.note states {m.group(0)!r} but "
-                        f"the compose report ({report_rel}) bbox_um spans "
+                        f"the compose report ({compose_report_path}) bbox_um spans "
                         f"{width:.2f} x {height:.2f} um -- the published "
                         f"dimensions must agree with the composed bbox within "
                         f"{DIM_TOL_UM} um"
@@ -353,20 +380,13 @@ def run_gate(args: argparse.Namespace) -> int:
 
     view = load_json(view_path, "view")
     signoff_report = load_json(report_path, "signoff report")
-    # Absent compose report: the area cross-check is skipped (standing
-    # behavior). Present but unreadable: load_json fails the gate.
-    compose_path = repo / args.compose_report
-    compose_report = (
-        load_json(compose_path, "compose report") if compose_path.exists() else None
-    )
 
     try:
         validate_view(
             view, signoff_report, repo, f"{view_path.name}",
-            compose_report=compose_report,
+            compose_report_path=Path(args.compose_report),
         )
     except ValueError as exc:
-        # expected_rung raises on an unrecognizable report tier.
         fail(str(exc))
         return 1
 
@@ -460,6 +480,8 @@ def run_selftest(_args: argparse.Namespace) -> int:
             (tree_ok / rel).parent.mkdir(parents=True, exist_ok=True)
             (tree_ok / rel).touch()
         report_pre_t1 = _fixture_report(tier=None)
+        compose_path = Path(REPO_DEFAULTS["compose_report"])
+        (tree_ok / compose_path).parent.mkdir()
 
         def check(name, view, expect_fail=False, expect_substr=None, report=None,
                   compose_report=None, single_failure=False):
@@ -468,8 +490,16 @@ def run_selftest(_args: argparse.Namespace) -> int:
             # (_gate_common). `report` defaults to the pre-T1 fixture;
             # `compose_report` defaults to None, an absent report.
             reset()
-            validate_view(view, report_pre_t1 if report is None else report,
-                          tree_ok, "fx-view", compose_report=compose_report)
+            if compose_report is None:
+                (tree_ok / compose_path).unlink(missing_ok=True)
+            else:
+                (tree_ok / compose_path).write_text(
+                    json.dumps(compose_report), encoding="utf-8"
+                )
+            validate_view(
+                view, report_pre_t1 if report is None else report,
+                tree_ok, "fx-view", compose_report_path=compose_path,
+            )
             blob = "\n".join(FAILURES)
             passed = (len(FAILURES) > 0) == expect_fail
             if expect_substr is not None:
@@ -549,6 +579,78 @@ def run_selftest(_args: argparse.Namespace) -> int:
               _fixture_view(gds_path="fx.gds", area_value=130.0,
                             area_note="from the gen-compose report, fixture"),
               compose_report=compose_ok)
+
+        limit_bbox = {"x0": 3.5, "y0": 7.25, "x1": 4.5, "y1": 27.25}
+        limit_report = {"bbox_um": limit_bbox}
+        for area_value, expect_fail in (
+            (20.1, False), (19.9, False), (20.100001, True), (19.899999, True),
+        ):
+            check(f"area tolerance at {area_value} um^2",
+                  _fixture_view(gds_path="fx.gds", area_value=area_value,
+                                area_note="1.00 x 20.00 um"),
+                  expect_fail=expect_fail, single_failure=expect_fail,
+                  expect_substr="measured_area.value_um2" if expect_fail else None,
+                  compose_report=limit_report)
+
+        for note, expect_fail in (
+            ("1.01 x 20.01 um", False),
+            ("0.99 x 19.99 um", False),
+            ("1.010001 x 20.00 um", True),
+            ("1.00 x 20.010001 um", True),
+            ("-1.00 x 20.00 um", True),
+            ("1.00 x -20.00 um", True),
+            ("+1e0 × +2e1 µm", False),
+            ("1.00 × −2e1 µm", True),
+        ):
+            diagnostic = f"measured_area.note states {note!r}"
+            check(f"dimensions in {note!r}",
+                  _fixture_view(gds_path="fx.gds", area_value=20.0, area_note=note),
+                  expect_fail=expect_fail, single_failure=expect_fail,
+                  expect_substr=diagnostic if expect_fail else None,
+                  compose_report=limit_report)
+
+        for name, bbox, area_value in (
+            ("reversed", {"x0": 4.5, "y0": 27.25, "x1": 3.5, "y1": 7.25}, 20.0),
+            ("zero-width", {**limit_bbox, "x1": 3.5}, 0.05),
+            ("non-finite", {**limit_bbox, "x1": float("nan")}, 20.0),
+        ):
+            check(f"{name} compose bbox fails",
+                  _fixture_view(gds_path="fx.gds", area_value=area_value,
+                                area_note="from the gen-compose report, fixture"),
+                  expect_fail=True, single_failure=True,
+                  expect_substr="bbox_um is missing or malformed",
+                  compose_report={"bbox_um": bbox})
+
+        # Exercise loading through the CLI with an alternate report path.
+        (tree_ok / REPO_DEFAULTS["signoff_report"]).write_text(
+            json.dumps(report_pre_t1), encoding="utf-8"
+        )
+        (tree_ok / "alternate-compose.json").write_text("null", encoding="utf-8")
+        (tree_ok / "alternate-bbox.json").write_text("{}", encoding="utf-8")
+        for name, gds_path, area_value, report_file, expected_code, message in (
+            ("both null", None, None, "alternate-compose.json", 0, "gate clean"),
+            ("null GDS", None, 20.0, "alternate-compose.json", 0, "gate clean"),
+            ("null area", "fx.gds", None, "alternate-compose.json", 0, "gate clean"),
+            ("missing report", "fx.gds", 20.0, "missing.json", 0, "gate clean"),
+            ("invalid report", "fx.gds", 20.0, "alternate-compose.json", 1,
+             "compose report file is not a JSON object:"),
+            ("invalid bbox", "fx.gds", 20.0, "alternate-bbox.json", 1,
+             "compose report (alternate-bbox.json) but its bbox_um"),
+        ):
+            (tree_ok / "fx-view.json").write_text(
+                json.dumps(_fixture_view(gds_path=gds_path, area_value=area_value)),
+                encoding="utf-8",
+            )
+            result = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve()), "gate",
+                 "--repo-root", str(tree_ok), "--view", "fx-view.json",
+                 "--compose-report", report_file],
+                capture_output=True, text=True, check=False,
+            )
+            case_results.append((
+                f"gate CLI with {name}",
+                result.returncode == expected_code and message in result.stdout,
+            ))
 
         # Positive: rung tracks a graded T1 report. Needs its own basis (trap 3,
         # issue #50): _fixture_report(tier="T1") carries t1_met_count=11, so the
