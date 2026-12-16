@@ -23,6 +23,14 @@ Once a field carries a real value, the same gate holds it to the same
 existence check (issue #36's edge case: "the validator must accept both
 but never a stale path").
 
+Once a GDS and a measured area are both published, the area is held to the
+compose report its note cites (issue #571): `measured_area.value_um2` must
+agree with the `bbox_um` span area of layout/compose-report.json within
+0.1 um^2, and a note stating `<W> x <H> um` must agree with that span within
+0.01 um -- so a regenerated layout that moves the bbox cannot leave the
+published figure behind. Honest nulls, and a tree without the report, skip
+the cross-check.
+
 `selftest` exercises the validation logic against hermetic fixtures (no
 network, no klt binary, no PDK) so the gate's own behavior is itself a
 recorded, repeatable check -- including the negative controls that prove
@@ -52,7 +60,14 @@ from _gate_common import (FAILURES, dispatch, fail, load_json,  # noqa: E402
 REPO_DEFAULTS = {
     "view": "manifests/integrator-view.json",
     "signoff_report": "manifests/t1-signoff-report.json",
+    "compose_report": "layout/compose-report.json",
 }
+
+AREA_TOL_UM2 = 0.1
+DIM_TOL_UM = 0.01
+
+# The `<W> x <H> um` figure measured_area.note states for the composed bbox.
+BBOX_NOTE_RE = re.compile(r"(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)\s*(?:um|µm)\b")
 
 REQUIRED_KEYS = (
     "schema_version",
@@ -90,6 +105,25 @@ def expected_rung(signoff_report: dict) -> str:
     )
 
 
+def composed_bbox_um(compose_report: dict):
+    """(width, height) of the compose report's `bbox_um`, or None if unusable.
+
+    The span, never a raw coordinate: the composed extent carries whatever
+    offset the generator placed it at.
+    """
+    bbox = compose_report.get("bbox_um")
+    if not isinstance(bbox, dict):
+        return None
+    try:
+        vals = [bbox[k] for k in ("x0", "y0", "x1", "y1")]
+    except KeyError:
+        return None
+    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in vals):
+        return None
+    x0, y0, x1, y1 = vals
+    return (x1 - x0, y1 - y0)
+
+
 def check_path_in_tree(repo: Path, value, what: str) -> None:
     """A cited path must be null or exist in-tree; never dangling."""
     if value is None:
@@ -105,8 +139,14 @@ def check_path_in_tree(repo: Path, value, what: str) -> None:
         )
 
 
-def validate_view(view: dict, signoff_report: dict, repo: Path, what: str) -> None:
-    """The gate proper. Records failures in FAILURES; returns nothing."""
+def validate_view(
+    view: dict, signoff_report: dict, repo: Path, what: str, compose_report=None
+) -> None:
+    """The gate proper. Records failures in FAILURES; returns nothing.
+
+    `compose_report` is the loaded layout/compose-report.json, or None when
+    the tree carries none (the area cross-check is then skipped).
+    """
     # Rule 1: required keys present.
     for key in REQUIRED_KEYS:
         if key not in view:
@@ -206,6 +246,50 @@ def validate_view(view: dict, signoff_report: dict, repo: Path, what: str) -> No
     elif "measured_area" in view:
         fail(f"{what} measured_area must be a JSON object with 'value_um2'/'note'")
 
+    # Rule 5b (issue #571): a published GDS + area are held to the compose
+    # report the note cites. Honest nulls, or an absent report, skip it.
+    gds_path = gds.get("path") if isinstance(gds, dict) else None
+    area_ok = (
+        isinstance(area, dict)
+        and isinstance(area.get("value_um2"), (int, float))
+        and not isinstance(area.get("value_um2"), bool)
+        and area.get("value_um2") > 0
+    )
+    if compose_report is not None and gds_path is not None and area_ok:
+        report_rel = REPO_DEFAULTS["compose_report"]
+        dims = composed_bbox_um(compose_report)
+        if dims is None:
+            fail(
+                f"{what} measured_area is held to the compose report "
+                f"({report_rel}) but its bbox_um is missing or malformed -- "
+                "regenerate the report"
+            )
+        else:
+            width, height = dims
+            bbox_area = width * height
+            if abs(area["value_um2"] - bbox_area) > AREA_TOL_UM2:
+                fail(
+                    f"{what} measured_area.value_um2 is {area['value_um2']} but "
+                    f"the compose report ({report_rel}) bbox_um spans "
+                    f"{width:.2f} x {height:.2f} um = {bbox_area:.4f} um^2 -- "
+                    f"the published area must agree with the composed bbox "
+                    f"within {AREA_TOL_UM2} um^2"
+                )
+            note = area.get("note")
+            for m in BBOX_NOTE_RE.finditer(note if isinstance(note, str) else ""):
+                note_w, note_h = float(m.group(1)), float(m.group(2))
+                if (
+                    abs(note_w - width) > DIM_TOL_UM
+                    or abs(note_h - height) > DIM_TOL_UM
+                ):
+                    fail(
+                        f"{what} measured_area.note states {m.group(0)!r} but "
+                        f"the compose report ({report_rel}) bbox_um spans "
+                        f"{width:.2f} x {height:.2f} um -- the published "
+                        f"dimensions must agree with the composed bbox within "
+                        f"{DIM_TOL_UM} um"
+                    )
+
     # Rule 6: the rung agrees with the graded verdict of record.
     rung = view.get("maturity_rung")
     want = expected_rung(signoff_report)
@@ -269,9 +353,18 @@ def run_gate(args: argparse.Namespace) -> int:
 
     view = load_json(view_path, "view")
     signoff_report = load_json(report_path, "signoff report")
+    # Absent compose report: the area cross-check is skipped (standing
+    # behavior). Present but unreadable: load_json fails the gate.
+    compose_path = repo / args.compose_report
+    compose_report = (
+        load_json(compose_path, "compose report") if compose_path.exists() else None
+    )
 
     try:
-        validate_view(view, signoff_report, repo, f"{view_path.name}")
+        validate_view(
+            view, signoff_report, repo, f"{view_path.name}",
+            compose_report=compose_report,
+        )
     except ValueError as exc:
         # expected_rung raises on an unrecognizable report tier.
         fail(str(exc))
@@ -342,6 +435,18 @@ def _fixture_report(tier=None):
     }
 
 
+def _fixture_compose_report():
+    """A compose report whose bbox sits at nonzero offsets: 10.00 x 13.00 um,
+    130.00 um^2, so the cross-check must read the span, not a coordinate."""
+    return {
+        "schema_version": 1,
+        "generator": "gen-compose",
+        "bbox_um": {"x0": 3.5, "y0": 7.25, "x1": 13.5, "y1": 20.25},
+        "ports": [],
+        "blocks": [],
+    }
+
+
 def run_selftest(_args: argparse.Namespace) -> int:
     case_results = []
 
@@ -356,25 +461,94 @@ def run_selftest(_args: argparse.Namespace) -> int:
             (tree_ok / rel).touch()
         report_pre_t1 = _fixture_report(tier=None)
 
-        def check(name, view, expect_fail=False, expect_substr=None, report=None):
+        def check(name, view, expect_fail=False, expect_substr=None, report=None,
+                  compose_report=None, single_failure=False):
             # reset() clears the shared tally in place -- rebinding FAILURES
             # here would detach it from the list fail() appends to
-            # (_gate_common). `report` defaults to the pre-T1 fixture.
+            # (_gate_common). `report` defaults to the pre-T1 fixture;
+            # `compose_report` defaults to None, an absent report.
             reset()
             validate_view(view, report_pre_t1 if report is None else report,
-                          tree_ok, "fx-view")
+                          tree_ok, "fx-view", compose_report=compose_report)
             blob = "\n".join(FAILURES)
             passed = (len(FAILURES) > 0) == expect_fail
             if expect_substr is not None:
                 passed = passed and expect_substr in blob
+            if single_failure:
+                # One drifted field must read as exactly one failure, so the
+                # failure names the field that drifted (issue #571).
+                passed = passed and len(FAILURES) == 1
             case_results.append((name, passed))
 
         # Positive: the honest pre-T1 shape -- nulls WITH notes, all paths real.
         check("clean pre-T1 view with honest nulls", _fixture_view())
 
         # Positive: post-layout shape -- real gds path + measured area accepted.
+        # With no compose report in the fixture tree, this is also the
+        # standing behavior when the report is absent: no cross-check.
         check("post-layout view with real gds and area",
               _fixture_view(gds_path="fx.gds", area_value=123.4))
+
+        # Compose-report cross-check (issue #571). The fixture report sits at
+        # nonzero offsets and spans 10.00 x 13.00 um = 130.00 um^2.
+        compose_ok = _fixture_compose_report()
+        bbox_note = ("composed bbox 10.00 x 13.00 um from the gen-compose "
+                     "report (layout/compose-report.json), fixture")
+
+        # Positive: published area and stated dimensions both agree.
+        check("area and bbox note agree with compose report",
+              _fixture_view(gds_path="fx.gds", area_value=130.0,
+                            area_note=bbox_note),
+              compose_report=compose_ok)
+
+        # Positive: the 0.1 um^2 tolerance admits rounding, not drift.
+        check("area within 0.1 um^2 of compose report passes",
+              _fixture_view(gds_path="fx.gds", area_value=130.05,
+                            area_note=bbox_note),
+              compose_report=compose_ok)
+
+        # Negative control: only the area drifts from the report.
+        check("area drift against compose report fails",
+              _fixture_view(gds_path="fx.gds", area_value=129.5,
+                            area_note=bbox_note),
+              expect_fail=True, single_failure=True,
+              expect_substr=("measured_area.value_um2 is 129.5 but the compose "
+                             "report (layout/compose-report.json) bbox_um spans "
+                             "10.00 x 13.00 um = 130.0000 um^2"),
+              compose_report=compose_ok)
+
+        # Negative control: only the note dimensions drift from the report.
+        check("bbox note dimension drift against compose report fails",
+              _fixture_view(gds_path="fx.gds", area_value=130.0,
+                            area_note=bbox_note.replace("10.00 x", "10.50 x")),
+              expect_fail=True, single_failure=True,
+              expect_substr=("measured_area.note states '10.50 x 13.00 um' but "
+                             "the compose report (layout/compose-report.json) "
+                             "bbox_um spans 10.00 x 13.00 um"),
+              compose_report=compose_ok)
+
+        # Negative control: a present report with no usable bbox_um vouches
+        # for nothing -- the cross-check may not silently pass.
+        check("malformed compose report bbox fails",
+              _fixture_view(gds_path="fx.gds", area_value=130.0,
+                            area_note=bbox_note),
+              expect_fail=True, single_failure=True,
+              expect_substr=("held to the compose report "
+                             "(layout/compose-report.json) but its bbox_um is "
+                             "missing or malformed"),
+              compose_report={"schema_version": 1, "bbox_um": {"x0": 3.5}})
+
+        # Positive: honest nulls keep their standing behavior with a report
+        # present -- nothing is published, so nothing is cross-checked.
+        check("honest nulls skip the compose-report cross-check",
+              _fixture_view(), compose_report=compose_ok)
+
+        # Positive: a note that states no `<W> x <H> um` leaves only the area
+        # held to the report (the dimension check is conditional on the note).
+        check("note stating no dimensions passes on area agreement",
+              _fixture_view(gds_path="fx.gds", area_value=130.0,
+                            area_note="from the gen-compose report, fixture"),
+              compose_report=compose_ok)
 
         # Positive: rung tracks a graded T1 report. Needs its own basis (trap 3,
         # issue #50): _fixture_report(tier="T1") carries t1_met_count=11, so the
@@ -488,6 +662,7 @@ def main(argv=None) -> int:
     p_gate.add_argument("--repo-root", default=str(Path(__file__).resolve().parents[1]))
     p_gate.add_argument("--view", default=REPO_DEFAULTS["view"])
     p_gate.add_argument("--signoff-report", default=REPO_DEFAULTS["signoff_report"])
+    p_gate.add_argument("--compose-report", default=REPO_DEFAULTS["compose_report"])
 
     return dispatch(parser, sub, argv, run_gate, run_selftest)
 

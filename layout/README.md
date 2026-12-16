@@ -274,7 +274,10 @@ at the current geometry and PDK pin and superseded it append-only -- see
 
 Regenerating moved the geometry only where the resistors sit: the GDS is
 32156 → 32284 bytes, the composed bbox is unchanged (40.59 × 82.04 µm,
-3330.0 µm²), `rclks` shifted 0.035 µm in y, and the `CLK` met1 wire area fell
+3330.0 µm² at that date — `b215c1bc45` later widened it to 40.78 × 82.64 µm,
+3370.1 µm², under the `klt 0.8.0` via-enclosure rules; the `psub_gnd` row
+below states the current extent), `rclks` shifted 0.035 µm in y, and the
+`CLK` met1 wire area fell
 1.107 → 0.9675 µm² (the narrower `R_CLKS` pad). Composed DRC and
 `extract-device-count.json` (16 devices, 9/4/3) are unchanged-clean.
 
@@ -623,7 +626,7 @@ and GND into a single island. That is not an assumption either: the
 
 | Tie | Well declaration | Tap |
 | --- | --- | --- |
-| `psub_gnd` → `GND` | `well_layer: null` + `well_boxes` — the **native-substrate form** (klayout-tools#2255). sky130 draws no pwell/tub shape for an NMOS-in-bulk block, so there is nothing to name; the spec asserts the region instead: the composed extent (0.00–40.59 × 4.39–86.43 µm) minus the drawn n-well, as four boxes that merge into the one ring-shaped polygon the substrate actually is. | 65/44, `tap_is_dedicated: true` |
+| `psub_gnd` → `GND` | `well_layer: null` + `well_boxes` — the **native-substrate form** (klayout-tools#2255). sky130 draws no pwell/tub shape for an NMOS-in-bulk block, so there is nothing to name; the spec asserts the region instead: the composed extent (0.00–40.78 × 4.09–86.73 µm) minus the drawn n-well, as four boxes that merge into the one ring-shaped polygon the substrate actually is. | 65/44, `tap_is_dedicated: true` |
 | `nwell_vdd` → `VDD` | `well_layer: "64/20"` — the merged n-well is drawn (one polygon, 18.30–25.20 × 28.00–63.00 µm, enclosing both pfet blocks' local wells). | 65/44, `tap_is_dedicated: true` |
 
 Both declarations are held to klt's own falsifiability tests, and both tests
@@ -643,8 +646,8 @@ trust:
 - **The well side** (klayout-tools#2255): an asserted substrate region covering
   the whole top-cell extent (to within 1 %) is *skipped*, because "the entire
   die is the substrate" makes `erc.missing_tie` satisfiable by any contact
-  anywhere. Subtracting the n-well leaves 241.5 µm² of the 3330.0 µm² extent
-  uncovered (7.25 %). The `degenerate_well` probe row widens it back to the
+  anywhere. Subtracting the n-well leaves 241.5 µm² of the 3370.1 µm² extent
+  uncovered (7.17 %). The `degenerate_well` probe row widens it back to the
   full extent and confirms klt then records `degenerate_well_assertion`.
 - And because the substrate region is *asserted* rather than drawn, the
   envelope says so: `erc_coverage.checked_by_well_assertion` carries
