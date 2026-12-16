@@ -22,6 +22,10 @@ that discharge in `sim/selftest.sh`. The old/new movement itself — what moved,
 by how much, and past which stated tolerance — is recorded in
 [DR-012](../spec/decision-records/DR-012-requalification.md).
 
+**Row 5 and §5 were rebuilt 2026-12-16** from the DR-015 supply-power
+campaign's 16 records (one batch job at `df5881aa`, issue #568), which
+graded the row for the first time.
+
 ## How to read this report
 
 - **Sources.** The five rows draw their measurements from this comparator’s
@@ -30,13 +34,17 @@ by how much, and past which stated tolerance — is recorded in
   tool versions. Ratios and margins use the values reported by each source.
 - **It does not set or interpret bounds.** Ratification status and bounds come
   from the [top-level `README.md`](../README.md) target-spec table and the
-  decision records that dispose it (DR-002, DR-004, DR-005, DR-006). Per
+  decision records that dispose it (DR-002, DR-004, DR-005, DR-006, DR-015).
+  Per
   `CLAUDE.md`, nothing here relaxes a ratified bound, and no row is rendered
   compliant that the specs do not support.
-- **One row is not compliant as read, and this report says so on its face.**
-  The **Supply / power** row is still **DRAFT / OPEN**: it has no ratified
-  bound at all, and the measurements it does have already exceed its DRAFT
-  figure. The **Input-referred noise** row was the second such row until
+- **What each row's verdict rests on, and this report says so on its face.**
+  The **Supply / power** row was **DRAFT / OPEN** until
+  [DR-015](../spec/decision-records/DR-015-supply-power-at-100mhz.md)
+  (2026-12-13) ratified it at bounds set after measurement. It meets its
+  target on both netlists; its stretch holds only on the extracted netlist,
+  whose lower figure rests on the extractor's lumped wire resistance (§5).
+  The **Input-referred noise** row was not compliant as read until
   [#83](https://github.com/2AMLogic/sky130-comparator/issues/83): its bound is
   ratified, its *compliance basis* was **RE-OPENED** by
   [DR-006](../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md),
@@ -100,7 +108,7 @@ offset, noise, delay or kickback, and no controlled comparison bounds it. See
 | 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms fixed-time transient pick-off (`fs`/125 °C) and 0.9372 mV rms scaled AC estimate at the same corner | **yes** for the modeled fixed-time pick-off (5.13×). The margin is 4.21× at the 95th bootstrap percentile for the injected sources. The model omits regenerative and reset PMOS noise | no (4 of 7 with the recorded √2 scaling, 3 of 7 using the unscaled AC logs) |
 | 3 | Decision time vs. overdrive | RATIFIED (DR-005) | ≤ 1.5 ns @ 50 mV | ≤ 0.8 ns @ 50 mV | 0.7575 ns (`fs`/125 °C) | **yes** (1.98×) | yes, but 1.06× |
 | 4 | Kickback | RATIFIED (DR-002 bound; DR-004 first compliant design) | ≤ 5 mV into 1 kΩ | ≤ 2 mV | 2.7204 mV (`sf`/−40 °C) | **yes** (1.84×) | no (breached at 5 of 7 — down from 6 of 7; `ff`/125 °C now clears at 1.9604 mV) |
-| 5 | Supply / power | **DRAFT / OPEN** (DR-002) | *(draft)* ≤ 50 µW avg at a TBD clock rate | *(draft)* ≤ 20 µW | Schematic average at `tt`/27 °C: 377.27 µW at 1.8 V and 550.66 µW at 1.98 V (maximum measured), at 100 MHz, 50 % evaluate duty and 10 fF/output. [§5](#5-supply--power) | **no ratified bound exists** | — |
+| 5 | Supply / power | RATIFIED (DR-015) | ≤ 750 µW avg | ≤ 500 µW avg | **463.32 µW** extracted (`ss`/−40 °C, 1.98 V); 671.64 µW schematic at the same point. 100 MHz, 50 % evaluate duty, +10 mV, 10 fF per output, 1.62–1.98 V. [§5](#5-supply--power) | **yes** (1.62× extracted; 1.12× schematic) | yes on the extracted netlist (1.08×); no on the schematic (breached at 5 of 7) |
 
 DR-006 Amendment 1 re-closed row 2 on the transient pick-off at `fs`/125 °C.
 The historical scaled AC estimate gives 1.07× margin there, and the unscaled
@@ -606,11 +614,89 @@ peaks fell 13–15 % across all seven corners. At `sf`/−40 °C the peak fell f
 
 ## 5. Supply / power
 
-- **Status**: **DRAFT / OPEN** — [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md) declined to ratify it because no measurement existed and the clock rate the bound assumes is TBD. It is the one row of the five that is still unratified.
-- **DRAFT figures** (*not* bounds — nothing here is ratified, so nothing here can be met or breached): 1.8 V ±10 % core supply (`nfet_01v8`/`pfet_01v8`); ≤ 50 µW average at one decision per clock edge at a **TBD** clock rate; stretch ≤ 20 µW.
-- **The supply-flavor half is settled**: sky130 ships no complementary 3.3 V enhancement device pair, so the 1.8 V core flavor is the only complementary-CMOS option at this node. That half of the row is not in question.
+- **Status**: **RATIFIED** — [DR-015](../spec/decision-records/DR-015-supply-power-at-100mhz.md) (2026-12-13, decided by the
+  operator) replaced the row's DRAFT figures after measuring the design. The
+  bounds describe what the DR-004 topology costs and guard against
+  regressions; they are not a requirement the design was built to meet.
+- **Bounds**: target ≤ 750 µW average (7.5 pJ per decision); stretch ≤ 500 µW
+  average (5.0 pJ per decision).
+- **Conditions, all part of the bound**: 100 MHz clock, 50 % evaluate duty,
+  one decision per period; +10 mV differential input about a 0.9 V common
+  mode, 10 fF on each output; 1.62 V to 1.98 V supply, over the seven graded
+  PVT corners. Average over complete settled periods, as `run.py power`
+  computes it.
+- **Graded on the extracted netlist**; the schematic figure is reported
+  beside it.
+- **Superseded**: the DRAFT figures [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md)
+  left — ≤ 50 µW target, ≤ 20 µW stretch, at a clock rate left TBD — stand in
+  that record and in DR-015's Context. The preamplifier's ~95 µW reset
+  current alone exceeds them.
+- **The supply-flavor half is settled**: sky130 ships no complementary 3.3 V
+  enhancement device pair, so the 1.8 V core flavor is the only
+  complementary-CMOS option at this node. That half of the row is not in
+  question.
 
-### What has actually been measured
+### Grading against DR-015 (issue #568)
+
+Sixteen records from one batch job (`sim/comparator-decision/power-batch.sh`)
+at repository commit `df5881aa`, on ngspice 47 and sky130A `f6eeac7dad08`:
+the seven graded corners at 1.98 V on both netlists, then the extracted
+netlist at `tt`/27 °C at 1.8 V and 1.62 V. Every point runs at DR-015's
+conditions (10 ns period, 50 % evaluate duty, +10 mV about the nominal
+VCM = 0.9 V, 10 fF per output; first 3 of 8 periods excluded) and passes the
+sum and 1 % convergence self-checks. Energy per decision is the mean energy
+per retained period; one decision is made per period.
+
+| Corner | Extracted E/decision (pJ) | Extracted P_avg (µW) | Schematic E/decision (pJ) | Schematic P_avg (µW) | Extracted / schematic | Extracted record | Schematic record |
+|---|---|---|---|---|---|---|---|---|
+| `tt`/27 °C | 4.1419 | 414.19 | 5.5066 | 550.66 | 0.752 | `sim/comparator-decision/records/20261214-071745-df5881a.md` | `sim/comparator-decision/records/20261214-071812-df5881a.md` |
+| `ss`/−40 °C | **4.6332** | **463.32** | **6.7164** | **671.64** | **0.690** | `sim/comparator-decision/records/20261214-071749-df5881a.md` | `sim/comparator-decision/records/20261214-071815-df5881a.md` |
+| `ff`/125 °C | 3.7284 | 372.84 | 4.6284 | 462.84 | 0.805 | `sim/comparator-decision/records/20261214-071753-df5881a.md` | `sim/comparator-decision/records/20261214-071819-df5881a.md` |
+| `sf`/−40 °C | 4.0046 | 400.46 | 5.1209 | 512.09 | 0.782 | `sim/comparator-decision/records/20261214-071757-df5881a.md` | `sim/comparator-decision/records/20261214-071822-df5881a.md` |
+| `sf`/125 °C | 3.8805 | 388.05 | 4.8723 | 487.23 | 0.796 | `sim/comparator-decision/records/20261214-071801-df5881a.md` | `sim/comparator-decision/records/20261214-071826-df5881a.md` |
+| `fs`/−40 °C | 4.522 | 452.20 | 6.5179 | 651.79 | 0.694 | `sim/comparator-decision/records/20261214-071804-df5881a.md` | `sim/comparator-decision/records/20261214-071829-df5881a.md` |
+| `fs`/125 °C | 3.9628 | 396.28 | 5.1113 | 511.13 | 0.775 | `sim/comparator-decision/records/20261214-071808-df5881a.md` | `sim/comparator-decision/records/20261214-071833-df5881a.md` |
+
+Supply range, extracted netlist at `tt`/27 °C. Power rises with supply, so
+the 1.98 V points above bound the range.
+
+| Supply | E/decision (pJ) | reset (pJ) | evaluate (pJ) | P_avg (µW) | Record |
+|---|---|---|---|---|---|
+| 1.62 V | 2.0492 | 0.68751 | 1.3617 | 204.92 | `sim/comparator-decision/records/20261214-071840-df5881a.md` |
+| 1.8 V | 2.9712 | 0.9009 | 2.0703 | 297.12 | `sim/comparator-decision/records/20261214-071836-df5881a.md` |
+| 1.98 V | 4.1419 | 1.1508 | 2.9911 | 414.19 | `sim/comparator-decision/records/20261214-071745-df5881a.md` |
+
+Reading, against the two DR-015 figures:
+
+- **Target (≤ 750 µW): met** on both netlists at every graded corner, at
+  1.98 V where power peaks. Worst case `ss`/−40 °C: 463.32 µW extracted
+  (1.62× margin) and 671.64 µW schematic (1.12×).
+- **Stretch (≤ 500 µW): met on the extracted netlist only.** All seven
+  extracted corners clear it (worst 463.32 µW, 1.08×). The schematic
+  netlist breaches it at five of seven, by up to 34 % (`ss`/−40 °C
+  671.64 µW); only `ff`/125 °C (462.84 µW) and `sf`/125 °C (487.23 µW)
+  clear it.
+- **The gap between the netlists is modelled wire resistance.** `klt
+  extract` lumps each net's series resistance per device terminal, and that
+  resistance limits the latch current, mostly on signal nets. DR-015's
+  sensitivity runs show it: with all interconnect series resistance removed
+  the extracted worst case rises from 463 to 663 µW, within 2 % of the
+  schematic 672 µW, while removing the supply nets' resistance alone moves
+  it only to 473 µW. The extracted figure is therefore only as good as that
+  model. No distributed-resistance extraction has been run; if one is run
+  and the extracted power rises, this row is graded again
+  ([DR-015](../spec/decision-records/DR-015-supply-power-at-100mhz.md) Consequences).
+- **The T1 item-5 envelope measures the same thing.** One `klt sim` batch job
+  over the same seven extracted corners, `sim/comparator-decision/klt-t1/report-power.json`,
+  grades a single average-delivered-power card against the 750 µW target:
+  worst case 463.35 µW at `ss`/−40 °C, and every corner within 0.05 % of the
+  records above (`sim/comparator-decision/klt-t1/README.md`).
+- **Outside the bound.** The latch keeps drawing current for as long as the
+  clock is high, so a higher evaluate duty raises power: at 70 % the
+  schematic worst corner reaches 914 µW, above the target (DR-015
+  Sensitivity). Another clock rate, duty or load needs its own measurement.
+
+### What else has been measured
 
 | Quantity | Condition | Figure | Source |
 |---|---|---|---|
@@ -622,27 +708,26 @@ peaks fell 13–15 % across all seven corners. At `sf`/−40 °C the peak fell f
 
 The two `reset` records are the only committed evidence records that carry a
 supply-current column at all, and they carry it as criterion (4) of a
-**pass/fail reset-integrity screen**, not as a power measurement: what that
-criterion rests on is the separation between the as-drawn figure and the
-GND-tied positive control (8.376e−04 … 1.056e−03 A schematic,
-6.292e−04 … 7.698e−04 A post-layout — corner by corner, 12–24× the as-drawn
-figure schematically and 9–16× post-layout), not the absolute level. The
-schematic→post-layout comparison on the as-drawn column is therefore reported
-here as an overlap of ranges, not a ratio: the layout does not move it
-materially, and the re-qualification reproduced the schematic column exactly.
+**pass/fail reset-integrity screen**, not as a power measurement: what that criterion rests on is the separation between the
+as-drawn figure and the GND-tied positive control (8.376e−04 … 1.056e−03 A
+schematic, 6.292e−04 … 7.698e−04 A post-layout — corner by corner, 12–24×
+the as-drawn figure schematically and 9–16× post-layout), not the absolute
+level. The schematic→post-layout comparison on the as-drawn column is
+therefore reported here as an overlap of ranges, not a ratio: the layout
+does not move it materially, and the re-qualification reproduced the
+schematic column exactly.
 
-### Measured average power and energy per decision (issue #134)
+### Energy split at 1.8 V, schematic (issue #134)
 
-Schematic-derived, `run.py power` on the verified `repo-script` batch route
-(`sim` image, ngspice 47, sky130A `f6eeac7dad08`), one record per point at
-repository commit `353e129`, 10 ns period (100 MHz), 50 % evaluate duty,
-+10 mV differential input about a common mode held at the nominal VCM = 0.9 V (it is not tracked to VDD/2 at the supply endpoints, so the 1.62 V point ran at 55.6 % and the 1.98 V point at 45.5 % of supply), 10 fF per output, first 3 of 8 periods excluded,
-all nine points pass the sum (reset + evaluate = full period) and 1 %
-convergence self-checks. The table divides the measured energy per period
-by 10 ns to obtain average power. The preamp tail gate is tied to VDD, so
-the preamp continues to draw bias current during reset and evaluate. Its
-energy contribution accumulates over the period. A different clock rate
-requires a measurement at that rate, duty and load.
+The first average-power campaign: `run.py power` on the verified `repo-script`
+batch route (`sim` image, ngspice 47, sky130A `f6eeac7dad08`), one record
+per point at repository commit `353e129`, at DR-015's clock, duty, input and
+load. The common mode is held at the nominal VCM = 0.9 V (it is not tracked
+to VDD/2 at the supply endpoints, so the 1.62 V point ran at 55.6 % and the
+1.98 V point at 45.5 % of supply). All nine points pass the sum (reset +
+evaluate = full period) and 1 % convergence self-checks. The preamp tail
+gate is tied to VDD, so the preamp continues to draw bias current during
+reset and evaluate.
 [Preamp tail connection](comparator-decision/testbench/comparator_core.spice)
 
 | Corner | Temp | Supply | E/period (pJ) | reset (pJ) | evaluate (pJ) | P_avg @ 10 ns (µW) | Convergence | Record |
@@ -657,29 +742,40 @@ requires a measurement at that rate, duty and load.
 | tt | 27 °C | 1.62 V | 2.4767 | 0.67201 | 1.8047 | 247.67 | 1.09e-05 | `sim/comparator-decision/records/20261124-014632-353e129.md` |
 | tt | 27 °C | 1.98 V | 5.5066 | 1.1529 | 4.3536 | 550.66 | 1.12e-05 | `sim/comparator-decision/records/20261124-014653-353e129.md` |
 
-Reading, without grading (no bound is ratified, so none is met or breached):
+Reading:
 
-- Energy per decision spans 3.263–4.493 pJ across the seven graded PVT points at 1.8 V (highest `ss`/−40 °C 4.493 pJ; lowest `ff`/125 °C 3.263 pJ).
-- Supply endpoints at `tt`/27 °C: 2.477 pJ at 1.62 V and 5.507 pJ at 1.98 V (3.773 pJ at 1.8 V), i.e. energy rises at roughly the fourth power of supply over this ±10 % range (fitted exponent ≈ 3.98: 1.62→1.80 V gives 3.99, 1.80→1.98 V gives 3.97), steeper than the square law of a dynamic-only CV²f expectation — a square law would under-predict the 1.98 V point by about 17 %. The DR-004 preamplifier's static term also scales with supply.
-- The reset/evaluate split is ≈ 24 % / 76 % at `tt`/27 °C. The reset share includes clock-edge and node-recharge charge, so it is not directly comparable with the ~95 µW static (DC) figure above.
-- Post-layout (`--dut extracted`) average power is **not** measured here; this campaign is schematic-derived only.
+- Against DR-015, the seven 1.8 V points and the 1.62 V point clear both
+  figures; the schematic 1.98 V point clears the target only.
+- Energy per decision spans 3.263–4.493 pJ across the seven graded PVT
+  points at 1.8 V (highest `ss`/−40 °C 4.493 pJ; lowest `ff`/125 °C
+  3.263 pJ).
+- Supply endpoints at `tt`/27 °C: 2.477 pJ at 1.62 V and 5.507 pJ at 1.98 V
+  (3.773 pJ at 1.8 V), i.e. energy rises at roughly the fourth power of
+  supply over this ±10 % range (fitted exponent ≈ 3.98: 1.62→1.80 V gives
+  3.99, 1.80→1.98 V gives 3.97), steeper than the square law of a
+  dynamic-only CV²f expectation — a square law would under-predict the
+  1.98 V point by about 17 %. The DR-004 preamplifier's static term also
+  scales with supply.
+- The reset/evaluate split is ≈ 24 % / 76 % at `tt`/27 °C, 1.8 V. The reset
+  share includes clock-edge and node-recharge charge, so it is not directly
+  comparable with the ~95 µW static (DC) figure above.
 
 ### Verdict
 
-- **There is no ratified bound on this row, so there is nothing for the design
-  to meet.** This report does not grade it, and no other artifact in this repo
-  should either.
-- The reset-phase current probe gives roughly 95 µW at 1.8 V during reset.
-  The full-cycle schematic measurement at `tt`/27 °C and 1.8 V gives
-  3.7727 pJ per decision and 377.27 µW at 100 MHz, 50 % evaluate duty and
-  10 fF per output. All nine energy measurements use this clock period.
-  Average power at 10 MHz remains unmeasured.
-- To ratify the draft figures, the operator must choose the metric (average
-  power or energy per decision) and specify the clock rate, evaluate duty,
-  output load, supply range, process and temperature corners, and whether
-  to grade the extracted circuit. DR-004 leaves those choices open.
-- Post-layout coverage of this row is limited to the reset-phase current column
-  above. No post-layout evaluate-phase or average-power measurement exists.
+- **The row is ratified and the design meets its target at every graded
+  corner on both netlists**: worst case 463.32 µW extracted and 671.64 µW
+  schematic (`ss`/−40 °C, 1.98 V) against ≤ 750 µW, at 100 MHz, 50 %
+  evaluate duty, +10 mV and 10 fF per output.
+- **The stretch holds on the extracted netlist only** (463.32 µW against
+  ≤ 500 µW). The schematic netlist breaches it at five of seven corners.
+  The extracted figure is lower because the modelled wire resistance limits
+  the latch current; if a distributed-resistance extraction raises it, the
+  row is graded again.
+- T1 item 5 grades the row from a `klt sim` envelope that agrees with these
+  records to within 0.05 % at every corner.
+- The bound is stated at one clock rate, duty and load. Another duty moves
+  power by more than the target margin (70 % duty: 914 µW schematic), and
+  average power at another clock rate is unmeasured.
 
 ---
 
@@ -741,6 +837,7 @@ The record IDs below refer to the [SAR-ADC measurement archive at
 | `offset-bisect` | 1 (systematic term) | 2 corners (`tt`/27 °C, `ss`/−40 °C), both provenances — proposed DR-007 companion row | not a PVT sweep; the other five graded corners carry no decision-referred offset |
 | `noise-tran` | 2 | **7 of 7** graded corners | Only `tt`/27 °C, `ss`/−40 °C and `ff`/125 °C have schematic counterparts (128 pick-off seeds). The extracted runs used 64 pick-off seeds at `tt`/27 °C and 32 elsewhere. Decision seeds per sign per overdrive were 16 at `tt`/27 °C and four at each other extracted corner. The population ratios for extracted versus schematic pick-off remain unresolved (§2). |
 | `reset` | 5 (current column) | **5 of 5** of its own corner set | none |
+| `power` | 5 | **7 of 7** graded corners at 1.98 V, both provenances; extracted `tt`/27 °C also at 1.8 V and 1.62 V | the other six corners are unmeasured post-layout at 1.8 V and 1.62 V; the supply range is graded at its top, where power peaks |
 
 Two coverage facts that apply to every row above:
 
@@ -794,9 +891,11 @@ one:
   concentrated in `ss`/−40 °C's two WRONG-POLARITY points, row 3). Affects
   rows 1, 2 and 3 as a caveat; touches no bound, all of which are stated at
   50 mV overdrive or on σ alone.
-- The Supply / power row's ratification decision (DR-004 Open items) — row 5 has
-  no ratified bound and cannot acquire one without a clock-rate framing
-  decision.
+- **Row 5's stretch rests on the extracted netlist.** The schematic netlist
+  breaches ≤ 500 µW at five of seven corners, and the extracted figure is
+  lower only because of the modelled wire resistance (§5, DR-015
+  Sensitivity). No distributed-resistance extraction has been run; if one
+  raises the extracted power, the row is graded again (DR-015 Consequences).
 - **Row 1's post-layout sample size at three corners.** `ss_mm`, `sf_mm` and
   `fs_mm` have N=16 only, whose ≈ 18.3 % relative SE on a stdev is eight times
   the 2.3 % spread the five corners actually show. `tt_mm` and `ff_mm` have
@@ -819,7 +918,8 @@ item 8 therefore asserts exactly two things:
 The `met` grade establishes evidence coverage and freshness. DR-006 Amendment 1
 re-closed row 2 on the modeled fixed-time pick-off at extracted `fs`/125 °C.
 Its source set omits regenerative and reset PMOS noise. The AC stretch
-breaches remain recorded. Row 5 still has a draft power target.
+breaches remain recorded. Row 5's stretch holds only on the extracted
+netlist, and that figure rests on the lumped wire-resistance model.
 [Manifest guide](../manifests/README.md)
 
 ## Freshness enforcement
@@ -970,6 +1070,23 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261124-014632-353e129.md` | 5 | `power` `tt`/27 °C at 1.62 V, schematic — 2.4767 pJ per decision (batch route, issue #134) |
 | `sim/comparator-decision/records/20261124-014653-353e129.md` | 5 | `power` `tt`/27 °C at 1.98 V, schematic — 5.5066 pJ per decision (batch route, issue #134) |
 | `spec/dr-004-support/evaluate_idd_probe.spice` | 5 | the reset/evaluate supply-current probe deck behind DR-004's ~95 µW static figure |
+| `sim/comparator-decision/records/20261214-071745-df5881a.md` | 5 | `power` `tt`/27 °C at 1.98 V, post-layout — 414.19 µW |
+| `sim/comparator-decision/records/20261214-071749-df5881a.md` | 5 | `power` `ss`/−40 °C at 1.98 V, post-layout — 463.32 µW, the worst case DR-015 grades |
+| `sim/comparator-decision/records/20261214-071753-df5881a.md` | 5 | `power` `ff`/125 °C at 1.98 V, post-layout — 372.84 µW |
+| `sim/comparator-decision/records/20261214-071757-df5881a.md` | 5 | `power` `sf`/−40 °C at 1.98 V, post-layout — 400.46 µW |
+| `sim/comparator-decision/records/20261214-071801-df5881a.md` | 5 | `power` `sf`/125 °C at 1.98 V, post-layout — 388.05 µW |
+| `sim/comparator-decision/records/20261214-071804-df5881a.md` | 5 | `power` `fs`/−40 °C at 1.98 V, post-layout — 452.20 µW |
+| `sim/comparator-decision/records/20261214-071808-df5881a.md` | 5 | `power` `fs`/125 °C at 1.98 V, post-layout — 396.28 µW |
+| `sim/comparator-decision/records/20261214-071812-df5881a.md` | 5 | `power` `tt`/27 °C at 1.98 V, schematic — 550.66 µW (the same point as `20261124-014653-353e129`, reproduced) |
+| `sim/comparator-decision/records/20261214-071815-df5881a.md` | 5 | `power` `ss`/−40 °C at 1.98 V, schematic — 671.64 µW, the worst case on either netlist |
+| `sim/comparator-decision/records/20261214-071819-df5881a.md` | 5 | `power` `ff`/125 °C at 1.98 V, schematic — 462.84 µW |
+| `sim/comparator-decision/records/20261214-071822-df5881a.md` | 5 | `power` `sf`/−40 °C at 1.98 V, schematic — 512.09 µW |
+| `sim/comparator-decision/records/20261214-071826-df5881a.md` | 5 | `power` `sf`/125 °C at 1.98 V, schematic — 487.23 µW |
+| `sim/comparator-decision/records/20261214-071829-df5881a.md` | 5 | `power` `fs`/−40 °C at 1.98 V, schematic — 651.79 µW |
+| `sim/comparator-decision/records/20261214-071833-df5881a.md` | 5 | `power` `fs`/125 °C at 1.98 V, schematic — 511.13 µW |
+| `sim/comparator-decision/records/20261214-071836-df5881a.md` | 5 | `power` `tt`/27 °C at 1.8 V, post-layout — 297.12 µW |
+| `sim/comparator-decision/records/20261214-071840-df5881a.md` | 5 | `power` `tt`/27 °C at 1.62 V, post-layout — 204.92 µW |
+| `spec/decision-records/DR-015-supply-power-at-100mhz.md` | 5 | ratifies the Supply / power row: target ≤ 750 µW, stretch ≤ 500 µW, at the conditions §5 grades |
 | `spec/decision-records/DR-002-target-spec-ratification.md` | 1–5 | the ratification disposition every row's Status cell reports |
 | `spec/decision-records/DR-004-comparator-preamp-supersession.md` | 1–5 | the topology used in this comparator’s current measurements |
 | `spec/decision-records/DR-003-kickback-slew-limited-clock.md` | 4 | the mitigation pass between the two superseded kickback figures above |

@@ -1,5 +1,5 @@
-"""Hermetic tests for scripts/t1-items56-envelope.py's offset requests
-(issue #505): no klt, no PDK, no ngspice.
+"""Hermetic tests for scripts/t1-items56-envelope.py's offset and power
+requests (issues #505, #568): no klt, no PDK, no ngspice.
 
 The generator spells none of the offset pick-off inputs itself: the
 calibration sweep and the transient stop come from the offset driver
@@ -8,12 +8,17 @@ interpolate at is the one definition the driver's own waveform reader samples
 (nearest sample) -- `offset.pickoff_time_ns()`. The tests change the driver
 inputs in memory and follow the requests, and lock the committed requests'
 bytes at today's settings.
+
+The item-5 power request is held the same way to `power.py`: its deck, its
+window of retained periods and its transient stop are the driver's, and
+`--check` reads the committed report against the committed records.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import tempfile
 import unittest
 import unittest.mock
@@ -110,6 +115,158 @@ class Tests(unittest.TestCase):
                     write_report(stale)
                     with self.assertRaisesRegex(SystemExit, "configured sweep"):
                         env.main(write_args)
+
+
+POWER = "power-request.json"
+POWER_BODY = "bodies/power-body-extracted.spice"  # as the request names it, relative to klt-t1/
+
+
+def _power_card(request_text: str) -> dict:
+    return json.loads(request_text)["measurements"][0]
+
+
+class PowerRequestTests(unittest.TestCase):
+    """The item-5 power request (DR-015). One `klt sim` card over the
+    extracted DUT integrates the way `run.py power` does -- the deck, the
+    retained periods' window and the transient stop all come from
+    power.py -- and `--check` holds the committed report to the committed
+    records. Hermetic: no klt, no PDK, no ngspice.
+    """
+
+    def test_committed_request_grades_power_at_the_dr015_bound(self):
+        doc = json.loads((env.KLT_T1_DIR / POWER).read_text())
+        self.assertEqual(doc["netlist"], f"bodies/{env.POWER_BODY}")
+        # the same seven graded corners, by the same exclusion, as the others
+        self.assertEqual(doc["exclude"], json.loads(
+            (env.KLT_T1_DIR / "regen-request.json").read_text())["exclude"])
+        meas = doc["measurements"]
+        self.assertEqual([m["name"] for m in meas], ["power"])
+        self.assertEqual(meas[0]["unit"], "uW")
+        self.assertEqual(meas[0]["limits"], {"max": 750.0})
+        self.assertEqual(meas[0]["spec_row"], "power")
+
+    def test_card_averages_the_delivered_power_over_the_retained_periods(self):
+        p = env.power
+        period = p.POWER_PERIOD_NS
+        meas = _power_card((env.KLT_T1_DIR / POWER).read_text())
+        # power.py's period k window is [t0 + k*P, t0 + (k+1)*P) with t0 one
+        # period in; the retained periods are settle..n-1, so their union is
+        # [t0 + settle*P, t0 + n*P). Delivered power is positive (-i(Vdd)).
+        self.assertEqual(
+            meas["spice"],
+            ".meas tran power AVG par('-vdd_val*i(vdd)*1e6') "
+            f"FROM={period * (p.POWER_SETTLE_PERIODS + 1):g}n "
+            f"TO={period * (p.POWER_N_PERIODS + 1):g}n",
+        )
+        # power.py's SIGN check, as a plausibility bound: a sign error reads
+        # negative and must not grade pass against a one-sided maximum.
+        self.assertEqual(meas["plausible_range"], {"min": 0})
+
+    def test_analysis_is_the_transient_power_pys_deck_runs(self):
+        p = env.power
+        doc = json.loads((env.KLT_T1_DIR / POWER).read_text())
+        deck = p._power_deck(
+            env._StubPdkInfo(), "tt", 27.0, "x", period_ns=p.POWER_PERIOD_NS,
+            duty=p.POWER_DUTY, vindiff_mv=p.POWER_VINDIFF_MV,
+            cload_ff=p.POWER_CLOAD_FF, n_periods=p.POWER_N_PERIODS,
+            vdd=p.POWER_VDD_MAX)
+        self.assertIn(f"tran {doc['analysis']['args']}".replace("n ", "n ", 1), deck)
+
+    def test_request_follows_the_driver_inputs(self):
+        # power.py's settling, period count, bound and supply top move in
+        # memory; the window, the stop and the limit move with them.
+        p = env.power
+        with unittest.mock.patch.object(p, "POWER_SETTLE_PERIODS", 4), \
+             unittest.mock.patch.object(p, "POWER_N_PERIODS", 10), \
+             unittest.mock.patch.object(p, "POWER_TARGET_UW", 600.0), \
+             unittest.mock.patch.object(p, "POWER_VDD_MAX", 2.0):
+            doc = json.loads(env._emit_requests(None)[POWER])
+        meas = _power_card(json.dumps(doc))
+        self.assertEqual(meas["limits"], {"max": 600.0})
+        self.assertIn("FROM=50n TO=110n", meas["spice"])
+        self.assertEqual(doc["analysis"]["args"], "0.005n 110.1n")
+
+    def test_body_is_run_pys_power_deck_on_the_extracted_dut(self):
+        p = env.power
+        body = (env.KLT_T1_DIR / POWER_BODY).read_text()
+        self.assertEqual(env._shared.dut_provenance(), "schematic")
+        self.assertEqual(
+            body, env._extracted_power_body(env._StubPdkInfo(), env.PEX_FRAGMENT))
+        # machinery klt sim owns is omitted; the stimulus, loads and the
+        # extracted DUT are the driver's own lines
+        lines = body.splitlines()
+        self.assertFalse(
+            any(l.strip() in (".control", ".end") or l.startswith((".lib ", ".temp "))
+                for l in lines), "klt sim's own cards survived in the body")
+        self.assertNotIn("wrdata", body)
+        self.assertIn(f".param vdd_val = {p.POWER_VDD_MAX:g}", body)
+        self.assertIn(f"Vclk CLK 0 PULSE(0 {{vdd_val}} {p.POWER_PERIOD_NS}n", body)
+        self.assertIn(f"Cloadp OUTP 0 {p.POWER_CLOAD_FF}f", body)
+        pex = env.PEX_FRAGMENT.read_text()
+        self.assertIn(next(l for l in pex.splitlines() if l.startswith("XM_")), body)
+        schematic = (env.FRAGMENT).read_text()
+        self.assertNotIn(next(l for l in schematic.splitlines() if l.startswith("XM_")), body)
+
+    def test_committed_report_measures_what_the_records_measured(self):
+        self.assertEqual(env._check_power_report(env.REPO_ROOT), [])
+
+    def _staged(self, mutate):
+        problems = None
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for rel in env._power_check_files():
+                dest = root / rel
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(env.REPO_ROOT / rel, dest)
+            mutate(root)
+            problems = env._check_power_report(root)
+        return problems
+
+    def test_report_check_bites_on_a_value_the_records_do_not_support(self):
+        def inflate(root: Path):
+            path = root / f"sim/comparator-decision/klt-t1/{env.ITEM5_REPORTS['power']}"
+            doc = json.loads(path.read_text())
+            doc["corners"][0]["measurements"][0]["value"] *= 1 + 2 * env.POWER_RECORD_REL_TOL
+            path.write_text(json.dumps(doc))
+        problems = self._staged(inflate)
+        self.assertEqual(len(problems), 1, problems)
+        self.assertRegex(problems[0], r"disagrees with record 2026\d{4}-\d{6}-[0-9a-f]+ \(")
+
+    def test_later_record_at_another_duty_does_not_replace_campaign_evidence(self):
+        def add_record(root: Path):
+            path = root / env.POWER_RECORDS_REL / "20261214-071749-df5881a.md"
+            later = path.with_name("20261215-071749-df5881a.md")
+            later.write_text(path.read_text().replace(path.stem, later.stem)
+                             .replace("evaluate duty 0.5", "evaluate duty 0.7")
+                             .replace("| 463.32 |", "| 600 |"))
+        self.assertEqual(self._staged(add_record), [])
+
+    def test_reference_requires_passing_record_and_point_self_checks(self):
+        for before, after in (("**Overall**: PASS", "**Overall**: FAIL"),
+                              ("| OK |", "| CONVERGENCE: spread exceeds tolerance |")):
+            with self.subTest(after=after):
+                def fail_check(root: Path):
+                    path = root / env.POWER_RECORDS_REL / "20261214-071749-df5881a.md"
+                    path.write_text(path.read_text().replace(before, after))
+                (problem,) = self._staged(fail_check)
+                self.assertIn("20261214-071749-df5881a", problem)
+                self.assertIn("self-check", problem)
+
+    def test_report_check_bites_on_a_missing_record_and_a_missing_corner(self):
+        def drop_record(root: Path):
+            for record in (root / "sim/comparator-decision/records").glob("*.md"):
+                record.unlink()
+        problems = self._staged(drop_record)
+        self.assertEqual(len(problems), 7, problems)
+        self.assertTrue(any("no extracted power record at ss/-40.0C" in p for p in problems), problems)
+
+        def drop_corner(root: Path):
+            path = root / f"sim/comparator-decision/klt-t1/{env.ITEM5_REPORTS['power']}"
+            doc = json.loads(path.read_text())
+            doc["corners"].pop()
+            path.write_text(json.dumps(doc))
+        (problem,) = self._staged(drop_corner)
+        self.assertRegex(problem, r"not the seven graded corners")
 
 
 if __name__ == "__main__":

@@ -247,17 +247,24 @@ matrix), not leakage — the record states this.
   at 50 mV overdrive and sub-mV decisions sit below the design's own
   ~1.8 mV offset floor in practice — but the trade is recorded, not
   hidden (DR-004 Consequence 4 / Open items).
-- **The Supply/power row needs re-anchoring.** The preamp class costs
-  ~51–55 µA static plus ~344–564 µA during evaluate (measured,
-  `spec/dr-004-support/evaluate_idd_probe.spice`) — ~95 µW static at
-  1.8 V against the DRAFT row's 50 µW figure. DR-004 deliberately changes
-  no bound; the re-anchoring is an open ratification decision.
-- **No fully-ratified table yet: four of five rows are ratified.** The
-  target-spec table (top-level `README.md`) is ratified per-row — DR-002
-  (Offset sigma, Input-referred noise, Kickback) and DR-005 (Decision time
-  vs. overdrive) — with only Supply/power still DRAFT/OPEN and no
-  ratified bound. Records written before DR-002's merge (2026-09-16)
-  predate ratification and quote the rows only as design intent; records
-  from DR-002 onward state the per-row ratified status in their own
-  `Claim` field (and, where a target-spec row is measured directly, a
-  `Ratified bound comparison` section).
+- **The Supply/power row is anchored at what the preamp costs.** The
+  preamp draws ~51–55 µA static plus ~344–564 µA during evaluate
+  (measured, `spec/dr-004-support/evaluate_idd_probe.spice`) — ~95 µW
+  static at 1.8 V, above the DRAFT row's 50 µW figure. DR-004 changed no
+  bound and left the re-anchoring to the operator; DR-015 (2026-12-13)
+  then set the row at ≤ 750 µW average (stretch ≤ 500 µW) at 100 MHz and
+  50 % evaluate duty, graded on the extracted netlist. The design meets
+  the target on both netlists and the stretch on the extracted one only
+  ([report §5](../sim/characterization-report.md#5-supply--power)).
+- **The stretch on Supply/power rests on the wire-resistance model.** The
+  schematic netlist breaches the ≤ 500 µW stretch at five of seven
+  corners; the extracted netlist clears it only because the extractor's
+  lumped series resistance limits the latch current (DR-015 Sensitivity).
+- **The table is fully ratified: five of five rows.** The target-spec
+  table (top-level `README.md`) is ratified per-row — DR-002 (Offset
+  sigma, Input-referred noise, Kickback), DR-005 (Decision time vs.
+  overdrive) and DR-015 (Supply/power). Records written before DR-002's
+  merge (2026-09-16) predate ratification and quote the rows only as
+  design intent; records from DR-002 onward state the per-row ratified
+  status in their own `Claim` field (and, where a target-spec row is
+  measured directly, a `Ratified bound comparison` section).

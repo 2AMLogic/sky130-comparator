@@ -299,9 +299,9 @@ the two generations apart:
 **The ratification line is DR-002's merge (2026-09-16), and it cuts through
 the schematic-derived generation rather than between the two provenances.**
 The target-spec table (top-level README) is ratified per-row -- DR-002
-(Offset sigma, Input-referred noise, Kickback) and DR-005 (Decision time
-vs. overdrive); only Supply/power is DRAFT/OPEN with no ratified bound.
-The placeholder records and the first schematic-derived campaign
+(Offset sigma, Input-referred noise, Kickback), DR-005 (Decision time
+vs. overdrive) and DR-015 (Supply/power, 2026-12-13); no row is left
+unratified. The placeholder records and the first schematic-derived campaign
 (2026-09-16, tree `52eb9b2`, plus the same day's `f1eb978` kickback record
 -- written earlier that same day, hours before DR-002 merged) predate
 ratification and quote the rows only as the design intent the sizing pass
@@ -930,12 +930,16 @@ clock periods (`E = -VDD * integral(i(Vdd) dt)`; ngspice's `i(Vdd)` is
 negative when the supply delivers) and reports per-period energy, the
 reset/evaluate split, average power (`E / period`) and energy per decision
 (one decision per period). Defaults -- 10 ns period, 50% evaluate duty,
-+10 mV differential input, 10 fF per output -- are recorded experiment
-conditions, not a ratified clock rate or load. The first 3 of 8 periods are
-excluded as settling; the run fails if retained-period energy does not
-converge within 1% or if reset + evaluate differs from the full period. It
-selects no spec bound and leaves the DRAFT/OPEN power row unratified.
-A multi-corner grid must go through the batch route above, not a local loop.
++10 mV differential input, 10 fF per output -- are the conditions DR-015
+states the Supply/power row at: <= 750 uW average (target) / <= 500 uW
+average (stretch) over 1.62-1.98 V, graded on the extracted netlist. A
+record compares its figures with the bound only when every condition
+matches and the DUT is extracted; under any other clock, duty, input, load
+or supply they are comparison figures the bound does not cover. The first 3
+of 8 periods are excluded as settling; the run fails if retained-period
+energy does not converge within 1% or if reset + evaluate differs from the
+full period. A multi-corner grid must go through the batch route above, not
+a local loop ([`power-batch.sh`](power-batch.sh) ran the DR-015 points).
 
 ## Committed records
 
@@ -958,8 +962,8 @@ characterization report".
 Records against **this repo's own design** (`design/comparator.sch`), on the
 pinned toolchain (`sim/toolchain.json`) and PDK (`sim/pdk.json`). The
 target-spec table (top-level README) is ratified per-row -- DR-002 (Offset
-sigma, Input-referred noise, Kickback) and DR-005 (Decision time vs.
-overdrive); only Supply/power is DRAFT/OPEN with no ratified bound. The
+sigma, Input-referred noise, Kickback), DR-005 (Decision time vs.
+overdrive) and DR-015 (Supply/power); no row is left unratified. The
 52eb9b2-era records below predate DR-002's merge (later that same day,
 2026-09-16) and quote the rows as the design intent the sizing pass aimed
 at; records from DR-002 onward grade against the ratified bounds in the
@@ -1017,16 +1021,17 @@ standing comparison: it collects this directory's first campaign
 (2026-09-16, tree `52eb9b2` -- the kickback row from the same day's
 `f1eb978` record), written before the target-spec table (top-level README)
 was ratified per-row -- DR-002 (Offset sigma, Input-referred noise,
-Kickback) and DR-005 (Decision time vs. overdrive); only Supply/power is
-still DRAFT/OPEN. Its Kickback, Offset, Input-referred-noise and
+Kickback), DR-005 (Decision time vs. overdrive) and, for Supply/power,
+DR-015 (2026-12-13). Its Kickback, Offset, Input-referred-noise and
 Decision-time figures are **superseded**: DR-004's preamplifier topology
 re-measured kickback at 1.89 / 1.86 / 1.77 mV at the three graded PVT
 anchors, offset stdev at 1.7857 mV (`tt_mm`, N=16), input-referred noise
 at 0.5704 mV rms (`tt`/27C), and decision time at 0.4025 ns @ 50 mV
 (`tt`/27C); DR-005 then extended the campaign to all seven graded corners.
-The Target/Stretch columns are unchanged by ratification (no numeric bound
-moved) -- for current numbers and per-row status see the top-level README's
-target-spec table.
+The Target/Stretch columns are the DRAFT figures as that campaign met them:
+four rows' bounds are unchanged by ratification, and Supply/power's were
+replaced by DR-015 -- for current numbers and per-row status see the
+top-level README's target-spec table.
 
 | Row | Target | Stretch | Measured here |
 |---|---|---|---|
@@ -1034,16 +1039,18 @@ target-spec table.
 | Input-referred noise (differential) | <= 1.0 mV rms | <= 0.6 mV rms | 0.4466 mV rms @ tt/27C |
 | Decision time @ 50 mV overdrive | <= 1.5 ns | <= 0.8 ns | 0.6775 ns @ tt/27C; 0.6875 ns @ ss/-40C |
 | Kickback | <= 5 mV | <= 2 mV | 144.60 mV @ tt/27C, 1 kOhm source, 50 mV overdrive (well above both bounds) |
-| Supply / power | <= 50 uW | <= 20 uW | **not measured** -- no clock-rate assumption ratified |
+| Supply / power | <= 50 uW (DRAFT; replaced by DR-015) | <= 20 uW (DRAFT; replaced by DR-015) | **not measured** in this campaign |
 
 At campaign time only Supply/power had no measurement at all, and every
 other row was a single-corner (or five-corner, for `reset`) result against
 a then-DRAFT table. Nothing in this campaign closed the gap issue #3's T1
-item 5 names -- full corner verification vs a ratified spec -- and item 5
-itself is still `unmet` (`manifests/t1-signoff-report.json`): DR-005 has
-since extended the campaign to all seven graded corners for the four
-ratified rows, but Supply/power has no ratified bound to grade and making
-items 5 and 6 gradeable is #188. The kickback figure was bound-relevant
+item 5 names -- full corner verification vs a ratified spec. Item 5 has
+since closed (`met`, `manifests/t1-signoff-report.json`): DR-005 extended
+the campaign to all seven graded corners for the four rows DR-002 and
+DR-005 ratified, DR-015 ratified Supply/power, and #188 made the item
+gradeable with `klt sim` envelopes over every row
+([`klt-t1/README.md`](klt-t1/README.md)); item 6 stays `unmet` over its
+declared `noise_ir_tran` gap. The kickback figure was bound-relevant
 information, not a design defect to fix in that issue's scope: DR-002
 ratified the bound unchanged rather than relaxing it to match the
 measurement.

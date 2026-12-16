@@ -13,8 +13,7 @@
         "id": "noise_ir_ac"
       },
       {
-        "id": "power",
-        "gap": "Supply/power is DRAFT/OPEN (DR-002): no ratified bound exists to verify against, and DR-004 deliberately leaves the row's re-anchoring open, so nothing is gradeable for this row yet"
+        "id": "power"
       }
     ],
     "6": [
@@ -68,6 +67,13 @@
           "noise_ir_ac"
         ],
         "content_hash": "sha256:e434ee5a157f25d34b8aed1bd347808dad0123779a3cb25a4c7d553e7fb27ce6"
+      },
+      {
+        "file": "sim/comparator-decision/klt-t1/report-power.json",
+        "rows": [
+          "power"
+        ],
+        "content_hash": "sha256:a02a8729fae5da1c4a3249b8bf374e2ab52801767c01d2bcd149c39a1c925874"
       }
     ],
     "6": [

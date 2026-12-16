@@ -5,7 +5,7 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 9,
+  "t1_met_count": 10,
   "source_doc": "manifests/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:c7a1e7e10627fae396007e0ff951734f37d95028b8f49f2e21e802e9f552f318",
   "build": {
@@ -255,10 +255,18 @@
       "notes": [
         "Both require the spec table itself to be ratified \u2014 verdicts against a draft spec are provisional by construction."
       ],
-      "status": "unmet",
-      "reason": "partial_coverage",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null,
+      "citation": {
+        "file": "sim/comparator-decision/klt-t1/report-regen.json",
+        "command": null,
+        "kind": "sim",
+        "check_status": "pass",
+        "content_hash": "sha256:d48088d2d800d4426203563a08834e0285c0c50bed35b60637508f68c1edd6f6",
+        "input_verified": true,
+        "exit_status": 0
+      },
       "citations_graded": [
         {
           "citation": "sim/comparator-decision/klt-t1/report-regen.json",
@@ -283,24 +291,66 @@
           ],
           "status": "met",
           "reason": null
+        },
+        {
+          "citation": "sim/comparator-decision/klt-t1/report-power.json",
+          "rows": [
+            "power"
+          ],
+          "status": "met",
+          "reason": null
         }
       ],
-      "detail": {
+      "row_coverage": {
         "failed_rows": [],
         "uncovered_rows": [],
-        "declared_gaps": [
-          {
-            "id": "power",
-            "gap": "Supply/power is DRAFT/OPEN (DR-002): no ratified bound exists to verify against, and DR-004 deliberately leaves the row's re-anchoring open, so nothing is gradeable for this row yet"
-          }
-        ],
+        "declared_gaps": [],
         "unratified_rows": [],
         "row_sources": {
           "kickback": "derived",
           "noise_ir_ac": "derived",
+          "power": "derived",
           "t_dec": "derived"
         }
-      }
+      },
+      "citations": [
+        {
+          "file": "sim/comparator-decision/klt-t1/report-regen.json",
+          "command": null,
+          "kind": "sim",
+          "check_status": "pass",
+          "content_hash": "sha256:d48088d2d800d4426203563a08834e0285c0c50bed35b60637508f68c1edd6f6",
+          "input_verified": true,
+          "exit_status": 0
+        },
+        {
+          "file": "sim/comparator-decision/klt-t1/report-kickback.json",
+          "command": null,
+          "kind": "sim",
+          "check_status": "pass",
+          "content_hash": "sha256:f2c46624e0f0464217c4c4c8809c418e5a21a1947d39354515e094048cd6c001",
+          "input_verified": true,
+          "exit_status": 0
+        },
+        {
+          "file": "sim/comparator-decision/klt-t1/report-noise.json",
+          "command": null,
+          "kind": "sim",
+          "check_status": "pass",
+          "content_hash": "sha256:e434ee5a157f25d34b8aed1bd347808dad0123779a3cb25a4c7d553e7fb27ce6",
+          "input_verified": true,
+          "exit_status": 0
+        },
+        {
+          "file": "sim/comparator-decision/klt-t1/report-power.json",
+          "command": null,
+          "kind": "sim",
+          "check_status": "pass",
+          "content_hash": "sha256:a02a8729fae5da1c4a3249b8bf374e2ab52801767c01d2bcd149c39a1c925874",
+          "input_verified": true,
+          "exit_status": 0
+        }
+      ]
     },
     {
       "tier": "T1",

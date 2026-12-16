@@ -227,8 +227,8 @@ fields.
   `corners/` / `mc-draws/` subdirectory names.
 - **Claim** — which spec parameter/line this record substantiates (a row in
   the top-level README's target-spec table), or an explicit "None — harness
-  self-test". A claim naming a row that is still DRAFT/OPEN (see
-  `spec/README.md`) must say so; a DRAFT value is never quoted as if settled.
+  self-test". A claim naming a row states that row's ratification status (see
+  `spec/README.md`); a value that is not ratified is never quoted as if settled.
 - **Netlist provenance** — `schematic` (`design/...`) or `extracted`
   (post-layout, `layout/...`).
 - **Corner matrix run** — the explicit (process, temperature, supply) points
