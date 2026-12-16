@@ -8,14 +8,15 @@ open-source xschem + ngspice flow.
 ![fleet burndown](https://raw.githubusercontent.com/2AMLogic/2am/main/fleet-metrics/charts/sky130-comparator.svg)
 
 **Status:** designed (`design/comparator.sch`), laid out
-(`layout/comparator.gds`) with DRC/LVS evidence, and four of the five spec rows
-are ratified; Supply / power remains DRAFT / OPEN. The outstanding frontier is
-the post-layout re-measurement campaign
+(`layout/comparator.gds`) with DRC/LVS evidence, and all five spec rows are
+ratified (Supply / power by
+[DR-015](spec/decision-records/DR-015-supply-power-at-100mhz.md), 2026-12-13).
+The outstanding frontier is the post-layout re-measurement campaign
 [#125](https://github.com/2AMLogic/sky130-comparator/issues/125), which runs
 via the verified [`repo-script` batch route on the fleet's `sim`
 image](sim/comparator-decision/README.md#supported-execution-route-issue-127).
 See the [decision records](spec/decision-records/) (latest ratified:
-[DR-006](spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md)),
+[DR-015](spec/decision-records/DR-015-supply-power-at-100mhz.md)),
 [`manifests/design-evidence-tiers.md`](manifests/design-evidence-tiers.md), and
 [`WORK_PLAN.md`](WORK_PLAN.md); figures live there, not here.
 
@@ -62,9 +63,13 @@ History: [DR-002](spec/decision-records/DR-002-target-spec-ratification.md)
 Input-referred noise, Kickback) against a real measurement of this repo's
 own `design/comparator.sch`, leaving two **DRAFT / OPEN** at that date; that
 count is superseded by the DR-003/004/005 chronology below, and the
-current per-row status is the table. No row's numeric
-value changed from the original DRAFT figures — DR-002 disposes each row's
-*status*, not its bound. See DR-002 for the full per-row reasoning,
+current per-row status is the table. DR-002 disposes each row's *status*,
+not its bound: the four rows it and DR-005 ratified keep their original
+DRAFT figures. The one bound that changed is Supply / power's —
+[DR-015](spec/decision-records/DR-015-supply-power-at-100mhz.md)
+(2026-12-13) replaces its DRAFT figures (target ≤ 50 µW average, stretch
+≤ 20 µW, at a clock rate left TBD) after measuring the design, which
+leaves no **DRAFT / OPEN** row. See DR-002 for the full per-row reasoning,
 including why the Kickback row is ratified as a bound the current design
 does **not** meet. [DR-003](spec/decision-records/DR-003-kickback-slew-limited-clock.md)
 (2026-09-21, issue #30) is the first kickback-mitigation pass against that
@@ -85,7 +90,12 @@ kickback skews — **ratifying the Decision-time row** (four of five rows
 now ratified) and recording one new fact against a stretch figure: the
 kickback stretch bound (≤ 2 mV) is breached by 1% at `sf`/−40 °C
 (2.0208 mV), with the ≤ 5 mV target still cleared at every graded corner.
-Only Supply/power remains DRAFT/OPEN.
+[DR-015](spec/decision-records/DR-015-supply-power-at-100mhz.md)
+(2026-12-13, ratified by the operator) closes the last open row, Supply /
+power, at bounds set after measurement: target ≤ 750 µW average, stretch
+≤ 500 µW, at 100 MHz, 50 % evaluate duty and 1.62 V to 1.98 V, graded on
+the extracted netlist. Its figures are post-layout and live in
+[report §5](sim/characterization-report.md#5-supply--power), not here.
 
 Every figure above is measured against `design/comparator.sch`'s netlist.
 [Issue #57](https://github.com/2AMLogic/sky130-comparator/issues/57) (T1 item
@@ -148,7 +158,7 @@ status decisions. The report collects the current measurements.
 | Input-referred noise | **RATIFIED** (DR-002); target-bound compliance basis **RE-OPENED** post-layout by [DR-006](spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md) and **RE-CLOSED** by that record's **Amendment 1** (issue #83) on the regeneration-inclusive `fs`/125 °C measurement. The ≤ 0.6 mV stretch figure stays recorded as breached at four of seven corners on the AC basis (DR-006 Decision 4, unchanged) | ≤ 1.0 mV rms, differential | ≤ 0.6 mV rms, differential | AC `.noise` integrates differential preamp output noise over 1 kHz–1 GHz with VINP driven and VINN at AC ground. `run.py noise-tran` injects independent preamp and latch steering-pair/tail sources on the clocked circuit and omits the cross-coupled PMOS pair’s own regeneration noise. The [DR-006 Amendment 1](spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md) fixed-time estimate samples the gain-calibrated output spread after evaluate, over a different bandwidth from AC ([DR-005, Decision item 3](spec/decision-records/DR-005-full-corner-campaign.md#decision)). Corner comparison, confidence intervals and cross-checks: [report §2](sim/characterization-report.md#2-input-referred-noise). [DR-002](spec/decision-records/DR-002-target-spec-ratification.md) sets the bounds. |
 | Decision time vs. overdrive | **RATIFIED** (DR-005; open since DR-002, anchored by DR-004) | ≤ 1.5 ns at 50 mV overdrive, 1.8 V | ≤ 0.8 ns at 50 mV overdrive | `run.py regen` measures the first differential half-supply crossing from evaluate start, counting a decision only if the crossing has the expected sign for the input; both bounds are graded at +50 mV. Overdrive sweeps, corner timings and low-overdrive polarity failures: [sim/characterization-report.md §3](sim/characterization-report.md#3-decision-time-vs-overdrive). Owning records: [DR-002](spec/decision-records/DR-002-target-spec-ratification.md), [DR-004](spec/decision-records/DR-004-comparator-preamp-supersession.md), [DR-005](spec/decision-records/DR-005-full-corner-campaign.md), [DR-007](spec/decision-records/DR-007-systematic-decision-offset-row.md) (**proposed**). |
 | Kickback | **RATIFIED (bound); design COMPLIANT at all three graded PVT anchors** (DR-002; pass 1: DR-003; topology pass: DR-004) | ≤ 5 mV disturbance into a 1 kΩ source impedance at the input nodes, single decision edge | ≤ 2 mV | Original testbench (`run.py kickback`) measures peak disturbance on a single decision edge with a 1 kΩ series resistance at each input; every run carries a zero-impedance `ideal` negative control whose peak must be ≤ 1 nV. Corner results and stretch outcomes: [report §4](sim/characterization-report.md#4-kickback). Owning records: [DR-002](spec/decision-records/DR-002-target-spec-ratification.md), [DR-003](spec/decision-records/DR-003-kickback-slew-limited-clock.md), [DR-004](spec/decision-records/DR-004-comparator-preamp-supersession.md), [DR-005](spec/decision-records/DR-005-full-corner-campaign.md). |
-| Supply / power | **DRAFT / OPEN** (DR-002 — no measurement exists) | 1.8 V ±10% core supply (`nfet_01v8`/`pfet_01v8`); ≤ 50 µW average, one decision per clock edge at a stated clock rate (TBD) | ≤ 20 µW average | sky130 ships no complementary 3.3 V enhancement device pair (only `nfet_03v3_nvt`, a native NMOS with no PMOS partner) — confirmed against the installed `sky130_fd_pr` model library, per sky130-sar-adc's `spec/decision-records/DR-001-supply-flavor-scope.md`. The 1.8 V core flavor is therefore the only complementary-CMOS option at this node, consistent with `CLAUDE.md`'s "1.8 V headroom is the design constraint" (this half of the row is not in question). Power figures are still first-principles engineering judgment with no current/power measurement behind them; the clock rate this bound assumes is TBD and downstream of the still-open Decision-time row above, so [DR-002](spec/decision-records/DR-002-target-spec-ratification.md) leaves this row open rather than ratifying a bound with no evidentiary basis. First-ever current measurements landed with [DR-004](spec/decision-records/DR-004-comparator-preamp-supersession.md) (issue #34), whose preamplifier class costs static current by construction: ~51–55 µA in reset and ~344–564 µA during evaluate (tt/27 °C, ss/−40 °C, ff/125 °C; `spec/dr-004-support/evaluate_idd_probe.spice`) — i.e. ~95 µW static at 1.8 V, above this row's DRAFT 50 µW figure, plus a duty-cycle-dependent evaluate term. The row's "one decision per clock edge" framing predates any preamp and is superseded in substance; its re-anchoring is deliberately left as an open ratification decision (DR-004 Open items) — the DRAFT figures above are NOT changed by that record. |
+| Supply / power | **RATIFIED** (DR-015, 2026-12-13 — bounds set after measurement; T1 item 5 grades them from [`report-power.json`](sim/comparator-decision/klt-t1/README.md)) | 1.8 V ±10% core supply (`nfet_01v8`/`pfet_01v8`); ≤ 750 µW average (7.5 pJ per decision) | ≤ 500 µW average (5.0 pJ per decision) | sky130 ships no complementary 3.3 V enhancement device pair (only `nfet_03v3_nvt`, a native NMOS with no PMOS partner) — confirmed against the installed `sky130_fd_pr` model library, per sky130-sar-adc's `spec/decision-records/DR-001-supply-flavor-scope.md` — so the 1.8 V core flavor is the only complementary-CMOS option at this node, consistent with `CLAUDE.md`'s "1.8 V headroom is the design constraint". Conditions, all part of the bound: a 100 MHz clock at 50 % evaluate duty, one decision per period; +10 mV differential input about a 0.9 V common mode, 10 fF on each output; 1.62 V to 1.98 V supply, over the seven graded PVT corners. `run.py power` integrates the energy the supply delivers over complete settled clock periods (`E = -VDD * integral(i(Vdd) dt)`, first 3 of 8 periods excluded) and averages the retained periods; DR-015 grades the extracted netlist and reports the schematic figure beside it. The bounds describe what the DR-004 static-preamplifier topology costs and guard against regressions: its ~95 µW reset current alone is above the DRAFT figures DR-015 replaced. Worst case, both netlists, and the wire-resistance sensitivity behind their gap: [report §5](sim/characterization-report.md#5-supply--power). Owning records: [DR-002](spec/decision-records/DR-002-target-spec-ratification.md), [DR-004](spec/decision-records/DR-004-comparator-preamp-supersession.md), [DR-015](spec/decision-records/DR-015-supply-power-at-100mhz.md). |
 
 **Statistical basis, stated once for the table.** sky130's `_mm` local-mismatch
 corners enable real per-instance `AGAUSS()` device-mismatch terms (not a
@@ -162,10 +172,11 @@ restated here. The rows were ratified by decision record:
 [DR-002](spec/decision-records/DR-002-target-spec-ratification.md) (Offset
 sigma, Input-referred noise, Kickback) and
 [DR-005](spec/decision-records/DR-005-full-corner-campaign.md) (Decision time
-vs. overdrive); Supply / power is the only row still **DRAFT / OPEN**
-(tracked by [#134](https://github.com/2AMLogic/sky130-comparator/issues/134)).
-No row's numeric bound changed from the original DRAFT figures.
-`spec/README.md` documents when a DR is required (whenever this table is set,
+vs. overdrive) and
+[DR-015](spec/decision-records/DR-015-supply-power-at-100mhz.md) (Supply /
+power); no row is **DRAFT / OPEN**. DR-015 is the one record that changed a
+numeric bound from the original DRAFT figures; the other four rows' bounds
+are unchanged. `spec/README.md` documents when a DR is required (whenever this table is set,
 changed, or scoped) and how to write one. See issue
 [#3](https://github.com/2AMLogic/sky130-comparator/issues/3) for the honest
 gap-to-T1 checklist this table's ratification status feeds.
