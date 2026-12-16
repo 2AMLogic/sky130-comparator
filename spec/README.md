@@ -124,6 +124,21 @@ a "Prior art — sky130-sar-adc" section of the characterization report. From
 this record on, Basis cells stay at method + links: campaign results land in
 the report and records, not in the table.
 
+**Update (issue #568,
+[DR-015](decision-records/DR-015-supply-power-at-100mhz.md),
+2026-12-13, **ratified**).** The record that closes the table. The operator
+ratified the Supply/power row at bounds chosen after measuring the design —
+target ≤ 750 µW average (7.5 pJ per decision), stretch ≤ 500 µW average —
+at a 100 MHz clock, 50 % evaluate duty, +10 mV about a 0.9 V common mode,
+10 fF per output, 1.62 V to 1.98 V over the seven graded PVT corners,
+graded on the extracted netlist. It is the first record to change a
+numeric bound: DR-002 left the row at ≤ 50 µW / ≤ 20 µW with the clock rate
+TBD, which the DR-004 preamplifier's ~95 µW reset current alone exceeds,
+and DR-004 left re-anchoring the row as an operator decision. Every row of
+the table is now ratified. The README row, the characterization report's
+row 5 and §5, and T1 item 5's `klt sim` power envelope followed in the
+same change; the earlier decision records are unchanged.
+
 ## Review bar
 
 One-command characterization plus README reproducibility is a standing bar

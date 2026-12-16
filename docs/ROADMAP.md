@@ -10,16 +10,18 @@ figures live in [`sim/characterization-report.md`](../sim/characterization-repor
 
 ## Where it stands
 
-**Spec.** Four of five target-spec rows are ratified (Offset sigma,
-Input-referred noise, Kickback: DR-002; Decision time: DR-005). Supply / power
-is DRAFT / OPEN with no measurement behind it ([#134](https://github.com/2AMLogic/sky130-comparator/issues/134)). DR-007
-(systematic decision offset row) and DR-008 (forward ladder bench) are
+**Spec.** All five target-spec rows are ratified (Offset sigma,
+Input-referred noise, Kickback: DR-002; Decision time: DR-005; Supply / power:
+DR-015, at 100 MHz and 50 % evaluate duty, graded on the extracted netlist).
+DR-007 (systematic decision offset row) and DR-008 (forward ladder bench) are
 `proposed`.
 
 ## Later
 
-- **Ratify the Supply / power row.** First: at what clock rate and duty cycle
-  is the bound stated? The draft leaves the rate TBD.
+- **Re-grade Supply / power if a distributed-resistance extraction is run.**
+  First: does `klt extract --distributed-rc` on the supply nets raise the
+  extracted figure? The stretch holds only on the extracted netlist, whose
+  lower figure is the modelled wire resistance (DR-015 Consequences).
 - **Larger-sample post-layout offset** [#154](https://github.com/2AMLogic/sky130-comparator/issues/154). First: which second
   corner, chosen from the refreshed #125 evidence, is worth N=200?
 - **Dispose DR-007 and DR-008** (both `proposed`). First: does the systematic

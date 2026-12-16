@@ -170,14 +170,14 @@ per the ratified Offset sigma row above.
 **Ratification status.** Per-row status lives in the table above and is not
 restated here. The rows were ratified by decision record:
 [DR-002](spec/decision-records/DR-002-target-spec-ratification.md) (Offset
-sigma, Input-referred noise, Kickback) and
-[DR-005](spec/decision-records/DR-005-full-corner-campaign.md) (Decision time
-vs. overdrive) and
+sigma, Input-referred noise, Kickback),
+[DR-005](spec/decision-records/DR-005-full-corner-campaign.md) (Decision
+time vs. overdrive) and
 [DR-015](spec/decision-records/DR-015-supply-power-at-100mhz.md) (Supply /
 power); no row is **DRAFT / OPEN**. DR-015 is the one record that changed a
 numeric bound from the original DRAFT figures; the other four rows' bounds
-are unchanged. `spec/README.md` documents when a DR is required (whenever this table is set,
-changed, or scoped) and how to write one. See issue
+are unchanged. `spec/README.md` documents when a DR is required (whenever
+this table is set, changed, or scoped) and how to write one. See issue
 [#3](https://github.com/2AMLogic/sky130-comparator/issues/3) for the honest
 gap-to-T1 checklist this table's ratification status feeds.
 
