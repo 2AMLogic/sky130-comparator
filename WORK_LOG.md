@@ -9,6 +9,12 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-16
+
+- **PR #569**: chore(loom): resync installed Loom to v0.20.136
+- **PR #572**: feat: apply the ratified DR-015 power bound and grade T1 item 5
+- **Issue #568** (closed): Apply the ratified DR-015 power bound: README row, report, prose tests and T1 item 5
+
 ### 2026-12-14
 
 - **PR #567**: spec: DR-015, a supply power bound at 100 MHz
