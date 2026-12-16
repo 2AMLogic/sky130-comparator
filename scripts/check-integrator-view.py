@@ -52,6 +52,7 @@ import re
 import subprocess
 import sys
 import tempfile
+from decimal import Decimal, DecimalException, InvalidOperation
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -65,8 +66,8 @@ REPO_DEFAULTS = {
     "compose_report": "layout/compose-report.json",
 }
 
-AREA_TOL_UM2 = 0.1
-DIM_TOL_UM = 0.01
+AREA_TOL_UM2 = Decimal("0.1")
+DIM_TOL_UM = Decimal("0.01")
 
 # The `<W> x <H> um` figure measured_area.note states for the composed bbox.
 BBOX_NUMBER = r"[+−-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+−-]?\d+)?"
@@ -110,6 +111,14 @@ def expected_rung(signoff_report: dict) -> str:
     )
 
 
+def decimal_number(value) -> Decimal:
+    # Also accept floats supplied by callers of validate_view and selftest.
+    try:
+        return Decimal(str(value))
+    except InvalidOperation:
+        return Decimal("NaN")
+
+
 def composed_bbox_um(compose_report: dict):
     """(width, height) of the compose report's `bbox_um`, or None if unusable.
 
@@ -123,27 +132,25 @@ def composed_bbox_um(compose_report: dict):
         vals = [bbox[k] for k in ("x0", "y0", "x1", "y1")]
     except KeyError:
         return None
-    if any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in vals):
+    if any(isinstance(v, bool) or not isinstance(v, (int, float, Decimal)) for v in vals):
         return None
-    x0, y0, x1, y1 = vals
+    coordinates = tuple(decimal_number(v) for v in vals)
+    if not all(coordinate.is_finite() for coordinate in coordinates):
+        return None
+    x0, y0, x1, y1 = coordinates
     try:
-        width, height = float(x1 - x0), float(y1 - y0)
-    except OverflowError:
-        return None
-    if not all(math.isfinite(span) and span > 0 for span in (width, height)):
-        return None
-    if not math.isfinite(width * height):
+        width, height = x1 - x0, y1 - y0
+        if not all(math.isfinite(span) and span > 0 for span in (width, height)):
+            return None
+        if not math.isfinite(width * height):
+            return None
+    except DecimalException:
         return None
     return width, height
 
 
-def within_tolerance(actual: float, expected: float, tolerance: float) -> bool:
-    # Allow one float step at the expected value's scale for roundoff at
-    # the inclusive limit.
-    try:
-        return abs(actual - expected) <= tolerance + math.ulp(expected)
-    except OverflowError:
-        return False
+def within_tolerance(actual: Decimal, expected: Decimal, tolerance: Decimal) -> bool:
+    return actual.is_finite() and expected - tolerance <= actual <= expected + tolerance
 
 
 def check_path_in_tree(repo: Path, value, what: str) -> None:
@@ -251,11 +258,13 @@ def validate_view(
 
     area = view.get("measured_area")
     value = area.get("value_um2") if isinstance(area, dict) else None
+    value_decimal = (
+        decimal_number(value)
+        if isinstance(value, (int, float, Decimal)) and not isinstance(value, bool)
+        else None
+    )
     area_ok = (
-        isinstance(value, (int, float))
-        and not isinstance(value, bool)
-        and value > 0
-        and (isinstance(value, int) or math.isfinite(value))
+        value_decimal is not None and value_decimal.is_finite() and value_decimal > 0
     )
     if isinstance(area, dict):
         if value is None:
@@ -281,7 +290,9 @@ def validate_view(
         and compose_report_path is not None
         and (repo / compose_report_path).exists()
     ):
-        dims = composed_bbox_um(load_json(repo / compose_report_path, "compose report"))
+        report = load_json(repo / compose_report_path, "compose report",
+                           parse_float=decimal_number)
+        dims = composed_bbox_um(report)
         if dims is None:
             fail(
                 f"{what} measured_area is held to the compose report "
@@ -291,7 +302,7 @@ def validate_view(
         else:
             width, height = dims
             bbox_area = width * height
-            if not within_tolerance(value, bbox_area, AREA_TOL_UM2):
+            if not within_tolerance(value_decimal, bbox_area, AREA_TOL_UM2):
                 fail(
                     f"{what} measured_area.value_um2 is {value} but "
                     f"the compose report ({compose_report_path}) bbox_um spans "
@@ -302,12 +313,12 @@ def validate_view(
             note = area.get("note")
             for m in BBOX_NOTE_RE.finditer(note if isinstance(note, str) else ""):
                 note_w, note_h = (
-                    float(number.replace("−", "-")) for number in m.groups()
+                    decimal_number(number.replace("−", "-")) for number in m.groups()
                 )
                 if (
-                    min(note_w, note_h) < 0
-                    or not within_tolerance(note_w, width, DIM_TOL_UM)
+                    not within_tolerance(note_w, width, DIM_TOL_UM)
                     or not within_tolerance(note_h, height, DIM_TOL_UM)
+                    or min(note_w, note_h) < 0
                 ):
                     fail(
                         f"{what} measured_area.note states {m.group(0)!r} but "
@@ -378,7 +389,8 @@ def run_gate(args: argparse.Namespace) -> int:
     view_path = repo / args.view
     report_path = repo / args.signoff_report
 
-    view = load_json(view_path, "view")
+    # Preserve the JSON decimals before computing spans or comparing limits.
+    view = load_json(view_path, "view", parse_float=decimal_number)
     signoff_report = load_json(report_path, "signoff report")
 
     try:
@@ -608,6 +620,33 @@ def run_selftest(_args: argparse.Namespace) -> int:
                   expect_fail=expect_fail, single_failure=expect_fail,
                   expect_substr=diagnostic if expect_fail else None,
                   compose_report=limit_report)
+
+        # These decimal offsets expose rounding in both the span and its area.
+        offset_bbox = {**limit_bbox, "x0": 3.4, "x1": 4.6}
+        for area_value, expect_fail in (
+            (24.1, False), (23.9, False), (24.100001, True), (23.899999, True),
+        ):
+            check(f"area tolerance with decimal offsets at {area_value} um^2",
+                  _fixture_view(gds_path="fx.gds", area_value=area_value,
+                                area_note="1.20 x 20.00 um"),
+                  expect_fail=expect_fail, single_failure=expect_fail,
+                  expect_substr="measured_area.value_um2" if expect_fail else None,
+                  compose_report={"bbox_um": offset_bbox})
+
+        swapped_bbox = {"x0": 7.25, "y0": 3.4, "x1": 27.25, "y1": 4.6}
+        for bbox, note, expect_fail in (
+            (offset_bbox, "1.21 x 20.00 um", False),
+            (offset_bbox, "1.19 x 20.00 um", False),
+            (offset_bbox, "1.210001 x 20.00 um", True),
+            (offset_bbox, "1.189999 x 20.00 um", True),
+            (swapped_bbox, "20.00 x 1.21 um", False),
+            (swapped_bbox, "20.00 x 1.210001 um", True),
+        ):
+            check(f"dimension tolerance with decimal offsets at {note!r}",
+                  _fixture_view(gds_path="fx.gds", area_value=24.0, area_note=note),
+                  expect_fail=expect_fail, single_failure=expect_fail,
+                  expect_substr="measured_area.note" if expect_fail else None,
+                  compose_report={"bbox_um": bbox})
 
         for name, bbox, area_value in (
             ("reversed", {"x0": 4.5, "y0": 27.25, "x1": 3.5, "y1": 7.25}, 20.0),
