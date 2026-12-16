@@ -2000,6 +2000,47 @@ class TestPowerDr015Grading(unittest.TestCase):
         # both supply endpoints are inside the graded range
         self.assertEqual(cd_run.power.dr015_mismatches(self._result(vdd=cd_run.power.POWER_VDD_MIN)), [])
 
+    def _power_cli(self, corner, temp_c, *dut_args):
+        # Feed the real CLI a settled 300 uA waveform covering all eight periods.
+        output = io.StringIO()
+        self.addCleanup(cd_run.set_dut_provenance, cd_run.dut_provenance())
+        with contextlib.redirect_stdout(output), \
+             unittest.mock.patch.object(cd_run.power.pdk, "resolve_or_raise", return_value=FakePdkInfo()), \
+             unittest.mock.patch.object(cd_run._shared, "_run", return_value=""), \
+             unittest.mock.patch.object(cd_run.power.toolchain, "read_wrdata_csv",
+                                        return_value=([0.0, 100e-9], [-300e-6, -300e-6])):
+            rc = cd_run.main(["power", "--corner", corner, "--temp", str(temp_c),
+                              "--vdd", "1.98", *dut_args])
+        self.assertEqual(rc, 0)
+        return output.getvalue()
+
+    def test_only_the_graded_corner_temperature_pairs_are_comparable(self):
+        self.addCleanup(cd_run.set_dut_provenance, cd_run.dut_provenance())
+        cd_run.set_dut_provenance("extracted")
+        for corner, temp_c in cd_run.GRADED_CORNERS:
+            with self.subTest(corner=corner, temp_c=temp_c):
+                self.assertEqual(cd_run.power.dr015_mismatches(
+                    self._result(corner=corner, temp_c=temp_c)), [])
+        result = self._result(corner="tt", temp_c=125.0)
+        self.assertIsNone(cd_run.power.grade_dr015(result))
+        record = "\n".join(self._lines([result]))
+        self.assertIn("tt/125C", record)
+        self.assertIn("NOT compared with the bound", record)
+        self.assertNotIn("Ratified bound comparison", record)
+        self.assertIn("| tt | 125.0C | 1.98V |", record)
+        console = self._power_cli("tt", 125, "--dut", "extracted")
+        self.assertIn("P=594uW", console)
+        self.assertNotIn("DR-015", console)
+
+    def test_cli_reserves_the_verdict_for_the_extracted_dut(self):
+        schematic = self._power_cli("ss", -40)
+        self.assertIn("P=594uW", schematic)
+        self.assertIn("schematic comparison", schematic)
+        self.assertNotIn("meet", schematic.lower())
+        extracted = self._power_cli("ss", -40, "--dut", "extracted")
+        self.assertIn("extracted", extracted)
+        self.assertIn("MEETS the target bound and DOES NOT yet meet the stretch bound", extracted)
+
     def test_each_condition_outside_dr015_is_named(self):
         self.assertEqual(cd_run.power.dr015_mismatches(self._result(period_ns=20.0)),
                          ["clock period 20 ns, not 10 ns"])
@@ -2018,6 +2059,11 @@ class TestPowerDr015Grading(unittest.TestCase):
     def test_grade_separates_target_from_stretch(self):
         # 1.98 V * 125 uA = 247.5 uW clears both; 2.5x (618.75 uW) clears
         # the target only; 5x (1237.5 uW) breaches the target.
+        self.addCleanup(cd_run.set_dut_provenance, cd_run.dut_provenance())
+        cd_run.set_dut_provenance("schematic")
+        self.assertIsNone(cd_run.power.grade_dr015(self._result()))
+        cd_run.set_dut_provenance("extracted")
+        self.assertIsNone(cd_run.power.grade_dr015(self._result(-1.0)))
         self.assertEqual(cd_run.power.grade_dr015(self._result()), (True, True))
         self.assertEqual(cd_run.power.grade_dr015(self._result(2.5)), (True, False))
         self.assertEqual(cd_run.power.grade_dr015(self._result(5.0)), (False, False))
@@ -2041,7 +2087,8 @@ class TestPowerDr015Grading(unittest.TestCase):
     def test_schematic_record_is_reported_beside_the_bound_not_graded(self):
         text = "\n".join(self._lines([self._result(5.0)], provenance="schematic"))
         self.assertIn("DR-015 grades the extracted netlist and reports the schematic figure beside it", text)
-        self.assertIn("1237.5 uW DOES NOT yet meet the target bound", text)
+        self.assertIn("1237.5 uW", text)
+        self.assertNotIn("DOES NOT yet meet", text)
         self.assertIn("on the schematic netlist", text)
         self.assertNotIn("graded against the ratified Supply / power row", text)
 

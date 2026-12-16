@@ -31,11 +31,12 @@ CONDITIONS (also written into every record):
                    POWER_PERIOD_NS clock at POWER_DUTY evaluate duty, one
                    decision per period; POWER_VINDIFF_MV about VCM with
                    POWER_CLOAD_FF per output; POWER_VDD_MIN to
-                   POWER_VDD_MAX supply -- and graded on the extracted
+                   POWER_VDD_MAX supply over the seven graded process and
+                   temperature pairs -- and graded on the extracted
                    netlist, the schematic figure reported beside it. A run
                    is compared with the bound only when every condition
                    matches (`dr015_mismatches`); under any other clock,
-                   duty, input, load or supply the figures are comparison
+                   duty, input, load, supply or corner the figures are comparison
                    figures the bound does not cover.
 """
 
@@ -237,19 +238,25 @@ def dr015_mismatches(r: PowerResult) -> list[str]:
         out.append(f"load {r.cload_ff:g} fF per output, not {POWER_CLOAD_FF:g} fF")
     if not POWER_VDD_MIN <= r.vdd <= POWER_VDD_MAX:
         out.append(f"supply {r.vdd:g} V, outside {POWER_VDD_MIN:g}-{POWER_VDD_MAX:g} V")
+    if (r.corner, r.temp_c) not in _shared.GRADED_CORNERS:
+        out.append(f"{r.corner}/{r.temp_c:g}C is outside the seven graded corners")
     return out
 
 
 def grade_dr015(r: PowerResult) -> tuple[bool, bool] | None:
-    """`(meets target, meets stretch)` for a run stated under DR-015's own
-    conditions, else None -- the bound does not cover any other condition."""
-    if dr015_mismatches(r):
+    """Return the target and stretch verdicts for a passing, covered extracted point."""
+    if _shared.dut_provenance() != "extracted" or not r.ok or dr015_mismatches(r):
         return None
     uw = r.average_power_w * 1e6
     return uw <= POWER_TARGET_UW, uw <= POWER_STRETCH_UW
 
 
-def _dr015_verdict(grade: tuple[bool, bool]) -> str:
+def _dr015_comparison(r: PowerResult) -> str:
+    if _shared.dut_provenance() == "schematic":
+        return "schematic comparison only" if r.ok and not dr015_mismatches(r) else ""
+    grade = grade_dr015(r)
+    if grade is None:
+        return ""
     meets_target, meets_stretch = grade
     if not meets_target:
         return "DOES NOT yet meet the target bound"
@@ -320,13 +327,16 @@ def run_power(
             )
             results.append(r)
             if not quiet:
-                grade = grade_dr015(r)
-                verdict = "" if grade is None else f"; DR-015 ({POWER_TARGET_UW:g}/{POWER_STRETCH_UW:g} uW): {_dr015_verdict(grade)}"
+                comparison = _dr015_comparison(r)
+                if comparison:
+                    comparison = (f"; DR-015 (target {POWER_TARGET_UW:g} uW, "
+                                  f"stretch {POWER_STRETCH_UW:g} uW): {comparison}")
                 print(
-                    f"  {corner}/{temp_c}C@{vdd:g}V: E/period={r.mean_energy_j * 1e12:.4g}pJ "
+                    f"  {_shared.dut_provenance()} {corner}/{temp_c}C@{vdd:g}V: "
+                    f"E/period={r.mean_energy_j * 1e12:.4g}pJ "
                     f"(reset {r.mean_reset_j * 1e12:.4g} + eval {r.mean_eval_j * 1e12:.4g}) "
                     f"P={r.average_power_w * 1e6:.4g}uW conv={r.convergence:.3g} "
-                    f"-> {'OK' if r.ok else '; '.join(r.problems)}{verdict if r.ok else ''}"
+                    f"-> {'OK' if r.ok else '; '.join(r.problems)}{comparison}"
                 )
     return results
 
@@ -348,19 +358,20 @@ def _spec_status(results: list[PowerResult]) -> str:
             f"{bounds}, stated at a {POWER_PERIOD_NS:g} ns clock, {POWER_DUTY:g} evaluate "
             f"duty, {POWER_VINDIFF_MV:g} mV differential input about VCM={VCM}V, "
             f"{POWER_CLOAD_FF:g} fF per output and a {POWER_VDD_MIN:g}-{POWER_VDD_MAX:g} V "
-            f"supply. This run differs -- {'; '.join(mismatches)} -- so it is NOT compared "
+            f"supply over the seven graded corners. This run differs -- "
+            f"{'; '.join(mismatches)} -- so it is NOT compared "
             "with the bound. These are comparison figures, not compliance limits."
         )
     if _shared.dut_provenance() == "extracted":
         return (
-            f"{bounds}: this record's clock, duty, input, load and supply are the bound's "
+            f"{bounds}: this record's clock, duty, input, load, supply and corners are the bound's "
             "own conditions, and the DUT is the extracted netlist DR-015 grades, so its "
             "figures are graded against the ratified Supply / power row (DR-015). The "
             "bound covers the seven graded PVT corners; the comparison below is this "
             "record's points alone."
         )
     return (
-        f"{bounds}: this record's clock, duty, input, load and supply are the bound's "
+        f"{bounds}: this record's clock, duty, input, load, supply and corners are the bound's "
         "own conditions, but DR-015 grades the extracted netlist and reports the "
         "schematic figure beside it, so the comparison below is reported, not the "
         "row's grade."
@@ -409,13 +420,12 @@ def write_power_evidence(
         a(f"- **Settling exclusion**: first {settle} of {n_sim} periods excluded; "
           f"convergence = max retained-period spread / mean, tolerance {conv_tol}")
     a(f"- **Spec status**: {_spec_status(results)}")
-    compared = [(r, g) for r, g in zip(results, map(grade_dr015, results))
-                if r.ok and g is not None]
-    if all(grade_dr015(r) is not None for r in results):
+    if all(not dr015_mismatches(r) for r in results):
+        compared = [r for r in results if r.ok]
         skipped = len(results) - len(compared)
         points = "; ".join(
             f"{r.corner}/{r.temp_c:g}C@{r.vdd:g}V: {r.average_power_w * 1e6:.5g} uW "
-            f"{_dr015_verdict(g)}" for r, g in compared)
+            f"{_dr015_comparison(r)}" for r in compared)
         a(
             f"- **Ratified bound comparison (DR-015)**: the Supply/power row is "
             f"RATIFIED at <= {POWER_TARGET_UW:g} uW average (target) / "

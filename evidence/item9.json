@@ -52,7 +52,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/power.py",
         "passed": true,
-        "content_hash": "sha256:5aa485105300afc2d70ba26f071f19b4ac6152611080b4ce4ac22b8b3c8cbeb4"
+        "content_hash": "sha256:01bbb3373fc6913a5be279ebc3a01f0d9ed942fc487c24e4e7bacaab5156ebf1"
       },
       {
         "check": "present",

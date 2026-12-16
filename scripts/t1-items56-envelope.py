@@ -146,7 +146,17 @@ OFFSET_TARGET_SIGMA = 3.0
 #: of their average power is power.py's own convergence tolerance.
 POWER_BODY = "power-body-extracted.spice"
 POWER_RECORDS_REL = "sim/comparator-decision/records"
-POWER_RECORDS_DIR = REPO_ROOT / POWER_RECORDS_REL
+# Extracted, 1.98 V references from DR-015's evidence table. Subsequent
+# experiments can use the same corner and supply with a different stimulus.
+POWER_RECORD_IDS = {
+    ("tt", 27): "20261214-071745-df5881a",
+    ("ss", -40): "20261214-071749-df5881a",
+    ("ff", 125): "20261214-071753-df5881a",
+    ("sf", -40): "20261214-071757-df5881a",
+    ("sf", 125): "20261214-071801-df5881a",
+    ("fs", -40): "20261214-071804-df5881a",
+    ("fs", 125): "20261214-071808-df5881a",
+}
 POWER_RECORD_REL_TOL = power.POWER_CONV_TOL
 
 #: Offset MC campaign shape -- the committed N=200 campaigns' own
@@ -728,39 +738,26 @@ def cmd_write(update: bool, calib_report: str | None,
     return 0
 
 
-def _power_record_uw(path: Path) -> float | None:
-    """The P_avg (uW) cell of a `run.py power` record's point row."""
+def _power_record_uw(path: Path, corner: str, temp_c: float) -> float:
+    """Read the passing point from a single-point DR-015 campaign record."""
     lines = path.read_text().splitlines()
-    for i, line in enumerate(lines):
-        if line.startswith("| Corner | Temp | Supply |"):
-            col = [c.strip() for c in line.strip("|").split("|")].index("P_avg (uW)")
-            return float(lines[i + 2].strip("|").split("|")[col])
-    return None
-
-
-def _power_record_marker(corner: str, temp_c: float) -> str:
-    """The `Corner matrix run` field a `run.py power` record carries for one
-    point at DR-015's top supply."""
-    return (f"- **Corner matrix run**: {corner}/{temp_c:.1f}C "
-            f"at supply_v=[{power.POWER_VDD_MAX:g}]")
-
-
-def _power_records(records_dir: Path) -> dict[tuple[str, float], Path]:
-    """The freshest extracted `run.py power` record at each graded corner and
-    DR-015's top supply, `{(process, temperature_c): path}`. Record ids sort
-    chronologically, so the greatest is the freshest -- sim/README.md's own
-    rule for a superseded record."""
-    found: dict[tuple[str, float], Path] = {}
-    if not records_dir.is_dir():
-        return found
-    for path in sorted(records_dir.glob("*.md"), reverse=True):
-        text = path.read_text()
-        if "POST-LAYOUT / EXTRACTED" not in text or "run.py power`" not in text:
-            continue
-        for point in _shared.GRADED_CORNERS:
-            if _power_record_marker(*point) in text:
-                found.setdefault(point, path)
-    return found
+    if "- **Overall**: PASS (1/1 corners pass all self-checks)" not in lines:
+        raise ValueError("record self-checks did not pass")
+    table = [[cell.strip() for cell in line.strip("|").split("|")]
+             for line in lines if line.startswith("|")]
+    if len(table) != 3 or len(table[0]) != len(table[2]):
+        raise ValueError("expected one power measurement row")
+    row = dict(zip(table[0], table[2]))
+    if (row.get("Corner"), row.get("Temp"), row.get("Supply")) != (
+        corner, f"{temp_c:.1f}C", f"{power.POWER_VDD_MAX:g}V",
+    ):
+        raise ValueError("measurement row has the wrong corner, temperature or supply")
+    if row.get("Result") != "OK":
+        raise ValueError(f"point self-checks did not pass ({row.get('Result')})")
+    uw = float(row.get("P_avg (uW)", "nan"))
+    if not math.isfinite(uw) or uw <= 0:
+        raise ValueError("average power must be finite and positive")
+    return uw
 
 
 def _check_power_report(root: Path) -> list[str]:
@@ -773,7 +770,6 @@ def _check_power_report(root: Path) -> list[str]:
     if not path.is_file():
         return [f"missing: {rel}"]
     report = json.loads(path.read_text())
-    records = _power_records(root / POWER_RECORDS_REL)
     problems: list[str] = []
     seen = {(c["process"], float(c["temperature_c"])) for c in report["corners"]}
     if seen != set(_shared.GRADED_CORNERS):
@@ -783,15 +779,20 @@ def _check_power_report(root: Path) -> list[str]:
         where = f"{rel} {corner['corner_id']}"
         value = next((m["value"] for m in corner["measurements"]
                       if m["name"] == ROW_POWER), None)
-        if not isinstance(value, (int, float)):
-            problems.append(f"{where}: no {ROW_POWER} value")
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            problems.append(f"{where}: no finite {ROW_POWER} value")
             continue
-        record = records.get(point)
-        if record is None:
+        record_id = POWER_RECORD_IDS.get(point)
+        record = root / POWER_RECORDS_REL / f"{record_id}.md"
+        if record_id is None or not record.is_file():
             problems.append(f"{where}: no extracted power record at {point[0]}/{point[1]:.1f}C")
             continue
-        recorded = _power_record_uw(record)
-        if recorded is None or abs(value / recorded - 1) > POWER_RECORD_REL_TOL:
+        try:
+            recorded = _power_record_uw(record, *point)
+        except ValueError as exc:
+            problems.append(f"{where}: record {record_id}: {exc}")
+            continue
+        if abs(value / recorded - 1) > POWER_RECORD_REL_TOL:
             problems.append(
                 f"{where}: {value:g} uW disagrees with record {record.stem} ({recorded} uW)")
     return problems
@@ -802,7 +803,7 @@ def _power_check_files() -> list[str]:
     the records it is held to."""
     return [
         f"sim/comparator-decision/klt-t1/{ITEM5_REPORTS[ROW_POWER]}",
-        *(str(p.relative_to(REPO_ROOT)) for p in _power_records(POWER_RECORDS_DIR).values()),
+        *(f"{POWER_RECORDS_REL}/{record_id}.md" for record_id in POWER_RECORD_IDS.values()),
     ]
 
 
