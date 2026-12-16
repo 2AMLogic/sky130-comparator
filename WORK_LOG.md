@@ -11,6 +11,9 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-16
 
+- **PR #575**: chore(loom): resync installed Loom to v0.20.144
+- **PR #574**: fix(manifests): tie integrator-view measured_area to the compose report
+- **Issue #571** (closed): manifests: reconcile stale measured_area in integrator-view.json and layout/README.md against compose-report.json and gate bbox drift
 - **PR #569**: chore(loom): resync installed Loom to v0.20.136
 - **PR #572**: feat: apply the ratified DR-015 power bound and grade T1 item 5
 - **Issue #568** (closed): Apply the ratified DR-015 power bound: README row, report, prose tests and T1 item 5
