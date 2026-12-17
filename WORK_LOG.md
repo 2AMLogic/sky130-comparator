@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-17
+
+- **PR #577**: Bump Repo Skills 0.27.8 -> 0.29.20
+
 ### 2026-12-16
 
 - **PR #575**: chore(loom): resync installed Loom to v0.20.144
