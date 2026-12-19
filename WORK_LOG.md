@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-19
+
+- **Issue #229** (closed): klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist
+
 ### 2026-12-17
 
 - **PR #577**: Bump Repo Skills 0.27.8 -> 0.29.20
