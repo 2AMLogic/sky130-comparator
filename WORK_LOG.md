@@ -9,8 +9,17 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-22
+
+- **PR #581**: chore(loom): resync installed Loom to v0.20.164
+
+### 2026-12-21
+
+- **Issue #143** (closed): Auditor Capability Request: Python interpreter for local comparator validation
+
 ### 2026-12-19
 
+- **Issue #334** (closed): Guide docs-maintenance PR bodies can carry a stray 'closes #N' that auto-closes an unrelated open issue
 - **Issue #229** (closed): klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist
 
 ### 2026-12-17
@@ -419,16 +428,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #199**: feat(sim): store new run evidence in the artifact store, commit only manifest + record
 - **Issue #198** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-20
-
-- **PR #180**: feat: re-pin open_pdks to f6eeac7 via ciel, verify PDK revision from SOURCES
-- **Issue #178** (closed): Re-pin open_pdks to f6eeac7 with ciel; verify PDK revision in search (177 part 1)
-
-### 2026-10-17
-
-- **PR #193**: docs: align layout-envelope docstring with single-path GDS binding
-- **Issue #191** (closed): layout-envelope.py module docstring still describes a provenance.input.paths set
-- **PR #190**: feat: cite T1 item 2 with an artifact-anchored envelope; add item 1/9/10 inventories
-- **Issue #186** (closed): Cite T1 items 1, 2, 9 and 10 with artifact-anchored evidence
 
