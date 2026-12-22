@@ -11,6 +11,7 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-22
 
+- **PR #588**: chore(loom): resync installed Loom to v0.20.165
 - **PR #586**: refactor: read power-batch graded corners from the shared grid
 - **PR #585**: docs(sim): record the N=200 post-layout offset at ff_mm
 - **PR #580**: sim: record the N=200 post-layout offset at tt_mm through the resumable runner
