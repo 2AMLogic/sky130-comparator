@@ -37,22 +37,26 @@ set -uo pipefail
 }
 export SIM_NGSPICE_TIMEOUT_S="${SIM_NGSPICE_TIMEOUT_S:-900}"
 
-# One "<corner> <temp>" per graded pair, in the grader's order. The guard
-# also catches an empty grid: a batch that ran no graded point must not
-# report success.
-mapfile -t PVT_POINTS < <(python3 - <<'EOF'
+# One "<corner> <temp>" per graded pair, in the grader's order. Check the
+# producer's exit status before using any rows, and refuse an empty grid.
+if ! pvt_grid=$(python3 - <<'EOF'
+from decimal import Decimal
 import sys
 sys.path.insert(0, "sim/comparator-decision")
 import _shared
 for corner, temp_c in _shared.GRADED_CORNERS:
-    print(f"{corner} {temp_c:g}")
+    # Preserve the float's round-trip decimal value and the integer spelling
+    # of existing points. Fixed notation also keeps negative fractions
+    # parseable as a separate --temp argument by argparse.
+    temp = format(Decimal(str(temp_c)), "f").removesuffix(".0")
+    print(f"{corner} {temp}")
 EOF
-)
-if [ "${#PVT_POINTS[@]}" -eq 0 ]; then
+) || [ -z "$pvt_grid" ]; then
     echo "power-batch.sh: could not read GRADED_CORNERS from" \
          "sim/comparator-decision/_shared.py; no point dispatched" >&2
     exit 2
 fi
+mapfile -t PVT_POINTS <<<"$pvt_grid"
 
 rc=0
 point() {

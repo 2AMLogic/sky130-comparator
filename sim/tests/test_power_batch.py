@@ -34,7 +34,7 @@ SIXTEEN_POINTS = (
 
 # A grid unlike the committed one in both content and length, so a dispatch
 # list that follows it proves the batch reads the shared list.
-FOREIGN_GRID = [("tt", "27"), ("ff", "125")]
+FOREIGN_GRID = [("tt", "27"), ("ff", "27.03125"), ("ss", "-0.0000001")]
 
 STUB_RUN_PY = """\
 import os
@@ -111,6 +111,7 @@ class PowerBatchTests(unittest.TestCase):
             ("module missing", None),
             ("attribute missing", "X = 1\n"),
             ("grid empty", "GRADED_CORNERS = ()\n"),
+            ("malformed later pair", 'GRADED_CORNERS = (("tt", 27), ("ss",))\n'),
         ):
             with self.subTest(label):
                 shared = self.exp / "_shared.py"
