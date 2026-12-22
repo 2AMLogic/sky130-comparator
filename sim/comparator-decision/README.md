@@ -935,7 +935,39 @@ with its 404 raw logs under `mc-draws/20261221-151613-2559549/`. Its
 standard-deviation interval and withdraws the production-yield inference.
 The campaign scratch is not committed: a completed campaign's evidence is
 its record, and re-invoking the identical command against a complete
-scratch directory re-runs nothing. The other corners await their own ruling.
+scratch directory re-runs nothing.
+
+**Measured on the route (2026-12-22, second corner, with a real resume).**
+The next operator ruling (round `20261222-r47`, option `a`) authorized
+`ff_mm`/27 °C. That campaign ran as TWO serial `repo-script` jobs so that
+the stop/resume contract was exercised on real decks, not only hermetically.
+The first job's shard arguments were `offset --dut extracted --corner ff
+--temp 27 --n 200 --seed 1 --jobs 1 --resume-dir offset-ff-27 --chunk-decks
+202 --chunk-seconds 2700 --record`, with the scratch declared as
+`--shard-output 0:offset-ff-27`. It did what exit 3 promises: it stopped in
+the mismatch-draw stage after 202 of 404 decks, and its collected
+`records/`, `mc-draws/`, `corners/` and `netlist-snapshots/` were identical
+to the committed trees, so the incomplete chunk emitted no record. The
+scratch it left (`campaign.json` plus 202 deck files, no `.tmp` leftover) was
+appended at its original path to a `git archive` of the same commit and
+submitted as `--tarball` with the identical shard arguments and
+`--commit bdaf73c538d6b84ddfd33bc3f7777a0325c711e9`, since a `--tarball`
+submit carries no `--source-dir` to resolve one. The second job inherited all
+202 decks byte for byte, ran the 2 remaining draws and the 200
+negative-control decks, and exited 0. Wall times were 563 s and 580 s on one
+`c7i.4xlarge` Spot instance each (584 s and 603 s instance elapsed), about
+0.33 instance-hours for the campaign against the about 0.3 the ruling
+quoted. The record is
+[`records/20261222-100752-bdaf73c.md`](records/20261222-100752-bdaf73c.md),
+with its 404 raw logs under `mc-draws/20261222-100752-bdaf73c/`; its
+[corrected record](records/20261222-101211-4004b412.md) withdraws the
+production-yield inference that the runner's N>=100 record preamble still
+emits. Exercised on the route: the budget stop, exit 3, no record from the
+incomplete chunk, the scratch round trip through collection and re-staging,
+and a resume that neither dropped nor repeated a deck. Not exercised there:
+a refused incompatible resume and an interrupted checkpoint write, which
+stay covered by `TestOffsetResumableCampaign`. The remaining three `_mm`
+corners (`ss_mm`, `sf_mm`, `fs_mm`) have no ruling and remain at N=16.
 
 ### `power`: supply energy and average power (issue #134)
 
