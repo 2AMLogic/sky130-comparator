@@ -11,6 +11,11 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ### 2026-12-22
 
+- **PR #586**: refactor: read power-batch graded corners from the shared grid
+- **PR #585**: docs(sim): record the N=200 post-layout offset at ff_mm
+- **PR #580**: sim: record the N=200 post-layout offset at tt_mm through the resumable runner
+- **Issue #583** (closed): Remove the duplicate graded-corner list from the power batch runner
+- **Issue #154** (closed): Measure larger-sample post-layout offset with resumable serial campaigns
 - **PR #581**: chore(loom): resync installed Loom to v0.20.164
 
 ### 2026-12-21
