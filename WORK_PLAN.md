@@ -3,7 +3,7 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-19T18:58:44Z (snapshot; compare against live labels)_
+_Generated: 2026-12-22T08:23:42Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -58,7 +58,7 @@ _None._
 Issues carrying `loom:curated`.
 
 - **#3**: Track the gap to T1 sim-validated / bronze (klayout-tools design-evidence ladder) *(curated)* *(held)*
-- **#154**: Measure larger-sample post-layout offset with resumable serial campaigns *(curated)* *(held)*
+- **#154**: Measure larger-sample post-layout offset with resumable serial campaigns *(curated)*
 - **#280**: Attestation envelopes still go stale via merge-order races: nothing requires a PR's base to be current before merge *(curated)* *(held)*
 - **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006 *(curated)*
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch *(curated)*
@@ -84,7 +84,7 @@ _None._
 | Important | 0 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
-| Held, no other bucket | 7 |
+| Held, no other bucket | 5 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 7 |

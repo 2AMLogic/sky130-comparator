@@ -2,6 +2,18 @@
 
 Sections moved byte-for-byte from [WORK_LOG.md](../WORK_LOG.md) by `loom-daemon work-docs archive`.
 
+### 2026-10-20
+
+- **PR #180**: feat: re-pin open_pdks to f6eeac7 via ciel, verify PDK revision from SOURCES
+- **Issue #178** (closed): Re-pin open_pdks to f6eeac7 with ciel; verify PDK revision in search (177 part 1)
+
+### 2026-10-17
+
+- **PR #193**: docs: align layout-envelope docstring with single-path GDS binding
+- **Issue #191** (closed): layout-envelope.py module docstring still describes a provenance.input.paths set
+- **PR #190**: feat: cite T1 item 2 with an artifact-anchored envelope; add item 1/9/10 inventories
+- **Issue #186** (closed): Cite T1 items 1, 2, 9 and 10 with artifact-anchored evidence
+
 ### 2026-10-14
 
 - **PR #174**: feat(sim): supplemental reverse-polarity regeneration ladder (#170)
