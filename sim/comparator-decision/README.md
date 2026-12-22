@@ -920,8 +920,22 @@ SIM_NGSPICE_TIMEOUT_S=900 python3 sim/comparator-decision/run.py offset \
     --resume-dir <scratch>/offset-tt-27 --chunk-seconds 2700 --record
 ```
 
-The N=200 extracted-DUT measurements themselves are tracked separately; this
-subsection documents only the runner.
+**Measured on the route (2026-12-21, first corner).** The operator ruling on
+#154 authorized `tt_mm`/27 °C only. That campaign's 404 decks ran as ONE
+`repo-script` chunk on the `sim` profile (`run-batch.sh`, `--chunk-seconds
+2700`) and exited 0: 1098 s of job wall time on one `m7i.4xlarge` Spot
+instance, about 2.7 s per deck, well inside the chunk budget. The ~35–285 s
+per-deck spread the chunk-budgeting guidance quotes was measured on loaded
+dispatch workers and did not apply to the batch instance, so the budget
+stopped nothing and no resume was exercised on the real route (only
+hermetically, by `TestOffsetResumableCampaign`). The record is
+[`records/20261221-151613-2559549.md`](records/20261221-151613-2559549.md),
+with its 404 raw logs under `mc-draws/20261221-151613-2559549/`. Its
+[corrected record](records/20261222-082236-c0e772d3.md) clarifies the scope of the
+standard-deviation interval and withdraws the production-yield inference.
+The campaign scratch is not committed: a completed campaign's evidence is
+its record, and re-invoking the identical command against a complete
+scratch directory re-runs nothing. The other corners await their own ruling.
 
 ### `power`: supply energy and average power (issue #134)
 
