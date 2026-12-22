@@ -239,7 +239,7 @@ above. The other four `_mm` corners await their own ruling.
 
 | Corner | Gain | Mean | Post-layout σ | 95 % CI on σ (Wald) | 3σ [same CI] | Negative-control mean / stdev | Record |
 |---|---|---|---|---|---|---|---|
-| `tt_mm`/27 °C | 35.9676 V/V | 0.4731 mV | 2.2166 mV | [1.9988, 2.4344] mV | 6.6498 mV [5.9965, 7.3031] mV | 0.6539 mV / 0 exactly | `sim/comparator-decision/records/20261221-151613-2559549.md` |
+| `tt_mm`/27 °C | 35.9676 V/V | 0.4731 mV | 2.2166 mV | [1.9988, 2.4344] mV | 6.6498 mV [5.9965, 7.3031] mV | 0.6539 mV / 0 exactly | `sim/comparator-decision/records/20261222-082236-c0e772d3.md` |
 
 N=200 draws use seeds 1–200. The negative control repeats them at the plain
 `tt` corner and gave one identical pick-off value on all 200.
@@ -248,18 +248,25 @@ N=200 draws use seeds 1–200. The negative control repeats them at the plain
 population stdev (N divisor): s × (1 ± 1.96/√(2(N−1))). It assumes the draws
 are independent and Gaussian, that the normal approximation to the sampling
 distribution of s holds at N=200, and that the calibration gain is exact.
-The draws' sample skewness is 0.03 and their excess kurtosis −0.34, each
-within about one standard error of the Gaussian values at this N. The
+The committed ngspice logs identify the seeds and completed decks, but
+contain no per-draw pick-off voltages to verify the distribution shape. The
 interval describes sampling uncertainty for one seed schedule at one PVT
-point. It is not a yield or corner-ranking statement.
+point. The [append-only correction](comparator-decision/records/20261222-082236-c0e772d3.md)
+withdraws the original record's production-yield inference. The campaign
+supplies neither a production-yield pass criterion nor a confidence bound
+on a pass fraction, and the single PVT point cannot rank corners.
 
-**Against the N=16 post-layout anchor.** `20261122-123618-a22c816.md` used
-seeds 1–16 of this schedule on the same netlist with the same gain, and the
-first 16 draws here reproduce its figures (σ 2.4932 mV, mean 0.1430 mV), so
-the pair is like-for-like. The N=16 estimate is 12.5 % above the N=200
-estimate, inside the N=16 relative standard error of about 18.3 %, and just
-above the N=200 interval's upper limit (2.4344 mV). The larger sample lowers
-the relative standard error to 5.0 % and moves 3σ from 7.4795 to 6.6498 mV.
+**Against the N=16 post-layout anchor.** The earlier
+`20261122-123618-a22c816.md` record reports σ = 2.4932 mV and mean =
+0.1430 mV for seeds 1–16. Both records identify the same DUT snapshot hash,
+PDK, simulator, pick-off method and fitted gain. The common seed schedule
+supports a like-for-like comparison of the recorded aggregates. The
+committed logs omit pick-off voltages, so exact reproduction of the first
+16 draws within the N=200 run remains unverified. The N=16 estimate is
+12.5 % above the N=200 estimate, inside the N=16 relative standard error
+of about 18.3 %, and just above the N=200 interval's upper limit (2.4344 mV).
+The larger sample lowers the relative standard error to 5.0 % and moves
+3σ from 7.4795 to 6.6498 mV.
 
 **Against the schematic N=200 record.** `20261121-082755-4d73da9.md` gives
 2.3197 mV [2.0918, 2.5476] at `tt_mm` with the same pick-off time, fit and
@@ -1076,7 +1083,8 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json` | 1 | `klt yield` over the N=200 post-layout offset campaign at `ff_mm`/27 °C, referred to the input with the `ff` slope |
 | `sim/comparator-decision/records/20261214-072500-ea548ea3.md` | 1 | N=200 post-layout offset at `ff_mm`/27 °C, both controls, `ff` calibration and χ² confidence limits |
 | `sim/comparator-decision/records/20261214-061708-d59849e7.md` | 1 | N=200 post-layout offset at `tt_mm`/27 °C, both controls, calibration and χ² confidence limits |
-| `sim/comparator-decision/records/20261221-151613-2559549.md` | 1 | `offset` N=200 `tt_mm`/27 °C, post-layout through the resumable pick-off runner (#154) — through-zero gain, Wald interval on σ, same-seed negative control |
+| `sim/comparator-decision/records/20261221-151613-2559549.md` | 1 | Original `offset` N=200 `tt_mm`/27 °C post-layout record (#154), superseded by the statistical clarification below |
+| `sim/comparator-decision/records/20261222-082236-c0e772d3.md` | 1 | Reissued N=200 `tt_mm`/27 °C post-layout record — through-zero gain, Wald interval on σ, same-seed negative control, production-yield inference withdrawn |
 | `sim/comparator-decision/records/20261002-000502-e2b808c.md` | 1 | Superseded `offset-bisect` at schematic `tt`/27 °C, midpoint −0.0391 mV |
 | `sim/comparator-decision/records/20261121-080004-4d73da9.md` | 1 | `offset-bisect` `tt`/27 °C, schematic — decision flip +0.0391 mV (the DR-007 / #66 counterfactual) |
 | `sim/comparator-decision/records/20261121-080454-4d73da9.md` | 1 | `offset-bisect` `ss`/−40 °C, schematic — no single flip; non-decision band [−0.8203, +0.8203] mV |

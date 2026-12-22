@@ -930,10 +930,12 @@ dispatch workers and did not apply to the batch instance, so the budget
 stopped nothing and no resume was exercised on the real route (only
 hermetically, by `TestOffsetResumableCampaign`). The record is
 [`records/20261221-151613-2559549.md`](records/20261221-151613-2559549.md),
-with its 404 raw logs under `mc-draws/20261221-151613-2559549/`. The campaign
-scratch is not committed: a completed campaign's evidence is its record, and
-re-invoking the identical command against a complete scratch directory
-re-runs nothing. The other corners await their own ruling.
+with its 404 raw logs under `mc-draws/20261221-151613-2559549/`. Its
+[corrected record](records/20261222-082236-c0e772d3.md) clarifies the scope of the
+standard-deviation interval and withdraws the production-yield inference.
+The campaign scratch is not committed: a completed campaign's evidence is
+its record, and re-invoking the identical command against a complete
+scratch directory re-runs nothing. The other corners await their own ruling.
 
 ### `power`: supply energy and average power (issue #134)
 
