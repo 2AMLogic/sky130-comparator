@@ -9,6 +9,10 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-23
+
+- **PR #584**: Bump Repo Skills 0.29.20 -> 0.29.29
+
 ### 2026-12-22
 
 - **PR #588**: chore(loom): resync installed Loom to v0.20.165
@@ -429,9 +433,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #205**: build: re-measure LVS/ERC/extraction envelopes under klt 0.8.0
 - **Issue #204** (closed): Bump klayout-tools pin 0.7.0 → 0.8.0
 - **PR #201**: feat: attest T1 item 10 with klt 0.8.0 and gate it in CI
-
-### 2026-10-23
-
-- **PR #199**: feat(sim): store new run evidence in the artifact store, commit only manifest + record
-- **Issue #198** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
 
