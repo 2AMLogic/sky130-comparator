@@ -3,7 +3,7 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-23T21:04:11Z (snapshot; compare against live labels)_
+_Generated: 2026-12-24T13:01:10Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -69,6 +69,7 @@ Issues carrying `loom:curated`.
 - **#375**: Remove run.py compatibility re-exports in comparator-decision (test-only shim from #224) *(hermit)* *(held)*
 - **#475**: Remove dead run_klt_yield() in sim/harness/evidence.py (#188 shipped T1 item 6 via klt-t1/yield/ without it) *(hermit)* *(held)*
 - **#551**: Remove the three stale 'target-spec … (top-level README, DRAFT)' clauses #246 missed: both harness tb.json claims and the sim/pdk.json note *(hermit)* *(held)*
+- **#592**: Drop the harness-selftest job's standalone item-9 re-check: sim/selftest.sh --require-pdk already runs it in the same job *(hermit)* *(held)*
 
 ## Epics
 
@@ -87,6 +88,6 @@ _None._
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 6 |
-| Architect / Hermit proposals | 3 |
+| Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
