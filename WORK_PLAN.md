@@ -3,12 +3,12 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-25T04:00:54Z (snapshot; compare against live labels)_
+_Generated: 2026-12-25T16:01:36Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-_None._
+- **#517**: feat(sim): read the extracted offset records at the zero-overdrive gain; propose DR-014 *(held: champion ratification hold)*
 
 ## Very Important
 
@@ -40,18 +40,19 @@ Issues currently being built (`loom:building`).
 
 - **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch
+- **#592**: Drop the harness-selftest job's standalone item-9 re-check: sim/selftest.sh --require-pdk already runs it in the same job
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-_None._
+- **#598**: ci: drop harness-selftest's duplicate item-9 re-check
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-_None._
+- **#517**: feat(sim): read the extracted offset records at the zero-overdrive gain; propose DR-014 — closes #504 *(held: champion ratification hold)*
 
 ## Proposed
 
@@ -63,6 +64,7 @@ Issues carrying `loom:curated`.
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch *(curated)*
 - **#509**: Decide DR-013 target basis and disposition of the three AC noise stretch failures *(curated)* *(held)*
 - **#510**: Quantify input-referred reset and regenerative PMOS noise at the seven graded corners *(curated)* *(held)*
+- **#592**: Drop the harness-selftest job's standalone item-9 re-check: sim/selftest.sh --require-pdk already runs it in the same job *(curated)*
 - **#594**: Bump the klt pin from 0.8.0 to a 0.10.x release and regenerate the layout and signoff evidence *(curated)* *(held)*
 - **#595**: Re-extract the supply nets with a resistance network and re-measure post-layout power *(curated)* *(held)*
 - **#596**: Commit per-draw transient-noise samples and correct the item 6 gap that waits on a closed upstream issue *(curated)* *(held)*
@@ -72,7 +74,7 @@ Issues carrying `loom:curated`.
 - **#375**: Remove run.py compatibility re-exports in comparator-decision (test-only shim from #224) *(hermit)* *(held)*
 - **#475**: Remove dead run_klt_yield() in sim/harness/evidence.py (#188 shipped T1 item 6 via klt-t1/yield/ without it) *(hermit)* *(held)*
 - **#551**: Remove the three stale 'target-spec … (top-level README, DRAFT)' clauses #246 missed: both harness tb.json claims and the sim/pdk.json note *(hermit)* *(held)*
-- **#592**: Drop the harness-selftest job's standalone item-9 re-check: sim/selftest.sh --require-pdk already runs it in the same job *(hermit)* *(held)*
+- **#592**: Drop the harness-selftest job's standalone item-9 re-check: sim/selftest.sh --require-pdk already runs it in the same job *(hermit)*
 
 ## Epics
 
@@ -82,15 +84,15 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 0 |
+| Operator merge-risk holds | 1 |
 | Very important | 0 |
 | Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 2 |
+| In Progress (`loom:building`) | 3 |
 | Held, no other bucket | 5 |
-| PRs awaiting review | 0 |
-| Approved PRs awaiting merge | 0 |
-| Curated | 9 |
+| PRs awaiting review | 1 |
+| Approved PRs awaiting merge | 1 |
+| Curated | 10 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
