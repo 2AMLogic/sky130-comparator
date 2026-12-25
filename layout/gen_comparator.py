@@ -2,9 +2,9 @@
 """layout/gen_comparator.py -- generate the comparator's GDS layout (issue #44).
 
 The single reviewable source for ``layout/comparator.gds``: it generates
-every device block with ``klt gen`` (klayout-tools 0.8.0 on the klayout
-0.30.12 engine, pinned the same way as ``docs/environment-setup.md`` and
-``.github/workflows/t1-signoff.yml``),
+every device block with ``klt gen`` (klayout-tools ``KLT_VERSION`` on the
+klayout ``KLAYOUT_VERSION`` engine, pinned the same way as
+``docs/environment-setup.md`` and ``.github/workflows/t1-signoff.yml``),
 places and routes them with a deterministic router this repo controls, and
 verifies the composition (per-block DRC, composed DRC, ``klt extract``
 device count).  Running it writes scratch under ``layout/_gen/``
@@ -176,8 +176,8 @@ PDK_ROOT_DEFAULT = "~/.ciel"  # default_pdk_root in sim/pdk.json
 #     them (and this composite's rendering, byte for byte, in its selftest).
 # Bump ONLY here (plus docs/environment-setup.md and the regenerated
 # artifacts, re-committed in the same change) -- never per site.
-KLT_VERSION = "0.8.0"
-KLAYOUT_VERSION = "0.30.12"
+KLT_VERSION = "0.10.10"
+KLAYOUT_VERSION = "0.30.14"
 #: Composite provenance string stamped into the committed evidence
 #: (the ERC / device-count / LVS coverage reports). Derived, not restated,
 #: so the numbers above cannot disagree with the string the artifacts carry.
@@ -437,6 +437,18 @@ BLOCK_X = {
 #: tops out below it) -- VDD straps its two B ends, OUTP1/OUTN1 reach its
 #: two A ends.  rclks sits on the axis at the right edge.
 RLOAD_ORIGIN = {"x": 5.50, "y": 65.00}
+
+#: The load-resistor strip width (um) the x tables below were laid out
+#: against, and the column they place relative to it.  ``klt gen
+#: res_array`` owns the strip's width: 0.10.10 lengthened every end contact
+#: by 0.885um along the body axis (the PDK's licon.1c + li.5
+#: precision-resistor contact-extension rule), which grew the folded strip
+#: 3.54um into the absorb block and shorted OUTP1/OUTN1/VDD to the
+#: absorber caps' diffusion (issue #594).  :func:`build` therefore measures
+#: the strip klt actually drew and slides every block and met2 trunk at or
+#: right of ``BLOCK_X["absorb"]`` by the difference, so the channel widens
+#: instead of the strip landing on its neighbour.
+RLOAD_LAYOUT_WIDTH_UM = 23.28
 
 #: Per-net met2 trunk x positions (um).  Sorted across all nets these are
 #: >= 0.5um apart (asserted at build time), clearing m2.2 (0.14) for a
@@ -765,8 +777,21 @@ class Router:
 
 def build(reports: dict[str, dict]):
     """Floorplan + route.  Returns (draw params, compose request, summary)."""
+    # -- the absorb column follows the MEASURED load-resistor strip (issue
+    # #594): every block and met2 trunk at or right of BLOCK_X["absorb"]
+    # slides right by however much klt gen drew the strip wider than the
+    # width the x tables were laid out against. --
+    strip = reports["rload"]["bbox_um"]
+    slide = round((strip["x1"] - strip["x0"]) - RLOAD_LAYOUT_WIDTH_UM, 3)
+    column_x = BLOCK_X["absorb"]
+    block_x = {block: x + slide if x >= column_x else x
+               for block, x in BLOCK_X.items()}
+    trunks_x = {net: tuple(round(x + slide, 3) if x >= column_x else x
+                          for x in xs)
+               for net, xs in TRUNK_X.items()}
+
     # -- trunk spacing invariant (re-derived, never trusted from the table) --
-    all_trunks = sorted((x, net) for net, xs in TRUNK_X.items() for x in xs)
+    all_trunks = sorted((x, net) for net, xs in trunks_x.items() for x in xs)
     for (xa, na), (xb, nb) in zip(all_trunks, all_trunks[1:]):
         if xb - xa < 0.5 - 1e-9:
             raise RouteError(
@@ -779,7 +804,7 @@ def build(reports: dict[str, dict]):
         if block_id == "rload":
             dx, dy = RLOAD_ORIGIN["x"], RLOAD_ORIGIN["y"]
         else:
-            dx = BLOCK_X[block_id]
+            dx = block_x[block_id]
             dy = Y_AXIS - anchor_y(block_id, generator, reports[block_id])
         origins[block_id] = {"x": dx, "y": dy}
         for port_name, info in load_ports(reports[block_id]).items():
@@ -804,7 +829,7 @@ def build(reports: dict[str, dict]):
 
     tracks: dict[tuple[str, str], float] = {}
     for net in ROUTE_ORDER:
-        trunks = TRUNK_X[net]
+        trunks = trunks_x[net]
         keyed_pins: list[tuple[tuple[str, str] | None, Pin]] = [
             (key, pins[key]) for key in NET_PINS[net]
         ]
@@ -1232,14 +1257,14 @@ def selftest() -> int:
             if ambiguous:
                 pdk["ambiguous_sources"] = ["search root: ~/.volare"]
             report = {"provenance": {"klt_version": klt_version,
-                                     "klayout_version": "0.30.12",
+                                     "klayout_version": KLAYOUT_VERSION,
                                      "pdk": pdk}}
             return json.dumps(report, indent=2) + "\n"
 
         (committed / "compose-report.json").write_text(
-            compose_fixture("0.8.0", ambiguous=True))
+            compose_fixture(KLT_VERSION, ambiguous=True))
         (fresh / "compose-report.json").write_text(
-            compose_fixture("0.8.0", ambiguous=False))
+            compose_fixture(KLT_VERSION, ambiguous=False))
         compose_pair = ("layout/compose-report.json",
                         committed / "compose-report.json",
                         fresh / "compose-report.json")
@@ -1255,7 +1280,7 @@ def selftest() -> int:
              f"get -- the normalizer is what bites (failed={failed})",
              failed == ["layout/compose-report.json"]))
         (fresh / "compose-report.json").write_text(
-            compose_fixture("0.8.0", ambiguous=False,
+            compose_fixture(KLT_VERSION, ambiguous=False,
                             source="PDK_ROOT environment variable"))
         passed, failed = compare_evidence(
             [compose_pair + (compose_canonical_bytes,)])
@@ -1265,7 +1290,7 @@ def selftest() -> int:
              f"(failed={failed})",
              passed == ["layout/compose-report.json"]))
         (committed / "compose-report.json").write_text(
-            compose_fixture("0.8.0", ambiguous=False,
+            compose_fixture(KLT_VERSION, ambiguous=False,
                             source="search root: ~/.ciel"))
         passed, failed = compare_evidence([compose_pair])
         case_results.append(
@@ -1273,9 +1298,9 @@ def selftest() -> int:
              f"without the normalizer (failed={failed})",
              failed == ["layout/compose-report.json"]))
         (committed / "compose-report.json").write_text(
-            compose_fixture("0.8.0", ambiguous=True))
+            compose_fixture(KLT_VERSION, ambiguous=True))
         (fresh / "compose-report.json").write_text(
-            compose_fixture("0.8.0", ambiguous=False,
+            compose_fixture(KLT_VERSION, ambiguous=False,
                             source="PDK_ROOT environment variable",
                             pdk_version="open_pdks 0000000000000000000000000000000000000000"))
         passed, failed = compare_evidence(
@@ -1285,7 +1310,7 @@ def selftest() -> int:
              f"ambiguous_sources normalization (failed={failed})",
              failed == ["layout/compose-report.json"]))
         (fresh / "compose-report.json").write_text(
-            compose_fixture("0.9.9", ambiguous=False))
+            compose_fixture("9.9.9", ambiguous=False))
         passed, failed = compare_evidence(
             [compose_pair + (compose_canonical_bytes,)])
         case_results.append(
@@ -1295,8 +1320,8 @@ def selftest() -> int:
         off_pin = compose_pin_error(fresh / "compose-report.json")
         case_results.append(
             (f"compose_pin_error names the off-pin pair (got {off_pin!r})",
-             off_pin is not None and "0.9.9" in off_pin
-             and "0.8.0" in off_pin))
+             off_pin is not None and "9.9.9" in off_pin
+             and KLT_VERSION in off_pin))
     return report_cases(case_results)
 
 

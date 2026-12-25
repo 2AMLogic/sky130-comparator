@@ -47,19 +47,48 @@
         "exit_status": 0,
         "passed": true
       }
-    ]
+    ],
+    "description": "T1 item 1 (design sources): the xschem schematic and the SPICE fragment design/netlist.sh derives from it. The freshness check regenerates the fragment and diffs it (needs xschem + the pinned PDK, see docs/environment-setup.md). The schematic uses only PDK primitives, so there are no project symbol files."
   },
   "provenance": {
-    "klt_version": "0.8.0",
-    "klayout_version": null,
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {
-      "path": {
-        "path": "attest/item1.json",
-        "scope": "repo"
-      },
-      "content_hash": "sha256:5802a00123fbedad916d97ac3ee73fab287837321783aea07edce4d06d2c8699"
+      "paths": [
+        {
+          "path": {
+            "path": "attest/item1.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:5802a00123fbedad916d97ac3ee73fab287837321783aea07edce4d06d2c8699"
+        },
+        {
+          "path": {
+            "path": "design/comparator.sch",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:bbcf7430218b6a6999f2b4a654978a59859f5815951d18820b81bf37ae76a69b"
+        },
+        {
+          "path": {
+            "path": "design/netlist.sh",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:fd259a8fdb26d052800d66118471df2385006c643c5b9619a59f01e8b695aa50"
+        },
+        {
+          "path": {
+            "path": "sim/comparator-decision/testbench/comparator_core.spice",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:e83be11dee6279b1a97a81c7cc27764147f15dabbac7f13df5134b75ad835ab4"
+        }
+      ],
+      "content_hash": "sha256:3652ea130e77af71bb50531cf677b8c145fcdfa85deaf6d6b4d2a1b4a6be08fd"
     }
   }
 }

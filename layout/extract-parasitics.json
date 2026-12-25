@@ -1,12 +1,12 @@
 {
-  "schema_version": 4,
+  "schema_version": 8,
   "file": "layout/comparator.gds",
   "deck": "sky130",
   "top": "gen_compose_0",
   "dbu_um": 0.001,
   "netlist_path": "layout/comparator.extract.spice",
-  "netlist_sha256": "268a49090ae341efc4a0ae8692876ef702092072e766bb936a701a09841497f1",
-  "netlist_normalized_sha256": "d612c090daba50f8238570f03722d9720b878f518376da9eaacd4cdbbc6a3066",
+  "netlist_sha256": "0f9c2bcee939d4d7617d0190d69eb039be5939b268f88d9eee2c6cc43b3e1cdb",
+  "netlist_normalized_sha256": "325fee702c3da23788408c10c0b2f0c9275db244ab1dc11d93387ae3f6023969",
   "status": "extracted",
   "device_count": 18,
   "net_count": 12,
@@ -69,7 +69,7 @@
       "nets": {
         "s": "\\$7",
         "g": "VINN",
-        "d": "\\$5",
+        "d": "\\$4",
         "b": "GND"
       },
       "params": {
@@ -86,7 +86,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair",
+          "cell": "INPAIR__core",
           "array_index": null
         }
       ]
@@ -96,7 +96,7 @@
       "class": "nfet",
       "nets": {
         "s": "GND",
-        "g": "\\$3",
+        "g": "\\$2",
         "d": "GND",
         "b": "GND"
       },
@@ -114,7 +114,7 @@
           "array_index": null
         },
         {
-          "cell": "mos_array$2",
+          "cell": "CLKCAP__core",
           "array_index": null
         }
       ]
@@ -124,7 +124,7 @@
       "class": "nfet",
       "nets": {
         "s": "GND",
-        "g": "\\$5",
+        "g": "\\$4",
         "d": "GND",
         "b": "GND"
       },
@@ -142,7 +142,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair$4",
+          "cell": "ABSORB__core",
           "array_index": null
         }
       ]
@@ -170,7 +170,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair$2",
+          "cell": "LATP__core",
           "array_index": null
         }
       ]
@@ -180,7 +180,7 @@
       "class": "pfet",
       "nets": {
         "s": "VDD",
-        "g": "\\$3",
+        "g": "\\$2",
         "d": "OUTP",
         "b": "VDD"
       },
@@ -198,7 +198,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair$3",
+          "cell": "RST__core",
           "array_index": null
         }
       ]
@@ -208,7 +208,7 @@
       "class": "pfet",
       "nets": {
         "s": "VDD",
-        "g": "\\$3",
+        "g": "\\$2",
         "d": "OUTN",
         "b": "VDD"
       },
@@ -226,7 +226,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair$3",
+          "cell": "RST__core",
           "array_index": null
         }
       ]
@@ -254,7 +254,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair$2",
+          "cell": "LATP__core",
           "array_index": null
         }
       ]
@@ -263,7 +263,7 @@
       "name": "$16",
       "class": "res_high_po",
       "nets": {
-        "a": "\\$3",
+        "a": "\\$2",
         "b": "CLK",
         "w": "GND"
       },
@@ -280,7 +280,7 @@
           "array_index": null
         },
         {
-          "cell": "res_array$1",
+          "cell": "RCLKS__core",
           "array_index": null
         }
       ]
@@ -289,7 +289,7 @@
       "name": "$17",
       "class": "res_high_po",
       "nets": {
-        "a": "\\$5",
+        "a": "\\$4",
         "b": "VDD",
         "w": "GND"
       },
@@ -306,7 +306,7 @@
           "array_index": null
         },
         {
-          "cell": "res_array",
+          "cell": "RLOAD__core",
           "array_index": null
         }
       ]
@@ -332,7 +332,7 @@
           "array_index": null
         },
         {
-          "cell": "res_array",
+          "cell": "RLOAD__core",
           "array_index": null
         }
       ]
@@ -360,7 +360,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair",
+          "cell": "INPAIR__core",
           "array_index": null
         }
       ]
@@ -388,7 +388,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair$1",
+          "cell": "STN__core",
           "array_index": null
         }
       ]
@@ -416,7 +416,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair$4",
+          "cell": "ABSORB__core",
           "array_index": null
         }
       ]
@@ -444,7 +444,7 @@
           "array_index": null
         },
         {
-          "cell": "mos_array",
+          "cell": "PTAIL__core",
           "array_index": null
         }
       ]
@@ -454,7 +454,7 @@
       "class": "nfet",
       "nets": {
         "s": "GND",
-        "g": "\\$3",
+        "g": "\\$2",
         "d": "\\$6",
         "b": "GND"
       },
@@ -472,7 +472,7 @@
           "array_index": null
         },
         {
-          "cell": "mos_array$1",
+          "cell": "TAIL2__core",
           "array_index": null
         }
       ]
@@ -500,7 +500,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair",
+          "cell": "INPAIR__core",
           "array_index": null
         }
       ]
@@ -511,7 +511,7 @@
       "nets": {
         "s": "\\$7",
         "g": "VINN",
-        "d": "\\$5",
+        "d": "\\$4",
         "b": "GND"
       },
       "params": {
@@ -528,7 +528,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair",
+          "cell": "INPAIR__core",
           "array_index": null
         }
       ]
@@ -538,7 +538,7 @@
       "class": "nfet",
       "nets": {
         "s": "\\$6",
-        "g": "\\$5",
+        "g": "\\$4",
         "d": "OUTN",
         "b": "GND"
       },
@@ -556,7 +556,7 @@
           "array_index": null
         },
         {
-          "cell": "diff_pair$1",
+          "cell": "STN__core",
           "array_index": null
         }
       ]
@@ -567,12 +567,13 @@
       "name": "CLK",
       "pin": true,
       "device_count": 1,
+      "structural_id": null,
       "net_id": 10,
       "pin_index": 0,
       "label_positions_um": [
         {
           "text": "CLK",
-          "x_um": 37.9,
+          "x_um": 41.44,
           "y_um": 43.5
         }
       ]
@@ -581,6 +582,7 @@
       "name": "GND",
       "pin": true,
       "device_count": 22,
+      "structural_id": null,
       "net_id": 13,
       "pin_index": 1,
       "label_positions_um": [
@@ -595,7 +597,8 @@
       "name": "OUTN",
       "pin": true,
       "device_count": 4,
-      "net_id": 2,
+      "structural_id": null,
+      "net_id": 12,
       "pin_index": 2,
       "label_positions_um": [
         {
@@ -609,7 +612,8 @@
       "name": "OUTP",
       "pin": true,
       "device_count": 4,
-      "net_id": 4,
+      "structural_id": null,
+      "net_id": 3,
       "pin_index": 3,
       "label_positions_um": [
         {
@@ -623,6 +627,7 @@
       "name": "VDD",
       "pin": true,
       "device_count": 11,
+      "structural_id": null,
       "net_id": 11,
       "pin_index": 4,
       "label_positions_um": [
@@ -637,6 +642,7 @@
       "name": "VINN",
       "pin": true,
       "device_count": 2,
+      "structural_id": null,
       "net_id": 8,
       "pin_index": 5,
       "label_positions_um": [
@@ -651,7 +657,8 @@
       "name": "VINP",
       "pin": true,
       "device_count": 2,
-      "net_id": 12,
+      "structural_id": null,
+      "net_id": 5,
       "pin_index": 6,
       "label_positions_um": [
         {
@@ -662,18 +669,20 @@
       ]
     },
     {
-      "name": "\\$3",
+      "name": "\\$2",
       "pin": false,
       "device_count": 5,
-      "net_id": 3,
+      "structural_id": "$anon<$10.g,$13.g,$14.g,$16.a,$6.g>",
+      "net_id": 2,
       "pin_index": null,
       "label_positions_um": []
     },
     {
-      "name": "\\$5",
+      "name": "\\$4",
       "pin": false,
       "device_count": 5,
-      "net_id": 5,
+      "structural_id": "$anon<$1.d,$11.g,$17.a,$8.d,$9.g>",
+      "net_id": 4,
       "pin_index": null,
       "label_positions_um": []
     },
@@ -681,6 +690,7 @@
       "name": "\\$6",
       "pin": false,
       "device_count": 3,
+      "structural_id": "$anon<$3.s,$6.d,$9.s>",
       "net_id": 6,
       "pin_index": null,
       "label_positions_um": []
@@ -689,6 +699,7 @@
       "name": "\\$7",
       "pin": false,
       "device_count": 5,
+      "structural_id": "$anon<$1.s,$2.s,$5.d,$7.s,$8.s>",
       "net_id": 7,
       "pin_index": null,
       "label_positions_um": []
@@ -697,6 +708,7 @@
       "name": "\\$9",
       "pin": false,
       "device_count": 5,
+      "structural_id": "$anon<$18.b,$2.d,$3.g,$4.g,$7.d>",
       "net_id": 9,
       "pin_index": null,
       "label_positions_um": []
@@ -705,7 +717,14 @@
   "warnings": [
     "promoted 7 net(s) to top-level pins from label(s) found only below the top cell (inside instanced sub-cells): CLK, GND, OUTN, OUTP, VDD, VINN, VINP -- these are internal nodes once instanced; pass top_cell_pins_only (--top-cell-pins) to keep them internal (issue #291)",
     "deck 'sky130' declares MOS flavour 'hvi' scoped by marker layer 75/20, but that layer has no shapes in the layout; every MOS device binds to the deck's default flavour",
-    "1 layer (95/20) carrying 18 shapes is outside 'sky130' deck's connectivity graph -- this geometry is invisible to extraction, so a net routed only through it extracts as multiple disconnected nets instead of one, which will silently mismatch a downstream `klt lvs` reference netlist -- see ignored_layers[] for the full per-layer shape counts. See docs/cli/extract.md's 'ignored_layers' field documentation."
+    "deck 'sky130' declares MOS flavour 'lvt' scoped by marker layer 125/44, but that layer has no shapes in the layout; every MOS device binds to the deck's default flavour",
+    "1 layer (95/20) carrying 18 shapes is outside 'sky130' deck's connectivity graph -- this geometry is invisible to extraction, so a net routed only through it extracts as multiple disconnected nets instead of one, which will silently mismatch a downstream `klt lvs` reference netlist -- see ignored_layers[] for the full per-layer shape counts. See docs/cli/extract.md's 'ignored_layers' field documentation.",
+    "--parasitics star leg resistances on net '\\\\$4' differ 1.74x across terminals matched by layout geometry (device model nfet, W=6.5 um, L=0.5 um, terminal D; the extractor has no schematic at this stage): $1.D 129.165 ohm, $8.D 74.2794 ohm. The spread is a lumped-star modelling artifact of the per-terminal position weights, not a property of the routed current path -- cross-check with --distributed-rc --critical-net '\\\\$4'. See docs/cli/extract.md's 'Leg-resistance spread across matched devices' section.",
+    "--parasitics star leg resistances on net 'GND' differ 1.82x across terminals matched by layout geometry (device model nfet, W=8.0 um, L=0.5 um, terminal B; the extractor has no schematic at this stage): $3.B 208.7983 ohm, $6.B 114.5508 ohm, $9.B 182.4926 ohm. The spread is a lumped-star modelling artifact of the per-terminal position weights, not a property of the routed current path -- cross-check with --distributed-rc --critical-net 'GND'. See docs/cli/extract.md's 'Leg-resistance spread across matched devices' section.",
+    "--parasitics star leg resistances on net 'VDD' differ 2.61x across terminals matched by layout geometry (device model pfet, W=16.0 um, L=0.5 um, terminal S; the extractor has no schematic at this stage): $12.S 230.4191 ohm, $15.S 88.3708 ohm. The spread is a lumped-star modelling artifact of the per-terminal position weights, not a property of the routed current path -- cross-check with --distributed-rc --critical-net 'VDD'. See docs/cli/extract.md's 'Leg-resistance spread across matched devices' section.",
+    "--parasitics star leg resistances on net 'VDD' differ 2.61x across terminals matched by layout geometry (device model pfet, W=16.0 um, L=0.5 um, terminal B; the extractor has no schematic at this stage): $12.B 230.4191 ohm, $15.B 88.3708 ohm. The spread is a lumped-star modelling artifact of the per-terminal position weights, not a property of the routed current path -- cross-check with --distributed-rc --critical-net 'VDD'. See docs/cli/extract.md's 'Leg-resistance spread across matched devices' section.",
+    "--parasitics star leg resistances on net 'VDD' differ 2.27x across terminals matched by layout geometry (device model pfet, W=8.0 um, L=0.5 um, terminal S; the extractor has no schematic at this stage): $13.S 174.6891 ohm, $14.S 76.8775 ohm. The spread is a lumped-star modelling artifact of the per-terminal position weights, not a property of the routed current path -- cross-check with --distributed-rc --critical-net 'VDD'. See docs/cli/extract.md's 'Leg-resistance spread across matched devices' section.",
+    "--parasitics star leg resistances on net 'VDD' differ 2.27x across terminals matched by layout geometry (device model pfet, W=8.0 um, L=0.5 um, terminal B; the extractor has no schematic at this stage): $13.B 174.6891 ohm, $14.B 76.8775 ohm. The spread is a lumped-star modelling artifact of the per-terminal position weights, not a property of the routed current path -- cross-check with --distributed-rc --critical-net 'VDD'. See docs/cli/extract.md's 'Leg-resistance spread across matched devices' section."
   ],
   "black_box_regions": [],
   "abstracted_cells": [],
@@ -718,12 +737,25 @@
       "deck": "sky130",
       "flavour": "hvi",
       "marker": "75/20"
+    },
+    {
+      "deck": "sky130",
+      "flavour": "lvt",
+      "marker": "125/44"
     }
   ],
   "unsupported_devices": [],
+  "resistor_bend_approximations": [],
   "unbiased_pmos_body_nets": [],
   "single_terminal_nets": [],
   "dead_metal": [],
+  "dead_metal_omitted": false,
+  "dead_metal_summary": {
+    "clusters": 0,
+    "shapes": 0,
+    "area_um2": 0.0,
+    "by_layer": []
+  },
   "matched_device_groups": [],
   "def_pin_promotion": null,
   "pin_renames": null,
@@ -731,6 +763,7 @@
   "declared_pins": null,
   "def_pins": null,
   "label_layers": null,
+  "device_models": null,
   "probes": [],
   "pdk": {
     "variant": "sky130A",
@@ -741,56 +774,71 @@
     "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
   },
   "provenance": {
-    "klt_version": "0.8.0",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
     "pdk": {
       "name": "sky130A",
-      "source": "PDK_ROOT environment variable",
+      "source": "search root: ~/.ciel",
       "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
-      "ambiguous_sources": [
-        "search root: ~/.volare"
-      ]
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:37Z"
+      },
+      "store_layout": "manager_family"
     },
     "deck": {
       "name": "sky130",
-      "content_hash": "sha256:ba0f97887e3d231aec8b54f1f52f2941ded0228f0234b6759712bcaca0e942e6",
-      "released": true
+      "content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
+      "released": true,
+      "options": {
+        "parasitic_corner": "nominal"
+      },
+      "options_explicit": {
+        "parasitic_corner": false
+      },
+      "options_hash": "sha256:a433e944a4ca6fd4ae89a3d0239b2c0eb35742dd4ccc3b013da947e9d8c0913d"
     },
     "input": {
-      "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c",
+      "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906",
       "role": "layout"
-    }
+    },
+    "klayout_version_mismatch": false
   },
   "parasitics": {
     "r_count": 69,
     "c_count": 12,
-    "cc_count": 23,
+    "cc_count": 21,
     "l_count": 0,
-    "total_resistance_ohm": 17814.1303,
-    "total_capacitance_ff": 123.016205,
-    "total_coupling_capacitance_ff": 0.816165,
+    "total_resistance_ohm": 17699.2495,
+    "total_capacitance_ff": 130.142351,
+    "total_coupling_capacitance_ff": 0.812883,
     "total_inductance_nh": 0.0,
     "nets": [
       {
-        "net": "\\$3",
-        "net_id": 3,
-        "resistance_ohm": 1350.5066,
-        "capacitance_ff": 10.238036,
+        "net": "\\$2",
+        "net_id": 2,
+        "spice_name": "\\$2",
+        "resistance_ohm": 1331.8461,
+        "capacitance_ff": 11.534054,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 1189.9941,
-            "capacitance_ff": 1.527087
+            "resistance_ohm": 1228.7732,
+            "capacitance_ff": 2.139401
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 123.4051,
-            "capacitance_ff": 0.542183
+            "resistance_ohm": 64.237,
+            "capacitance_ff": 0.830339
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 11.4121,
-            "capacitance_ff": 2.741402
+            "resistance_ohm": 13.1406,
+            "capacitance_ff": 3.136951
           },
           {
             "layer": "metal2",
@@ -801,38 +849,38 @@
         "resistance_ohm_top_cell": null,
         "capacitance_ff_top_cell": null,
         "inductance_nh": 0.0,
-        "hub_net": "\\$3",
+        "hub_net": "\\$2",
         "rc_model": "lumped",
         "terminals": [
           {
             "device": "$6",
             "terminal": "G",
-            "leg_net": "\\$3__t0",
-            "resistance_ohm": 357.3285
+            "leg_net": "\\$2__t0",
+            "resistance_ohm": 377.5819
           },
           {
             "device": "$10",
             "terminal": "G",
-            "leg_net": "\\$3__t1",
-            "resistance_ohm": 232.0666
+            "leg_net": "\\$2__t1",
+            "resistance_ohm": 511.0735
           },
           {
             "device": "$13",
             "terminal": "G",
-            "leg_net": "\\$3__t2",
-            "resistance_ohm": 193.2522
+            "leg_net": "\\$2__t2",
+            "resistance_ohm": 206.4521
           },
           {
             "device": "$16",
             "terminal": "A",
-            "leg_net": "\\$3__t3",
-            "resistance_ohm": 374.6071
+            "leg_net": "\\$2__t3",
+            "resistance_ohm": 30.2865
           },
           {
             "device": "$14",
             "terminal": "G",
-            "leg_net": "\\$3__t4",
-            "resistance_ohm": 193.2522
+            "leg_net": "\\$2__t4",
+            "resistance_ohm": 206.4521
           }
         ],
         "segments": [],
@@ -840,6 +888,7 @@
         "coupled": [
           {
             "net": "GND",
+            "net_id": 13,
             "capacitance_ff": 0.071819,
             "levels": [
               [
@@ -855,6 +904,7 @@
           },
           {
             "net": "OUTN",
+            "net_id": 12,
             "capacitance_ff": 0.027415,
             "levels": [
               [
@@ -866,6 +916,7 @@
           },
           {
             "net": "OUTP",
+            "net_id": 3,
             "capacitance_ff": 0.042763,
             "levels": [
               [
@@ -881,6 +932,7 @@
           },
           {
             "net": "VDD",
+            "net_id": 11,
             "capacitance_ff": 0.023059,
             "levels": [
               [
@@ -929,79 +981,94 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 10.238036,
-            "computed_ff": 10.238036,
+            "declared_ff": 11.534054,
+            "computed_ff": 11.534054,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "flagged",
+            "cause": "gate_poly",
+            "poly_resistance_ohm": 1228.7732,
+            "metal_resistance_ohm": 103.0729,
+            "poly_dead_end_ohm": 1228.7732,
+            "gate_terminal_count": 4,
+            "non_gate_terminal_count": 1,
+            "non_gate_terminals": [
+              "$16.A"
+            ],
+            "details_truncated": false,
+            "reason": "poly series R exceeds metal series R on a net with both MOS gate and non-gate legs; the star kept the measured dead-end gate poly (poly_dead_end_ohm) off the non-gate legs; poly that joins non-gate ports stays on the backbone -- cross-check with --resistance-graph"
           }
         }
       },
       {
-        "net": "\\$5",
-        "net_id": 5,
-        "resistance_ohm": 1126.0012,
-        "capacitance_ff": 9.906148,
+        "net": "\\$4",
+        "net_id": 4,
+        "spice_name": "\\$4",
+        "resistance_ohm": 1105.8681,
+        "capacitance_ff": 10.885053,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 599.2693,
-            "capacitance_ff": 0.952596
+            "resistance_ohm": 638.0484,
+            "capacitance_ff": 1.56491
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 493.9956,
-            "capacitance_ff": 1.706055
+            "resistance_ohm": 434.8275,
+            "capacitance_ff": 1.994211
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 13.1504,
-            "capacitance_ff": 3.135391
+            "resistance_ohm": 14.1875,
+            "capacitance_ff": 3.37965
           },
           {
             "layer": "metal2",
-            "resistance_ohm": 19.5859,
-            "capacitance_ff": 4.112106
+            "resistance_ohm": 18.8047,
+            "capacitance_ff": 3.946282
           }
         ],
         "resistance_ohm_top_cell": null,
         "capacitance_ff_top_cell": null,
         "inductance_nh": 0.0,
-        "hub_net": "\\$5",
+        "hub_net": "\\$4",
         "rc_model": "lumped",
         "terminals": [
           {
+            "device": "$1",
+            "terminal": "D",
+            "leg_net": "\\$4__t0",
+            "resistance_ohm": 129.165
+          },
+          {
             "device": "$11",
             "terminal": "G",
-            "leg_net": "\\$5__t0",
-            "resistance_ohm": 368.312
+            "leg_net": "\\$4__t1",
+            "resistance_ohm": 468.8857
           },
           {
             "device": "$17",
             "terminal": "A",
-            "leg_net": "\\$5__t1",
-            "resistance_ohm": 209.6261
-          },
-          {
-            "device": "$1",
-            "terminal": "D",
-            "leg_net": "\\$5__t2",
-            "resistance_ohm": 291.4412
+            "leg_net": "\\$4__t2",
+            "resistance_ohm": 90.7528
           },
           {
             "device": "$8",
             "terminal": "D",
-            "leg_net": "\\$5__t3",
-            "resistance_ohm": 157.8744
+            "leg_net": "\\$4__t3",
+            "resistance_ohm": 74.2794
           },
           {
             "device": "$9",
             "terminal": "G",
-            "leg_net": "\\$5__t4",
-            "resistance_ohm": 98.7475
+            "leg_net": "\\$4__t4",
+            "resistance_ohm": 342.7853
           }
         ],
         "segments": [],
@@ -1009,6 +1076,7 @@
         "coupled": [
           {
             "net": "\\$7",
+            "net_id": 7,
             "capacitance_ff": 0.030697,
             "levels": [
               [
@@ -1020,34 +1088,13 @@
           },
           {
             "net": "\\$9",
-            "capacitance_ff": 0.085526,
+            "net_id": 9,
+            "capacitance_ff": 0.099233,
             "levels": [
               [
                 0,
                 1
               ],
-              [
-                1,
-                2
-              ]
-            ],
-            "lateral_levels": []
-          },
-          {
-            "net": "OUTN",
-            "capacitance_ff": 0.015348,
-            "levels": [
-              [
-                0,
-                1
-              ]
-            ],
-            "lateral_levels": []
-          },
-          {
-            "net": "OUTP",
-            "capacitance_ff": 0.013707,
-            "levels": [
               [
                 1,
                 2
@@ -1057,12 +1104,9 @@
           },
           {
             "net": "VDD",
-            "capacitance_ff": 0.05647,
+            "net_id": 11,
+            "capacitance_ff": 0.054829,
             "levels": [
-              [
-                0,
-                1
-              ],
               [
                 1,
                 2
@@ -1072,6 +1116,7 @@
           },
           {
             "net": "VINP",
+            "net_id": 5,
             "capacitance_ff": 0.029056,
             "levels": [
               [
@@ -1120,20 +1165,37 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 9.906148,
-            "computed_ff": 9.906148,
+            "declared_ff": 10.885053,
+            "computed_ff": 10.885053,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "flagged",
+            "cause": "gate_poly",
+            "poly_resistance_ohm": 638.0484,
+            "metal_resistance_ohm": 467.8197,
+            "poly_dead_end_ohm": 590.7248,
+            "gate_terminal_count": 2,
+            "non_gate_terminal_count": 3,
+            "non_gate_terminals": [
+              "$1.D",
+              "$17.A",
+              "$8.D"
+            ],
+            "details_truncated": false,
+            "reason": "poly series R exceeds metal series R on a net with both MOS gate and non-gate legs; the star kept the measured dead-end gate poly (poly_dead_end_ohm) off the non-gate legs; poly that joins non-gate ports stays on the backbone -- cross-check with --resistance-graph"
           }
         }
       },
       {
         "net": "\\$6",
         "net_id": 6,
+        "spice_name": "\\$6",
         "resistance_ohm": 738.0653,
         "capacitance_ff": 3.954834,
         "by_layer": [
@@ -1183,6 +1245,7 @@
         "coupled": [
           {
             "net": "GND",
+            "net_id": 13,
             "capacitance_ff": 0.030697,
             "levels": [
               [
@@ -1194,6 +1257,7 @@
           },
           {
             "net": "OUTN",
+            "net_id": 12,
             "capacitance_ff": 0.029056,
             "levels": [
               [
@@ -1209,6 +1273,7 @@
           },
           {
             "net": "OUTP",
+            "net_id": 3,
             "capacitance_ff": 0.015348,
             "levels": [
               [
@@ -1261,12 +1326,29 @@
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 0.0,
+            "metal_resistance_ohm": 738.0653,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 0,
+            "non_gate_terminal_count": 3,
+            "non_gate_terminals": [
+              "$6.D",
+              "$9.S",
+              "$3.S"
+            ],
+            "details_truncated": false,
+            "reason": null
           }
         }
       },
       {
         "net": "\\$7",
         "net_id": 7,
+        "spice_name": "\\$7",
         "resistance_ohm": 823.9416,
         "capacitance_ff": 4.439873,
         "by_layer": [
@@ -1327,7 +1409,8 @@
         "pin_order": null,
         "coupled": [
           {
-            "net": "\\$5",
+            "net": "\\$4",
+            "net_id": 4,
             "capacitance_ff": 0.030697,
             "levels": [
               [
@@ -1339,6 +1422,7 @@
           },
           {
             "net": "\\$9",
+            "net_id": 9,
             "capacitance_ff": 0.030697,
             "levels": [
               [
@@ -1350,6 +1434,7 @@
           },
           {
             "net": "VINN",
+            "net_id": 8,
             "capacitance_ff": 0.027415,
             "levels": [
               [
@@ -1361,6 +1446,7 @@
           },
           {
             "net": "VINP",
+            "net_id": 5,
             "capacitance_ff": 0.015348,
             "levels": [
               [
@@ -1413,34 +1499,53 @@
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 0.0,
+            "metal_resistance_ohm": 823.9416,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 0,
+            "non_gate_terminal_count": 5,
+            "non_gate_terminals": [
+              "$1.S",
+              "$5.D",
+              "$8.S",
+              "$7.S",
+              "$2.S"
+            ],
+            "details_truncated": false,
+            "reason": null
           }
         }
       },
       {
         "net": "\\$9",
         "net_id": 9,
-        "resistance_ohm": 1123.1926,
-        "capacitance_ff": 9.303445,
+        "spice_name": "\\$9",
+        "resistance_ohm": 1104.4697,
+        "capacitance_ff": 10.576594,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 599.2693,
-            "capacitance_ff": 0.952596
+            "resistance_ohm": 638.0484,
+            "capacitance_ff": 1.56491
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 493.9956,
-            "capacitance_ff": 1.706055
+            "resistance_ohm": 434.8275,
+            "capacitance_ff": 1.994211
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 11.9043,
-            "capacitance_ff": 2.857168
+            "resistance_ohm": 13.375,
+            "capacitance_ff": 3.19108
           },
           {
             "layer": "metal2",
-            "resistance_ohm": 18.0234,
-            "capacitance_ff": 3.787626
+            "resistance_ohm": 18.2187,
+            "capacitance_ff": 3.826394
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -1453,39 +1558,40 @@
             "device": "$18",
             "terminal": "B",
             "leg_net": "\\$9__t0",
-            "resistance_ohm": 367.5287
-          },
-          {
-            "device": "$7",
-            "terminal": "D",
-            "leg_net": "\\$9__t1",
-            "resistance_ohm": 151.189
-          },
-          {
-            "device": "$2",
-            "terminal": "D",
-            "leg_net": "\\$9__t2",
-            "resistance_ohm": 119.0163
+            "resistance_ohm": 159.1703
           },
           {
             "device": "$4",
             "terminal": "G",
+            "leg_net": "\\$9__t1",
+            "resistance_ohm": 480.8175
+          },
+          {
+            "device": "$7",
+            "terminal": "D",
+            "leg_net": "\\$9__t2",
+            "resistance_ohm": 71.6766
+          },
+          {
+            "device": "$2",
+            "terminal": "D",
             "leg_net": "\\$9__t3",
-            "resistance_ohm": 404.4286
+            "resistance_ohm": 57.8651
           },
           {
             "device": "$3",
             "terminal": "G",
             "leg_net": "\\$9__t4",
-            "resistance_ohm": 81.03
+            "resistance_ohm": 334.9402
           }
         ],
         "segments": [],
         "pin_order": null,
         "coupled": [
           {
-            "net": "\\$5",
-            "capacitance_ff": 0.085526,
+            "net": "\\$4",
+            "net_id": 4,
+            "capacitance_ff": 0.099233,
             "levels": [
               [
                 0,
@@ -1500,6 +1606,7 @@
           },
           {
             "net": "\\$7",
+            "net_id": 7,
             "capacitance_ff": 0.030697,
             "levels": [
               [
@@ -1511,7 +1618,8 @@
           },
           {
             "net": "VDD",
-            "capacitance_ff": 0.041122,
+            "net_id": 11,
+            "capacitance_ff": 0.054829,
             "levels": [
               [
                 1,
@@ -1522,6 +1630,7 @@
           },
           {
             "net": "VINP",
+            "net_id": 5,
             "capacitance_ff": 0.029056,
             "levels": [
               [
@@ -1570,37 +1679,54 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 9.303445,
-            "computed_ff": 9.303445,
+            "declared_ff": 10.576594,
+            "computed_ff": 10.576594,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "flagged",
+            "cause": "gate_poly",
+            "poly_resistance_ohm": 638.0484,
+            "metal_resistance_ohm": 466.4212,
+            "poly_dead_end_ohm": 590.7248,
+            "gate_terminal_count": 2,
+            "non_gate_terminal_count": 3,
+            "non_gate_terminals": [
+              "$18.B",
+              "$7.D",
+              "$2.D"
+            ],
+            "details_truncated": false,
+            "reason": "poly series R exceeds metal series R on a net with both MOS gate and non-gate legs; the star kept the measured dead-end gate poly (poly_dead_end_ohm) off the non-gate legs; poly that joins non-gate ports stays on the backbone -- cross-check with --resistance-graph"
           }
         }
       },
       {
         "net": "CLK",
         "net_id": 10,
-        "resistance_ohm": 82.154,
-        "capacitance_ff": 0.989517,
+        "spice_name": "CLK",
+        "resistance_ohm": 62.8021,
+        "capacitance_ff": 2.127316,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 8.5445,
-            "capacitance_ff": 0.378105
+            "resistance_ohm": 47.3236,
+            "capacitance_ff": 0.990418
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 72.2051,
-            "capacitance_ff": 0.242572
+            "resistance_ohm": 13.037,
+            "capacitance_ff": 0.530728
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 1.2793,
-            "capacitance_ff": 0.318716
+            "resistance_ohm": 2.3164,
+            "capacitance_ff": 0.556045
           },
           {
             "layer": "metal2",
@@ -1618,7 +1744,7 @@
             "device": "$16",
             "terminal": "B",
             "leg_net": "CLK__t0",
-            "resistance_ohm": 82.154
+            "resistance_ohm": 62.8021
           }
         ],
         "segments": [],
@@ -1658,22 +1784,37 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 0.989517,
-            "computed_ff": 0.989517,
+            "declared_ff": 2.127316,
+            "computed_ff": 2.127316,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "expected",
+            "cause": "resistor_routing",
+            "poly_resistance_ohm": 47.3236,
+            "metal_resistance_ohm": 15.4784,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 0,
+            "non_gate_terminal_count": 1,
+            "non_gate_terminals": [
+              "$16.B"
+            ],
+            "details_truncated": false,
+            "reason": "poly series R exceeds metal series R on a net with no MOS gate leg: the poly is this net's own routing, in every terminal's path (expected for a poly resistor's node)"
           }
         }
       },
       {
         "net": "GND",
         "net_id": 13,
-        "resistance_ohm": 6558.6903,
-        "capacitance_ff": 35.731335,
+        "spice_name": "GND",
+        "resistance_ohm": 6560.0731,
+        "capacitance_ff": 36.047774,
         "by_layer": [
           {
             "layer": "metal0",
@@ -1682,8 +1823,8 @@
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 17.8633,
-            "capacitance_ff": 4.237471
+            "resistance_ohm": 19.2461,
+            "capacitance_ff": 4.55391
           },
           {
             "layer": "metal2",
@@ -1701,140 +1842,141 @@
             "device": "$11",
             "terminal": "S",
             "leg_net": "GND__t0",
-            "resistance_ohm": 386.6019
+            "resistance_ohm": 370.7055
           },
           {
             "device": "$11",
             "terminal": "D",
             "leg_net": "GND__t1",
-            "resistance_ohm": 386.6019
+            "resistance_ohm": 370.7055
           },
           {
             "device": "$10",
             "terminal": "S",
             "leg_net": "GND__t2",
-            "resistance_ohm": 259.594
+            "resistance_ohm": 267.2158
           },
           {
             "device": "$10",
             "terminal": "D",
             "leg_net": "GND__t3",
-            "resistance_ohm": 259.594
+            "resistance_ohm": 267.2158
           },
           {
             "device": "$5",
             "terminal": "S",
             "leg_net": "GND__t4",
-            "resistance_ohm": 322.3206
+            "resistance_ohm": 327.7903
           },
           {
             "device": "$6",
             "terminal": "S",
             "leg_net": "GND__t5",
-            "resistance_ohm": 92.7048
+            "resistance_ohm": 114.5508
           },
           {
             "device": "$4",
             "terminal": "D",
             "leg_net": "GND__t6",
-            "resistance_ohm": 449.7504
+            "resistance_ohm": 426.9833
           },
           {
             "device": "$4",
             "terminal": "S",
             "leg_net": "GND__t7",
-            "resistance_ohm": 449.7504
+            "resistance_ohm": 426.9833
           },
           {
             "device": "$16",
             "terminal": "W",
             "leg_net": "GND__t8",
-            "resistance_ohm": 341.9486
+            "resistance_ohm": 372.5707
           },
           {
             "device": "$17",
             "terminal": "W",
             "leg_net": "GND__t9",
-            "resistance_ohm": 335.0255
+            "resistance_ohm": 309.1355
           },
           {
             "device": "$18",
             "terminal": "W",
             "leg_net": "GND__t10",
-            "resistance_ohm": 381.2016
+            "resistance_ohm": 351.6766
           },
           {
             "device": "$1",
             "terminal": "B",
             "leg_net": "GND__t11",
-            "resistance_ohm": 278.8209
+            "resistance_ohm": 285.714
           },
           {
             "device": "$2",
             "terminal": "B",
             "leg_net": "GND__t12",
-            "resistance_ohm": 250.1424
+            "resistance_ohm": 258.7565
           },
           {
             "device": "$7",
             "terminal": "B",
             "leg_net": "GND__t13",
-            "resistance_ohm": 259.8835
+            "resistance_ohm": 270.1132
           },
           {
             "device": "$8",
             "terminal": "B",
             "leg_net": "GND__t14",
-            "resistance_ohm": 228.844
+            "resistance_ohm": 241.4199
           },
           {
             "device": "$3",
             "terminal": "B",
             "leg_net": "GND__t15",
-            "resistance_ohm": 199.0585
+            "resistance_ohm": 208.7983
           },
           {
             "device": "$6",
             "terminal": "B",
             "leg_net": "GND__t16",
-            "resistance_ohm": 92.7048
+            "resistance_ohm": 114.5508
           },
           {
             "device": "$9",
             "terminal": "B",
             "leg_net": "GND__t17",
-            "resistance_ohm": 165.8754
+            "resistance_ohm": 182.4926
           },
           {
             "device": "$4",
             "terminal": "B",
             "leg_net": "GND__t18",
-            "resistance_ohm": 449.7504
+            "resistance_ohm": 426.9833
           },
           {
             "device": "$11",
             "terminal": "B",
             "leg_net": "GND__t19",
-            "resistance_ohm": 386.6019
+            "resistance_ohm": 370.7055
           },
           {
             "device": "$5",
             "terminal": "B",
             "leg_net": "GND__t20",
-            "resistance_ohm": 322.3206
+            "resistance_ohm": 327.7903
           },
           {
             "device": "$10",
             "terminal": "B",
             "leg_net": "GND__t21",
-            "resistance_ohm": 259.594
+            "resistance_ohm": 267.2158
           }
         ],
         "segments": [],
         "pin_order": null,
         "coupled": [
           {
-            "net": "\\$3",
+            "net": "\\$2",
+            "net_id": 2,
             "capacitance_ff": 0.071819,
             "levels": [
               [
@@ -1850,6 +1992,7 @@
           },
           {
             "net": "\\$6",
+            "net_id": 6,
             "capacitance_ff": 0.030697,
             "levels": [
               [
@@ -1861,6 +2004,7 @@
           },
           {
             "net": "OUTN",
+            "net_id": 12,
             "capacitance_ff": 0.013707,
             "levels": [
               [
@@ -1872,6 +2016,7 @@
           },
           {
             "net": "OUTP",
+            "net_id": 3,
             "capacitance_ff": 0.013707,
             "levels": [
               [
@@ -1916,22 +2061,56 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 35.731335,
-            "computed_ff": 35.731335,
+            "declared_ff": 36.047774,
+            "computed_ff": 36.047774,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 0.0,
+            "metal_resistance_ohm": 6560.0731,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 0,
+            "non_gate_terminal_count": 22,
+            "non_gate_terminals": [
+              "$11.S",
+              "$11.D",
+              "$10.S",
+              "$10.D",
+              "$5.S",
+              "$6.S",
+              "$4.D",
+              "$4.S",
+              "$16.W",
+              "$17.W",
+              "$18.W",
+              "$1.B",
+              "$2.B",
+              "$7.B",
+              "$8.B",
+              "$3.B",
+              "$6.B",
+              "$9.B",
+              "$4.B",
+              "$11.B"
+            ],
+            "details_truncated": true,
+            "reason": null
           }
         }
       },
       {
         "net": "OUTN",
-        "net_id": 2,
+        "net_id": 12,
+        "spice_name": "OUTN",
         "resistance_ohm": 1322.127,
-        "capacitance_ff": 11.879141,
+        "capacitance_ff": 11.884114,
         "by_layer": [
           {
             "layer": "poly",
@@ -1941,7 +2120,7 @@
           {
             "layer": "metal0",
             "resistance_ohm": 988.0381,
-            "capacitance_ff": 3.263918
+            "capacitance_ff": 3.268891
           },
           {
             "layer": "metal1",
@@ -1961,35 +2140,36 @@
         "rc_model": "lumped",
         "terminals": [
           {
-            "device": "$9",
-            "terminal": "D",
-            "leg_net": "OUTN__t0",
-            "resistance_ohm": 309.4288
-          },
-          {
             "device": "$12",
             "terminal": "G",
-            "leg_net": "OUTN__t1",
-            "resistance_ohm": 491.1765
+            "leg_net": "OUTN__t0",
+            "resistance_ohm": 676.8104
           },
           {
             "device": "$14",
             "terminal": "D",
-            "leg_net": "OUTN__t2",
-            "resistance_ohm": 238.4581
+            "leg_net": "OUTN__t1",
+            "resistance_ohm": 185.1867
           },
           {
             "device": "$15",
             "terminal": "D",
+            "leg_net": "OUTN__t2",
+            "resistance_ohm": 219.8273
+          },
+          {
+            "device": "$9",
+            "terminal": "D",
             "leg_net": "OUTN__t3",
-            "resistance_ohm": 283.0636
+            "resistance_ohm": 240.3026
           }
         ],
         "segments": [],
         "pin_order": null,
         "coupled": [
           {
-            "net": "\\$3",
+            "net": "\\$2",
+            "net_id": 2,
             "capacitance_ff": 0.027415,
             "levels": [
               [
@@ -2000,18 +2180,8 @@
             "lateral_levels": []
           },
           {
-            "net": "\\$5",
-            "capacitance_ff": 0.015348,
-            "levels": [
-              [
-                0,
-                1
-              ]
-            ],
-            "lateral_levels": []
-          },
-          {
             "net": "\\$6",
+            "net_id": 6,
             "capacitance_ff": 0.029056,
             "levels": [
               [
@@ -2027,6 +2197,7 @@
           },
           {
             "net": "GND",
+            "net_id": 13,
             "capacitance_ff": 0.013707,
             "levels": [
               [
@@ -2038,6 +2209,7 @@
           },
           {
             "net": "OUTP",
+            "net_id": 3,
             "capacitance_ff": 0.054829,
             "levels": [
               [
@@ -2049,6 +2221,7 @@
           },
           {
             "net": "VDD",
+            "net_id": 11,
             "capacitance_ff": 0.072726,
             "levels": [
               [
@@ -2097,22 +2270,39 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 11.879141,
-            "computed_ff": 11.879141,
+            "declared_ff": 11.884114,
+            "computed_ff": 11.884114,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 295.3624,
+            "metal_resistance_ohm": 1026.7646,
+            "poly_dead_end_ohm": 295.3624,
+            "gate_terminal_count": 1,
+            "non_gate_terminal_count": 3,
+            "non_gate_terminals": [
+              "$14.D",
+              "$15.D",
+              "$9.D"
+            ],
+            "details_truncated": false,
+            "reason": null
           }
         }
       },
       {
         "net": "OUTP",
-        "net_id": 4,
+        "net_id": 3,
+        "spice_name": "OUTP",
         "resistance_ohm": 1320.3692,
-        "capacitance_ff": 11.510864,
+        "capacitance_ff": 11.512656,
         "by_layer": [
           {
             "layer": "poly",
@@ -2132,7 +2322,7 @@
           {
             "layer": "metal2",
             "resistance_ohm": 30.9141,
-            "capacitance_ff": 6.461002
+            "capacitance_ff": 6.462794
           }
         ],
         "resistance_ohm_top_cell": null,
@@ -2142,35 +2332,36 @@
         "rc_model": "lumped",
         "terminals": [
           {
-            "device": "$12",
+            "device": "$3",
             "terminal": "D",
             "leg_net": "OUTP__t0",
-            "resistance_ohm": 282.6872
+            "resistance_ohm": 239.8912
+          },
+          {
+            "device": "$12",
+            "terminal": "D",
+            "leg_net": "OUTP__t1",
+            "resistance_ohm": 219.451
           },
           {
             "device": "$13",
             "terminal": "D",
-            "leg_net": "OUTP__t1",
-            "resistance_ohm": 238.1411
+            "leg_net": "OUTP__t2",
+            "resistance_ohm": 184.8697
           },
           {
             "device": "$15",
             "terminal": "G",
-            "leg_net": "OUTP__t2",
-            "resistance_ohm": 490.5235
-          },
-          {
-            "device": "$3",
-            "terminal": "D",
             "leg_net": "OUTP__t3",
-            "resistance_ohm": 309.0174
+            "resistance_ohm": 676.1573
           }
         ],
         "segments": [],
         "pin_order": null,
         "coupled": [
           {
-            "net": "\\$3",
+            "net": "\\$2",
+            "net_id": 2,
             "capacitance_ff": 0.042763,
             "levels": [
               [
@@ -2185,18 +2376,8 @@
             "lateral_levels": []
           },
           {
-            "net": "\\$5",
-            "capacitance_ff": 0.013707,
-            "levels": [
-              [
-                1,
-                2
-              ]
-            ],
-            "lateral_levels": []
-          },
-          {
             "net": "\\$6",
+            "net_id": 6,
             "capacitance_ff": 0.015348,
             "levels": [
               [
@@ -2208,6 +2389,7 @@
           },
           {
             "net": "GND",
+            "net_id": 13,
             "capacitance_ff": 0.013707,
             "levels": [
               [
@@ -2219,6 +2401,7 @@
           },
           {
             "net": "OUTN",
+            "net_id": 12,
             "capacitance_ff": 0.054829,
             "levels": [
               [
@@ -2230,6 +2413,7 @@
           },
           {
             "net": "VDD",
+            "net_id": 11,
             "capacitance_ff": 0.046597,
             "levels": [
               [
@@ -2278,37 +2462,54 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 11.510864,
-            "computed_ff": 11.510864,
+            "declared_ff": 11.512656,
+            "computed_ff": 11.512656,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 295.3624,
+            "metal_resistance_ohm": 1025.0069,
+            "poly_dead_end_ohm": 295.3624,
+            "gate_terminal_count": 1,
+            "non_gate_terminal_count": 3,
+            "non_gate_terminals": [
+              "$3.D",
+              "$12.D",
+              "$13.D"
+            ],
+            "details_truncated": false,
+            "reason": null
           }
         }
       },
       {
         "net": "VDD",
         "net_id": 11,
-        "resistance_ohm": 2125.597,
-        "capacitance_ff": 21.137727,
+        "spice_name": "VDD",
+        "resistance_ohm": 2086.2018,
+        "capacitance_ff": 23.254798,
         "by_layer": [
           {
             "layer": "poly",
-            "resistance_ohm": 312.4515,
-            "capacitance_ff": 1.043455
+            "resistance_ohm": 390.0097,
+            "capacitance_ff": 2.268082
           },
           {
             "layer": "metal0",
-            "resistance_ohm": 1748.0674,
-            "capacitance_ff": 6.000468
+            "resistance_ohm": 1629.7312,
+            "capacitance_ff": 6.581752
           },
           {
             "layer": "metal1",
-            "resistance_ohm": 13.0156,
-            "capacitance_ff": 3.204225
+            "resistance_ohm": 14.3984,
+            "capacitance_ff": 3.515384
           },
           {
             "layer": "metal2",
@@ -2326,74 +2527,75 @@
             "device": "$5",
             "terminal": "G",
             "leg_net": "VDD__t0",
-            "resistance_ohm": 303.7817
+            "resistance_ohm": 306.0282
           },
           {
             "device": "$12",
             "terminal": "S",
             "leg_net": "VDD__t1",
-            "resistance_ohm": 233.2022
+            "resistance_ohm": 230.4191
           },
           {
             "device": "$12",
             "terminal": "B",
             "leg_net": "VDD__t2",
-            "resistance_ohm": 233.2022
+            "resistance_ohm": 230.4191
           },
           {
             "device": "$13",
             "terminal": "S",
             "leg_net": "VDD__t3",
-            "resistance_ohm": 179.3249
+            "resistance_ohm": 174.6891
           },
           {
             "device": "$13",
             "terminal": "B",
             "leg_net": "VDD__t4",
-            "resistance_ohm": 179.3249
+            "resistance_ohm": 174.6891
           },
           {
             "device": "$14",
             "terminal": "B",
             "leg_net": "VDD__t5",
-            "resistance_ohm": 83.5674
+            "resistance_ohm": 76.8775
           },
           {
             "device": "$14",
             "terminal": "S",
             "leg_net": "VDD__t6",
-            "resistance_ohm": 83.5674
+            "resistance_ohm": 76.8775
           },
           {
             "device": "$15",
             "terminal": "B",
             "leg_net": "VDD__t7",
-            "resistance_ohm": 89.7484
+            "resistance_ohm": 88.3708
           },
           {
             "device": "$15",
             "terminal": "S",
             "leg_net": "VDD__t8",
-            "resistance_ohm": 89.7484
+            "resistance_ohm": 88.3708
           },
           {
             "device": "$17",
             "terminal": "B",
             "leg_net": "VDD__t9",
-            "resistance_ohm": 301.2705
+            "resistance_ohm": 296.0848
           },
           {
             "device": "$18",
             "terminal": "A",
             "leg_net": "VDD__t10",
-            "resistance_ohm": 348.8588
+            "resistance_ohm": 343.3758
           }
         ],
         "segments": [],
         "pin_order": null,
         "coupled": [
           {
-            "net": "\\$3",
+            "net": "\\$2",
+            "net_id": 2,
             "capacitance_ff": 0.023059,
             "levels": [
               [
@@ -2408,13 +2610,10 @@
             "lateral_levels": []
           },
           {
-            "net": "\\$5",
-            "capacitance_ff": 0.05647,
+            "net": "\\$4",
+            "net_id": 4,
+            "capacitance_ff": 0.054829,
             "levels": [
-              [
-                0,
-                1
-              ],
               [
                 1,
                 2
@@ -2424,7 +2623,8 @@
           },
           {
             "net": "\\$9",
-            "capacitance_ff": 0.041122,
+            "net_id": 9,
+            "capacitance_ff": 0.054829,
             "levels": [
               [
                 1,
@@ -2435,6 +2635,7 @@
           },
           {
             "net": "OUTN",
+            "net_id": 12,
             "capacitance_ff": 0.072726,
             "levels": [
               [
@@ -2450,6 +2651,7 @@
           },
           {
             "net": "OUTP",
+            "net_id": 3,
             "capacitance_ff": 0.046597,
             "levels": [
               [
@@ -2498,20 +2700,44 @@
           },
           "capacitance": {
             "status": "pass",
-            "declared_ff": 21.137727,
-            "computed_ff": 21.137727,
+            "declared_ff": 23.254798,
+            "computed_ff": 23.254798,
             "delta_ff": 0.0,
             "reason": null,
             "tolerance": {
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "pass",
+            "cause": null,
+            "poly_resistance_ohm": 390.0097,
+            "metal_resistance_ohm": 1696.1921,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 1,
+            "non_gate_terminal_count": 10,
+            "non_gate_terminals": [
+              "$12.S",
+              "$12.B",
+              "$13.S",
+              "$13.B",
+              "$14.B",
+              "$14.S",
+              "$15.B",
+              "$15.S",
+              "$17.B",
+              "$18.A"
+            ],
+            "details_truncated": false,
+            "reason": null
           }
         }
       },
       {
         "net": "VINN",
         "net_id": 8,
+        "spice_name": "VINN",
         "resistance_ohm": 622.0787,
         "capacitance_ff": 2.036445,
         "by_layer": [
@@ -2560,6 +2786,7 @@
         "coupled": [
           {
             "net": "\\$7",
+            "net_id": 7,
             "capacitance_ff": 0.027415,
             "levels": [
               [
@@ -2612,12 +2839,25 @@
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "not_applicable",
+            "cause": null,
+            "poly_resistance_ohm": 590.7248,
+            "metal_resistance_ohm": 31.3539,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 2,
+            "non_gate_terminal_count": 0,
+            "non_gate_terminals": [],
+            "details_truncated": false,
+            "reason": "no non-gate leg: every leg is a MOS gate, so the poly term is each leg's own lead resistance"
           }
         }
       },
       {
         "net": "VINP",
-        "net_id": 12,
+        "net_id": 5,
+        "spice_name": "VINP",
         "resistance_ohm": 621.4068,
         "capacitance_ff": 1.88884,
         "by_layer": [
@@ -2649,13 +2889,13 @@
         "rc_model": "lumped",
         "terminals": [
           {
-            "device": "$7",
+            "device": "$2",
             "terminal": "G",
             "leg_net": "VINP__t0",
             "resistance_ohm": 310.7034
           },
           {
-            "device": "$2",
+            "device": "$7",
             "terminal": "G",
             "leg_net": "VINP__t1",
             "resistance_ohm": 310.7034
@@ -2665,7 +2905,8 @@
         "pin_order": null,
         "coupled": [
           {
-            "net": "\\$5",
+            "net": "\\$4",
+            "net_id": 4,
             "capacitance_ff": 0.029056,
             "levels": [
               [
@@ -2681,6 +2922,7 @@
           },
           {
             "net": "\\$7",
+            "net_id": 7,
             "capacitance_ff": 0.015348,
             "levels": [
               [
@@ -2692,6 +2934,7 @@
           },
           {
             "net": "\\$9",
+            "net_id": 9,
             "capacitance_ff": 0.029056,
             "levels": [
               [
@@ -2748,6 +2991,18 @@
               "absolute_ff": 1e-06,
               "relative": 1e-09
             }
+          },
+          "poly_dominance": {
+            "status": "not_applicable",
+            "cause": null,
+            "poly_resistance_ohm": 590.7248,
+            "metal_resistance_ohm": 30.6821,
+            "poly_dead_end_ohm": null,
+            "gate_terminal_count": 2,
+            "non_gate_terminal_count": 0,
+            "non_gate_terminals": [],
+            "details_truncated": false,
+            "reason": "no non-gate leg: every leg is a MOS gate, so the poly term is each leg's own lead resistance"
           }
         }
       }
@@ -2771,17 +3026,182 @@
       },
       "max_detail_items": 20,
       "nets_checked": 12,
-      "nets_with_findings": 0,
+      "nets_with_findings": 3,
       "open_nets": 0,
       "island_components": 0,
       "orphan_nodes": 0,
       "suspicious_resistors": 0,
       "short_candidates": 0,
-      "capacitance_mismatches": 0
+      "capacitance_mismatches": 0,
+      "poly_dominant_nets": 4
     },
+    "leg_resistance_spread": [
+      {
+        "net": "\\$4",
+        "net_id": 4,
+        "group": {
+          "model": "nfet",
+          "w_um": 6.5,
+          "l_um": 0.5,
+          "terminal": "D"
+        },
+        "min_resistance_ohm": 74.2794,
+        "max_resistance_ohm": 129.165,
+        "ratio": 1.7389,
+        "threshold_ratio": 1.5,
+        "terminals": [
+          {
+            "device": "$1",
+            "terminal": "D",
+            "resistance_ohm": 129.165
+          },
+          {
+            "device": "$8",
+            "terminal": "D",
+            "resistance_ohm": 74.2794
+          }
+        ]
+      },
+      {
+        "net": "GND",
+        "net_id": 13,
+        "group": {
+          "model": "nfet",
+          "w_um": 8.0,
+          "l_um": 0.5,
+          "terminal": "B"
+        },
+        "min_resistance_ohm": 114.5508,
+        "max_resistance_ohm": 208.7983,
+        "ratio": 1.8228,
+        "threshold_ratio": 1.5,
+        "terminals": [
+          {
+            "device": "$3",
+            "terminal": "B",
+            "resistance_ohm": 208.7983
+          },
+          {
+            "device": "$6",
+            "terminal": "B",
+            "resistance_ohm": 114.5508
+          },
+          {
+            "device": "$9",
+            "terminal": "B",
+            "resistance_ohm": 182.4926
+          }
+        ]
+      },
+      {
+        "net": "VDD",
+        "net_id": 11,
+        "group": {
+          "model": "pfet",
+          "w_um": 16.0,
+          "l_um": 0.5,
+          "terminal": "S"
+        },
+        "min_resistance_ohm": 88.3708,
+        "max_resistance_ohm": 230.4191,
+        "ratio": 2.6074,
+        "threshold_ratio": 1.5,
+        "terminals": [
+          {
+            "device": "$12",
+            "terminal": "S",
+            "resistance_ohm": 230.4191
+          },
+          {
+            "device": "$15",
+            "terminal": "S",
+            "resistance_ohm": 88.3708
+          }
+        ]
+      },
+      {
+        "net": "VDD",
+        "net_id": 11,
+        "group": {
+          "model": "pfet",
+          "w_um": 16.0,
+          "l_um": 0.5,
+          "terminal": "B"
+        },
+        "min_resistance_ohm": 88.3708,
+        "max_resistance_ohm": 230.4191,
+        "ratio": 2.6074,
+        "threshold_ratio": 1.5,
+        "terminals": [
+          {
+            "device": "$12",
+            "terminal": "B",
+            "resistance_ohm": 230.4191
+          },
+          {
+            "device": "$15",
+            "terminal": "B",
+            "resistance_ohm": 88.3708
+          }
+        ]
+      },
+      {
+        "net": "VDD",
+        "net_id": 11,
+        "group": {
+          "model": "pfet",
+          "w_um": 8.0,
+          "l_um": 0.5,
+          "terminal": "S"
+        },
+        "min_resistance_ohm": 76.8775,
+        "max_resistance_ohm": 174.6891,
+        "ratio": 2.2723,
+        "threshold_ratio": 1.5,
+        "terminals": [
+          {
+            "device": "$13",
+            "terminal": "S",
+            "resistance_ohm": 174.6891
+          },
+          {
+            "device": "$14",
+            "terminal": "S",
+            "resistance_ohm": 76.8775
+          }
+        ]
+      },
+      {
+        "net": "VDD",
+        "net_id": 11,
+        "group": {
+          "model": "pfet",
+          "w_um": 8.0,
+          "l_um": 0.5,
+          "terminal": "B"
+        },
+        "min_resistance_ohm": 76.8775,
+        "max_resistance_ohm": 174.6891,
+        "ratio": 2.2723,
+        "threshold_ratio": 1.5,
+        "terminals": [
+          {
+            "device": "$13",
+            "terminal": "B",
+            "resistance_ohm": 174.6891
+          },
+          {
+            "device": "$14",
+            "terminal": "B",
+            "resistance_ohm": 76.8775
+          }
+        ]
+      }
+    ],
     "metals_without_coefficient": [],
     "overlap_pairs_without_coefficient": [],
     "critical_nets": [],
+    "lateral_coupling": null,
     "parasitics_nets": [],
     "distributed_rc": false,
     "top_cell_only": false,
@@ -2791,12 +3211,14 @@
       "resistance": "single lumped series resistance per net, distributed as a star across that net's device terminals (issue #592) -- not a per-segment, distributed RC ladder, *unless* `--distributed-rc` names this net via `--critical-net` (issue #977, Epic #709 Phase 2b): then the net's terminals are ordered along their approximate physical spread and its total R/C is broken into a chain of per-segment resistors (segment length proportional to inter-terminal distance) with a ground capacitor at each terminal node (proportional to its adjacent segment length/2), instead of one star hub -- still an approximation (terminal position is a device-placement proxy, not true per-segment routing geometry), but a strictly finer-grained one than the single-hub star",
       "frequency": "quasi-static -- one frequency-independent R and C per net; no skin effect, no distributed transmission-line behavior"
     },
-    "model_revision": 2,
+    "model_revision": 4,
     "mom_crosscheck": null,
     "substrate_spreading": null,
     "mom_rlc_override": null
   },
   "spef_path": null,
+  "spef_content_hash": null,
+  "spef_sha256": null,
   "subcircuit": null,
   "metrics": {
     "extract__device__count": 18,
@@ -2804,23 +3226,31 @@
     "extract__pin__count": 7,
     "extract__resistor__count": 69,
     "extract__capacitor__count": 12,
-    "extract__coupling__capacitor__count": 23,
+    "extract__coupling__capacitor__count": 21,
     "extract__inductor__count": 0,
-    "extract__resistance__ohm": 17814.1303,
-    "extract__capacitance__ff": 123.016205,
-    "extract__coupling__capacitance__ff": 0.816165,
+    "extract__resistance__ohm": 17699.2495,
+    "extract__capacitance__ff": 130.142351,
+    "extract__coupling__capacitance__ff": 0.812883,
     "extract__inductance__nh": 0.0
   },
   "timing": {
     "stages": {
       "read_layout": 0.001,
-      "device_extraction": 0.047,
+      "l2n_extract_netlist": 0.002,
+      "region_preparation": 0.009,
+      "parasitics_compute": 0.036,
+      "netlist_postprocess": 0.01,
+      "device_extraction": 0.0,
       "diagnostics": 0.0,
-      "netlist_write": 0.003,
+      "unsupported_devices": 0.0,
+      "unmodeled_marker_diagnostic": 0.0,
+      "parasitics_inject": 0.003,
+      "netlist_spellings": 0.001,
+      "netlist_write": 0.001,
       "netlist_hash": 0.0,
-      "netlist_normalized_hash": 0.001
+      "netlist_normalized_hash": 0.0
     },
-    "total_seconds": 0.207,
-    "unattributed_seconds": 0.156
+    "total_seconds": 0.114,
+    "unattributed_seconds": 0.051
   }
 }

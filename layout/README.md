@@ -878,3 +878,33 @@ did not report it. The fix is in the generator, not the deck: `WIRE_UM` and
 pass, and `--check` is byte-identical. The wider metal moves the GDS and the
 extracted RC (see `extract-parasitics.json`), so post-layout campaigns
 measured on the 0.7.0 products are stale (tracked in #125).
+
+## klt 0.10.10 regeneration (issue #594)
+
+**Work in progress on `feature/issue-594`; not landed.** Under klt 0.10.10 on
+klayout 0.30.14 (the engine that build tests against),
+`klt gen res_array` draws each end contact 0.885 um longer along the body axis
+(the PDK's licon.1c + li.5 precision-resistor contact-extension rule), so the
+folded load-resistor strip grew from 23.28 to 26.82 um and the shaper resistor
+from 3.03 to 6.57 um. With the generator unchanged the strip landed on the
+absorb block: composed DRC stayed `clean` (0), but `klt extract` reported
+`GND|VDD` as one net and 14 devices, and LVS mismatched (27 errors, 9 layout
+nets against 12) -- VDD, GND, OUTP1 and OUTN1 shorted through the absorber
+caps' diffusion. `klt gen-compose` warned, but in the same shape as its ten
+standing route-adjacency warnings.
+
+The fix is in the generator: `build()` measures the strip `klt gen` drew and
+slides the absorb column (`absorb`, `clkcap`, `rclks` and every met2 trunk at
+or right of them) right by the growth over `RLOAD_LAYOUT_WIDTH_UM`
+(`RLOAD_LAYOUT_WIDTH_UM`). After it, per-block and composed DRC are 0, the
+device count is 16, LVS is `match` with 0 errors, ERC is `clean` with
+`erc_coverage.skipped: []`, both probe matrices pass, and
+`gen_comparator.py --check` is byte-identical.
+
+`comparator.gds` is therefore **not** byte-identical across the pin move:
+sha256 `d626061f…` becomes `db54d1fa…`, and the composed bbox grows from
+40.78 x 82.64 um (3370.1 um^2) to 47.86 x 82.64 um (3955.15 um^2, +17.4 %).
+The extraction changes with it (same 18 devices and 12 nets; total C
+123.02 -> 130.14 fF, total R 17814 -> 17699 ohm, coupled capacitors 23 -> 21),
+so every committed post-layout record measured `--dut extracted` is stale and
+needs a new run before it may be cited; none was edited or re-labelled.
