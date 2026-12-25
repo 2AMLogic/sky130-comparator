@@ -254,8 +254,8 @@ jobs:
       # envelope is re-checked here as well, below: its content-hash half is
       # PDK-free, and running it here is what catches inventory drift at PR
       # time (issue #270) instead of only after merge in the push-only
-      # harness-selftest job -- which is kept, because only its PDK-equipped
-      # copy can fail on toolchain-pin drift. Item 1 (design/netlist.sh
+      # harness-selftest job, where the PDK-equipped re-check runs through
+      # sim/selftest.sh --require-pdk (issue #592). Item 1 (design/netlist.sh
       # --check needs xschem) is re-checked in the item1-netlist-check job
       # below, which builds the pinned xschem 3.4.7 (PR #215).
       - name: Re-check the item-10 attestation envelope
@@ -266,10 +266,12 @@ jobs:
       # or PDK (measured 1.65 s), and this job has no `if:`, so a PR that
       # edits one of the 29 inventoried sim/** paths without re-minting
       # evidence/item9.json fails HERE, at PR time, instead of turning main
-      # red after merge. On this PDK-free runner the cold_start command and
-      # pin checks pass via the missing-tools path -- they cannot detect
-      # toolchain-pin drift here -- which is why the harness-selftest job's
-      # PDK-equipped re-check below is kept rather than moved.
+      # red after merge. On this PDK-free runner the cold_start command passes
+      # via its missing-tools path, so it cannot detect a drifted toolchain
+      # here; the PDK-equipped run of the same check is inside the
+      # harness-selftest job's sim/selftest.sh --require-pdk (issue #592).
+      # (The pin checks only record attest/item9.json's pins; klt does not
+      # compare them against the installed tools.)
       - name: Re-check the item-9 attestation envelope (hash currency; PDK-free)
         run: klt signoff --attest 9 --inventory attest/item9.json --check evidence/item9.json
 
@@ -419,15 +421,6 @@ jobs:
       # sabotage negative control is part of this run.
       - name: Harness acceptance test (sim/selftest.sh --require-pdk)
         run: PDK_ROOT="$HOME/.ciel" bash sim/selftest.sh --require-pdk
-
-      # T1 item 9's attestation envelope (issue #189). `--check` re-runs the
-      # inventory's testbench presence checks and its cold_start command
-      # (sim/selftest.sh --quick) and compares against the committed
-      # evidence/item9.json; it also re-asserts the pins recorded in the
-      # inventory (klt 0.8.0, ngspice 46, xschem 3.4.7 -- hence the pinned klt
-      # install above). Needs ngspice 46 + the PDK, which this job provides.
-      - name: Re-check the item-9 attestation envelope
-        run: PDK_ROOT="$HOME/.ciel" klt signoff --attest 9 --inventory attest/item9.json --check evidence/item9.json
 
   # T1 item 1's attestation envelope (issue #189). `--check` runs the
   # inventory's derived-file check (`design/netlist.sh --check`), which
