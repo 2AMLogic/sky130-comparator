@@ -109,8 +109,8 @@ check **passed** — item 9's two `pin` checks record `pins.pdk` (sky130A) and
 `pins.tools` (ngspice 46, xschem 3.4.7, klayout 0.30.12, with the klt version
 at `pins.tools.klt` = `0.8.0`; there is no top-level `tools` key), and both
 command checks exited 0. That is why CI re-checks them in the jobs carrying
-those tools (item 9 in `harness-selftest`, item 1 in `item1-netlist-check`,
-which needs xschem) while item 10's PDK-free re-check runs in the signoff job. The worker-toolchain gap
+those tools (item 9 inside `harness-selftest`'s `sim/selftest.sh
+--require-pdk` run, item 1 in `item1-netlist-check`, which needs xschem) while item 10's PDK-free re-check runs in the signoff job. The worker-toolchain gap
 (#146, open) therefore constrains **where** these two can be re-checked, not
 whether the rows are `met`; the toolchain pin is not relaxed to make a check
 pass. A re-pin of `attest/item9.json`'s `pins.tools` shows up as `--check`
