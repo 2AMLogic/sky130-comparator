@@ -1,0 +1,57 @@
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * trnoise pair injection calibration -- na=0.0003408613800814516 ts=3.7e-10
+
+Doing analysis at TEMP = 27.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value :  8.71728e-07
+ Reference value :  1.73881e-06
+ Reference value :  2.58389e-06
+ Reference value :  3.40736e-06
+ Reference value :  4.23765e-06
+ Reference value :  5.06726e-06
+ Reference value :  5.92635e-06
+ Reference value :  6.78307e-06
+ Reference value :  7.62321e-06
+ Reference value :  8.49153e-06
+ Reference value :  9.29824e-06
+ Reference value :  1.01596e-05
+ Reference value :  1.10456e-05
+ Reference value :  1.18830e-05
+ Reference value :  1.27168e-05
+ Reference value :  1.35422e-05
+ Reference value :  1.44463e-05
+ Reference value :  1.53855e-05
+ Reference value :  1.62775e-05
+ Reference value :  1.71282e-05
+ Reference value :  1.79868e-05
+ Reference value :  1.88552e-05
+ Reference value :  1.97465e-05
+ Reference value :  2.06267e-05
+ Reference value :  2.15048e-05
+ Reference value :  2.23251e-05
+ Reference value :  2.31313e-05
+ Reference value :  2.39357e-05
+ Reference value :  2.47678e-05
+ Reference value :  2.56077e-05
+ Reference value :  2.64170e-05
+ Reference value :  2.72428e-05
+ Reference value :  2.81546e-05
+ Reference value :  2.90283e-05
+ Reference value :  2.99018e-05
+ Reference value :  3.07608e-05
+ Reference value :  3.16821e-05
+ Reference value :  3.26810e-05
+ Reference value :  3.35686e-05
+ Reference value :  3.44904e-05
+ Reference value :  3.53657e-05
+ Reference value :  3.62086e-05
+No. of Data Rows : 3500009
+cal_std_p=0.000279319
+cal_std_n=0.000278835
+cal_std_diff=0.000393289
+cal_corr=0.00700869
+Note: Simulation executed from .control section 

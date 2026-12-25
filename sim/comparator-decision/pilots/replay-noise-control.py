@@ -19,7 +19,10 @@ def main():
         # Optional argv[1]: a new directory that keeps the decks and waveforms.
         root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(tmp)
         root.mkdir(parents=True, exist_ok=True)
+        # Optional argv[2]: run only that variant (the two decks are independent).
         for name, project in (("original", False), ("projected", True)):
+            if len(sys.argv) > 2 and name != sys.argv[2]:
+                continue
             deck = nt._noise_tran_pickoff_deck(info, "fs", 125, 0, 10000, 1, 1, name,
                                                differential_only=project)
             for source, pair, sign, bias in (("Vinp", "input", 1, nt.VCM), ("Vinn", "input", -1, nt.VCM),

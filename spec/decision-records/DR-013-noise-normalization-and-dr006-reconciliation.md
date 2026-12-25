@@ -183,7 +183,9 @@ and its Amendment 1:
    verification. The four signed readings below reproduce the centered gain
    with the gain decks at `b8fd03ac`, extracted fs/125 °C, 1.8 V, sky130A
    `f6eeac7`, ngspice-47. The output is measured 0.65 ns after the evaluate
-   edge. These are noise-free diagnostic readings.
+   edge. These are noise-free diagnostic readings
+   (partly archived: only +0.2 mV has a deck and log, −0.1 and −0.2 mV have
+   values only, +0.1 mV is still outstanding; [record](../../sim/comparator-decision/records/20261225-153200-4d220ae4.md)).
 
    | Signed input (mV) | Differential output pick-off (mV) |
    |---:|---:|
@@ -192,10 +194,13 @@ and its Amendment 1:
    | +0.1 | 16.30653 |
    | +0.2 | 18.01154 |
 
-   The calibration-only run at the mean steering bias (1.2986185 V) measured
-   0.817302 V/V RMS per unit source amplitude. Its uniform-grid differential
-   checks gave 0.657851 mV (input target 0.663605) and 0.393808 mV (gate
-   target 0.394171). This run stopped before the Monte Carlo trials. The
+   A calibration-only run at the mean steering bias (1.2986185 V), [archived
+   here](../../sim/comparator-decision/corners/dr013-calibration-20261225-151500-160769db/), measured
+   0.817696 V/V RMS per unit source amplitude. Its uniform-grid differential
+   checks gave 0.663478 mV (input target 0.663605) and 0.393289 mV (gate
+   target 0.394171). An earlier unarchived run at `b8fd03ac` reported
+   0.817302, 0.657851 and 0.393808; this record replaces those values.
+   This run stopped before the Monte Carlo trials. The
    clocked spread under the current calibration awaits a fleet replay.
 
    Independent sides also inject common-mode RMS of half the differential
@@ -205,7 +210,7 @@ and its Amendment 1:
    trace. Projecting both pairs onto equal and opposite disturbances kept
    their instantaneous differences intact. The differential output pick-off
    moved from 12.46570 to 12.46778 mV. This single draw tests sensitivity
-   to common mode. Estimating the effect on spread requires an ensemble
+   to common mode (no committed output yet; [record](../../sim/comparator-decision/records/20261225-153200-4d220ae4.md)). Estimating the effect on spread requires an ensemble
    comparison. The runner's `--differential-only` option provides the control.
    [Replay](../../sim/comparator-decision/pilots/replay-noise-control.py) ·
    [Archived waveform](../../sim/comparator-decision/pilots/fs125-noise-control-20261204.csv).
@@ -343,6 +348,8 @@ The following evidence is needed for whole-comparator closure.
    | 1 GHz | 0.6009033 | 1.224311 |
    | 4 GHz | 1.356747 | 1.263180 |
    | 16 GHz | 2.093402 | 1.352387 |
+
+   Decks and raw logs: [`dr013-bandwidth-20261225-151407-160769db`](../../sim/comparator-decision/corners/dr013-bandwidth-20261225-151407-160769db/), which also holds the `fs`/125 °C deck behind the 6.851408 V/V gain below ([record](../../sim/comparator-decision/records/20261225-153200-4d220ae4.md)).
 
    Referring each frequency through the falling gain amplifies the
    high-frequency input integral. Referring integrated output noise through
