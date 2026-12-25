@@ -1,13 +1,13 @@
 {
   "tool": {
-    "klt_pin": "klayout-tools 0.8.0 (klt 0.8.0), klayout 0.30.12",
+    "klt_pin": "klayout-tools 0.10.10 (klt 0.10.10), klayout 0.30.14",
     "engine": "klayout",
-    "engine_version": "0.30.12"
+    "engine_version": "0.30.14"
   },
   "method": "negative controls for layout/lvs-report.json: one klt lvs compare per row, each against a perturbed scratch copy of sim/comparator-decision/testbench/comparator_core.spice (the committed netlist is never written to) and the same layout/comparator.gds the signoff run used. A row with compare_covers_this=true asserts the compare DETECTS that defect (so the signoff match is not vacuous); a row with compare_covers_this=false asserts it does NOT -- those are the holes layout/README.md's LVS section discloses. Each row also records supply_pairing, the measurement T1 item 11's LVS half is graded on (klt signoff's _lvs_reference_carries_supplies): see layout/README.md -> 'Why item 11 is cited'.",
   "signoff_report": "layout/lvs-report.json",
   "signoff_status": "match",
-  "signoff_layout_sha256": "d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c",
+  "signoff_layout_sha256": "db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906",
   "signoff_reference_sha256": "e83be11dee6279b1a97a81c7cc27764147f15dabbac7f13df5134b75ad835ab4",
   "signoff_supply_pairing": {
     "net_correspondence_rows": 12,
@@ -210,12 +210,12 @@
       "reads_as": "MOSFET width IS compared",
       "expected_status": "mismatch",
       "observed_status": "mismatch",
-      "error_count": 7,
+      "error_count": 3,
       "category_counts": {
         "device.geometry_not_compared": 1,
         "device.parameter_excluded": 1,
         "device.placeholder_value": 1,
-        "device.property": 5,
+        "device.property": 1,
         "topology": 3
       },
       "property_findings": [
@@ -224,30 +224,6 @@
           "parameter": "w_um",
           "layout": 13.0,
           "reference": 12.0
-        },
-        {
-          "class": "nfet",
-          "parameter": "as",
-          "layout": 5.46,
-          "reference": 0.0
-        },
-        {
-          "class": "nfet",
-          "parameter": "ad",
-          "layout": 5.46,
-          "reference": 0.0
-        },
-        {
-          "class": "nfet",
-          "parameter": "ps",
-          "layout": 27.68,
-          "reference": 0.0
-        },
-        {
-          "class": "nfet",
-          "parameter": "pd",
-          "layout": 27.68,
-          "reference": 0.0
         }
       ],
       "supply_pairing": {
@@ -338,12 +314,12 @@
       "reads_as": "connectivity IS compared",
       "expected_status": "mismatch",
       "observed_status": "mismatch",
-      "error_count": 7,
+      "error_count": 3,
       "category_counts": {
         "device.geometry_not_compared": 1,
         "device.parameter_excluded": 1,
         "device.placeholder_value": 1,
-        "device.property": 5,
+        "device.property": 1,
         "device.unmatched": 1,
         "topology": 2
       },
@@ -353,30 +329,6 @@
           "parameter": "w_um",
           "layout": 8.0,
           "reference": 16.0
-        },
-        {
-          "class": "pfet",
-          "parameter": "as",
-          "layout": 3.36,
-          "reference": 0.0
-        },
-        {
-          "class": "pfet",
-          "parameter": "ad",
-          "layout": 3.36,
-          "reference": 0.0
-        },
-        {
-          "class": "pfet",
-          "parameter": "ps",
-          "layout": 16.84,
-          "reference": 0.0
-        },
-        {
-          "class": "pfet",
-          "parameter": "pd",
-          "layout": 16.84,
-          "reference": 0.0
         }
       ],
       "supply_pairing": {

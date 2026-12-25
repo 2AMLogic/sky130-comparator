@@ -60,7 +60,7 @@ job asserts `ngspice --version` reports `ngspice-46` before running
 to `main` and `workflow_dispatch` only. If the pin changes, update the
 workflow's URL, digest and cache key together with `sim/toolchain.json`.
 
-## Signoff tooling (klt, recorded 2026-09-24)
+## Signoff tooling (klt, recorded 2026-09-24; re-pinned 2026-12-25)
 
 The T1 signoff manifest (issue #31) is graded by
 [`klt`](https://github.com/2AMLogic/klayout-tools)'s `klt signoff
@@ -69,28 +69,32 @@ The T1 signoff manifest (issue #31) is graded by
 
 | Tool | Version | Install path |
 | --- | --- | --- |
-| klt (klayout-tools) | `0.8.0` | `uv tool install "klayout-tools==0.8.0" --with klayout==0.30.12`, or a venv: `pip install "klayout-tools==0.8.0" "klayout==0.30.12"` |
-| klayout (engine under klt) | `0.30.12` | same install; `klayout_tools.build_identity.klayout_version_expected()` |
+| klt (klayout-tools) | `0.10.10` | `uv tool install "klayout-tools==0.10.10" --with klayout==0.30.14`, or a venv: `pip install "klayout-tools==0.10.10" "klayout==0.30.14"` |
+| klayout (engine under klt) | `0.30.14` | same install; `klayout_tools.build_identity.klayout_version_expected()` |
 
 ```sh
-klt --version       # -> klt 0.8.0
-python -c "import klayout; print(klayout.__version__)"   # -> 0.30.12
+klt --version       # -> klt 0.10.10
+python -c "import klayout; print(klayout.__version__)"   # -> 0.30.14
 ```
 
-The install is pinned the same way in CI (`klayout-tools==0.8.0`,
-`klayout==0.30.12`) so the committed evidence record
+The install is pinned the same way in CI (`klayout-tools==0.10.10`,
+`klayout==0.30.14`) so the committed evidence record
 (`manifests/t1-signoff-report.json`) and every re-grade are produced by the
 same grader build.
 
 **Why the engine is pinned too.** klt declares `klayout>=0.30`, so an
-unpinned install resolves whatever klayout is newest that day; klt 0.8.0
-build-tests against `klayout==0.30.12` and stamps
+unpinned install resolves whatever klayout is newest that day; klt 0.10.10
+build-tests against `klayout==0.30.14` and stamps
 `provenance.klayout_version_mismatch: true` (plus a stderr warning that
 "DRC/LVS report counts … may differ") on any other engine. Measured on this
 repo's own layout, klayout 0.30.10 and 0.30.12 produce a `klt drc` envelope
 that is identical field-for-field apart from that version string and
-boolean — but the committed envelope should not carry a self-declared
-reproducibility warning, so the pin names the engine klt expects.
+boolean (at the 0.8.0 pin), and at the 0.10.10 pin klayout 0.30.12 and
+0.30.14 agree the same way — the `klt drc` envelope differs only in those
+two fields, and `klt extract --parasitics` writes a byte-identical netlist
+with identical R/C totals — but the committed envelope should not carry a
+self-declared reproducibility warning, so the pin names the engine klt
+expects (issue #594 moved both together).
 
 **For `klt extract --parasitics` the pin is load-bearing, not cosmetic**
 (issue #57). *Historical measurement at the 0.6.0 pin* (issue #123 re-measured
@@ -112,13 +116,19 @@ use a **throwaway** environment rather than changing host tooling:
 ```sh
 uv venv /tmp/pex-pin-env
 uv pip install --python /tmp/pex-pin-env/bin/python \
-    "klayout-tools==0.8.0" "klayout==0.30.12"
+    "klayout-tools==0.10.10" "klayout==0.30.14"
 PATH=/tmp/pex-pin-env/bin:$PATH python3 layout/extract_pex.py
 ```
 
-Bumping the pin is deliberate and lands in one change: this doc, both CI
-installs, `layout/extract_pex.py`'s `PINNED_*` constants, and the regenerated
-artifacts together — the same policy `t1-signoff.yml`'s own header states.
+Bumping the pin is deliberate and lands in one change: this doc, every CI
+install line, `layout/gen_comparator.py`'s `KLT_VERSION` / `KLAYOUT_VERSION`
+(the single source of truth `layout/extract_pex.py`'s `PINNED_*` aliases
+import), and the regenerated artifacts together — the same policy
+`t1-signoff.yml`'s own header states. **A pin move is a re-measurement, and
+it can move the layout**: the 0.10.10 move (issue #594) redrew the
+`res_array` end contacts, which grew the load-resistor strip into the
+absorber column until the floorplan was taught to follow the measured strip
+width (`layout/README.md` → "klt 0.10.10 regeneration").
 
 Signoff runs pass `--tiers-doc manifests/design-evidence-tiers.md` — a
 vendored, pinned copy of the klayout-tools checklist doc — so the record is

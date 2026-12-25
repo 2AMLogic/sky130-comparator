@@ -138,7 +138,7 @@ jobs:
         run: python3 scripts/check-artifact-manifests.py check --tree "$TARGET_SHA"
 
       - name: Install klt (pinned; see manifests/README.md)
-        run: python -m pip install "klayout-tools==0.8.0" "klayout==0.30.12"
+        run: python -m pip install "klayout-tools==0.10.10" "klayout==0.30.14"
 
       # The klt pin's single source of truth is layout/gen_comparator.py
       # (issue #245); the sky130 PDK pin's is sim/pdk.json (issue #275).
@@ -210,8 +210,9 @@ jobs:
       # would report a reconstruction failure rather than real drift. No PDK
       # needed -- nothing here resolves one.
       #
-      # Runs on the main klt 0.8.0 install above: the envelope was re-measured
-      # under 0.8.0 (issue #204; verdict unchanged, see layout/README.md).
+      # Runs on the main klt 0.10.10 install above: the envelope was re-measured
+      # under 0.8.0 (issue #204) and again under 0.10.10 (issue #594; verdict
+      # unchanged, see layout/README.md).
       - name: Re-hash the committed LVS envelope's own inputs
         run: klt lvs --check layout/lvs-report.json
 
@@ -222,7 +223,7 @@ jobs:
       # `klt signoff`'s item-11 path re-read it from disk without checking it
       # against the envelope's own provenance.spec.content_hash
       # (klayout-tools#2496), so an edited spec would silently change what a
-      # citation was graded on; at the 0.8.0 pin item 11 checks the spec
+      # citation was graded on; since the 0.8.0 pin item 11 checks the spec
       # digest and grades drift as `stale_evidence`. This step re-runs the
       # documented command and byte-compares the full JSON on purpose: a
       # drift in findings, skipped work or the recorded versions
@@ -238,7 +239,8 @@ jobs:
       # curated-table names, not an install (the same reason this job stays
       # PDK-free).
       #
-      # Re-measured under klt 0.8.0 (ERC schema_version 2; issue #204).
+      # Re-measured under klt 0.8.0 (ERC schema_version 2; issue #204) and
+      # klt 0.10.10 (issue #594).
       - name: Re-run the committed ERC supply spec and diff the envelope
         run: |
           klt erc layout/comparator.gds layout/erc-spec.json \
@@ -293,7 +295,7 @@ jobs:
       # (resistances differ up to 2.3x per net between klt builds), so a bump
       # here is a re-measurement (issues #125, #204), not a pin edit.
       - name: Install klt + ciel (pinned; see docs/environment-setup.md)
-        run: python -m pip install "klayout-tools==0.8.0" "klayout==0.30.12" ciel==2.6.1
+        run: python -m pip install "klayout-tools==0.10.10" "klayout==0.30.14" ciel==2.6.1
 
       - name: Gate selftest (hermetic; proves a wrong count fails)
         run: python3 scripts/check-layout-device-count.py selftest
@@ -414,7 +416,7 @@ jobs:
       # into a failure under --require-pdk (issue #315). Same pin as the
       # signoff job.
       - name: Install klt (pinned; same pin as the signoff job)
-        run: python -m pip install "klayout-tools==0.8.0" "klayout==0.30.12"
+        run: python -m pip install "klayout-tools==0.10.10" "klayout==0.30.14"
 
       # Reduced default mode (the "check:ci" mode); --require-pdk turns a
       # missing ngspice/PDK into a failure instead of a skip. Stage 4's
@@ -489,7 +491,7 @@ jobs:
           echo "$out" | grep -q 'XSCHEM V3.4.7' || { echo "::error::xschem 3.4.7 required"; exit 1; }
 
       - name: Install klt + ciel (pinned; same pins as the other jobs)
-        run: python -m pip install "klayout-tools==0.8.0" "klayout==0.30.12" ciel==2.6.1
+        run: python -m pip install "klayout-tools==0.10.10" "klayout==0.30.14" ciel==2.6.1
 
       - name: Enable the pinned sky130A PDK (sim/pdk.json)
         run: ciel enable --pdk-family sky130 -l sky130_fd_pr f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7

@@ -38,6 +38,6 @@
   "cold_start": {"argv": ["bash", "sim/selftest.sh", "--quick"]},
   "pins": {
     "pdk": {"name": "sky130A", "revision": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"},
-    "tools": {"ngspice": "46", "xschem": "3.4.7", "klt": "0.8.0", "klayout": "0.30.12"}
+    "tools": {"ngspice": "46", "xschem": "3.4.7", "klt": "0.10.10", "klayout": "0.30.14"}
   }
 }
