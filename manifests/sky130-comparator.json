@@ -118,11 +118,11 @@
     },
     "9": {
       "file": "evidence/item9.json",
-      "content_hash": "sha256:cb938ed9fd8bff2e188f36871cf9c26488ae63f47ba44c08bdb1e396e20fd303"
+      "content_hash": "sha256:c1ded43368ad4d40da2fe9ce497566c8cfc1ad2bc7a1bb297ba90d3592a2d775"
     },
     "10": {
       "file": "evidence/item10.json",
-      "content_hash": "sha256:f11d4e2b75ea252c6d5e618ee765c1669ff434b2b5c683a392c28f55dfe6bb6c"
+      "content_hash": "sha256:dcb10145e46076ae4da28a98437eb2230651cafa44ce408c4f1c619c6c9397dc"
     },
     "11": [
       {

@@ -184,8 +184,9 @@ and its Amendment 1:
    with the gain decks at `b8fd03ac`, extracted fs/125 °C, 1.8 V, sky130A
    `f6eeac7`, ngspice-47. The output is measured 0.65 ns after the evaluate
    edge. These are noise-free diagnostic readings
-   (partly archived: only +0.2 mV has a deck and log, −0.1 and −0.2 mV have
-   values only, +0.1 mV is still outstanding; [record](../../sim/comparator-decision/records/20261225-153200-4d220ae4.md)).
+   (decks and logs: [+0.2 mV](../../sim/comparator-decision/corners/dr013-gain-20261225-152558-4d220ae4/),
+   [the other three](../../sim/comparator-decision/corners/dr013-gain-20261225-165020-2c8f9ae0/);
+   [record](../../sim/comparator-decision/records/20261225-170500-2c8f9ae0.md)).
 
    | Signed input (mV) | Differential output pick-off (mV) |
    |---:|---:|
@@ -210,7 +211,7 @@ and its Amendment 1:
    trace. Projecting both pairs onto equal and opposite disturbances kept
    their instantaneous differences intact. The differential output pick-off
    moved from 12.46570 to 12.46778 mV. This single draw tests sensitivity
-   to common mode (no committed output yet; [record](../../sim/comparator-decision/records/20261225-153200-4d220ae4.md)). Estimating the effect on spread requires an ensemble
+   to common mode ([decks and logs](../../sim/comparator-decision/corners/dr013-control-20261225-165020-2c8f9ae0/); [record](../../sim/comparator-decision/records/20261225-170500-2c8f9ae0.md)). Estimating the effect on spread requires an ensemble
    comparison. The runner's `--differential-only` option provides the control.
    [Replay](../../sim/comparator-decision/pilots/replay-noise-control.py) ·
    [Archived waveform](../../sim/comparator-decision/pilots/fs125-noise-control-20261204.csv).
@@ -480,6 +481,10 @@ The following evidence is needed for whole-comparator closure.
   comparator AC noise bench carries the same `Vinp`-only `AC 1` + `× sqrt(2)`
   normalization noted in PR #288 EE review finding F5; the embedded comparator has its own topology and requires its own
   balanced-drive comparison. [SAR ADC issue #1213](https://github.com/2AMLogic/sky130-sar-adc/issues/1213).
+- **Report §2 at merge `2c8f9ae0`.** Merging `main` replaced its rewritten
+  §2 noise text, which used the √2-scaled framing this record retires, with
+  the balanced-drive text. This is intentional. Main's SG13G2 comparison
+  paragraph is kept.
 - **Remaining historical clocked records.** The three schematic `noise-tran`
   records (`20261121-091933/094511/100659-4d73da9`) and six non-`fs`/125 °C
   extracted `noise-tran` records (`20261122-123625..123631-a22c816` excluding
