@@ -1,44 +1,68 @@
 #!/usr/bin/env python3
-"""WORK_PLAN.md guide:plan-body region gate (issue #344): the text between
+"""WORK_PLAN.md guide:plan-body region gate (issue #344, reconciled with
+the Guide's stamp-on-write by issue #544): the text between
 `<!-- guide:plan-body:start -->` and `<!-- guide:plan-body:end -->` is
-renderer-owned -- `update_work_plan()` (.loom/roles/guide.md) compares
-`render_plan_body()`'s output byte-for-byte against the committed region --
-so ANY line the renderer cannot produce makes `new_body != old_body` on
-every Guide tick, regardless of label state, and the no-op debounce is
-unreachable: the #5890/#5930 docs-churn failure mode the role file marks
-DO NOT REINTRODUCE.
+renderer-owned -- `update_work_plan()` (.loom/roles/guide-documents.md)
+compares `render_plan_body()`'s output against the committed region --
+so ANY line the renderer cannot produce, and the Guide cannot normalize
+away, makes `new_body != old_body` on every Guide tick, regardless of
+label state, and the no-op debounce is unreachable: the #5890/#5930
+docs-churn failure mode the role file marks DO NOT REINTRODUCE.
 
 The observed recurrence (issue #344): two consecutive Guide docs PRs
 (#342, #343) hand-typed a `_Generated: <timestamp> (snapshot; compare
-against live labels)_` line as the first line inside the region.
-`render_plan_body()` emits no such line (`grep -c Generated
-.loom/roles/guide.md` -> 0), so the stamp is per-tick re-invention, and
-each copy cost a Judge `changes-requested` pass plus a Doctor fix round
-trip on a PR whose substantive label-state content was correct both
-times. This gate turns that recurrence into a red CI run on the PR
-itself, before the Judge sees it.
+against live labels)_` line as the first line inside the region, when
+nothing in the Guide emitted or removed such a line. The stamp was
+per-tick re-invention, and each copy cost a Judge `changes-requested`
+pass plus a Doctor fix round trip on a PR whose substantive label-state
+content was correct both times. This gate turns that recurrence into a
+red CI run on the PR itself, before the Judge sees it.
+
+One stamp line is legitimate since Loom #13909 (stamp-on-write, in this
+repo since `8e7bb5cb`, 2026-12-04): the Guide's splice step writes
+`_Generated: <UTC instant> (snapshot; compare against live labels)_` as
+the region's FIRST line (`plan_stamp_line()`; `render_plan_body()` still
+emits no such line), and normalizes the committed body through
+`strip_plan_stamp()` before the equality test. That exact line -- and
+only that line -- therefore never reaches the comparison and cannot make
+an unchanged tick look changed. The gate mirrors `strip_plan_stamp()`,
+the sed `1{/^_Generated: .* (snapshot; compare against live labels)_$/d;}`
+-- line 1 only, anchored at column 0 and at the line end -- and denies
+every other timestamp-stamp line: the `_Generated: ...` shape on any line
+but the first (after body text, behind a blank line 1, doubled); an
+indented or bare `Generated:` variant; a first line that only resembles
+the stamp (another suffix, trailing whitespace). Each of those survives
+`strip_plan_stamp()` and defeats the debounce exactly as before (issue
+#544).
+
+Line endings are the one divergence from the sed: `splitlines()` still
+normalizes a CRLF working-tree checkout of an LF blob, so the stamp
+passes there too, whereas a plan committed with literal CRLF bytes fails
+the Guide's equality test on every line, stamp or none.
 
 Deny-list, not renderer re-implementation: the gate cannot call the shell
 renderer, and reimplementing `render_plan_body()` in Python would
 duplicate the vendored role file and drift with it (rejected in issue
-#344). The minimal mechanical check that catches the observed failure is
-denying the timestamp-stamp prefix on any region line -- the observed
-`_Generated: ...` shape, a bare `Generated: ...`, indented variants
-included (`\\b` keeps a word like `GeneratedX` from matching). No
-committed WORK_PLAN.md line starts with "Generated" (measured 2026-11-18
-@ `9757cc9`: `grep -c Generated WORK_PLAN.md` -> 0), so the deny-list has
-no legitimate shape to false-positive on. Other renderer-drift shapes are
-out of scope (issue #344).
+#344). The minimal mechanical check is the timestamp-stamp prefix above
+(`\\b` keeps a word like `GeneratedX` from matching) plus the one
+stripped shape. No committed WORK_PLAN.md line starts with "Generated"
+(measured 2026-12-06 @ `884b8eca`: `grep -c Generated WORK_PLAN.md` ->
+0 -- the committed region predates the stamp-on-write splice), so the
+committed-tree case below exercises the stampless shape and the fixture
+matrix the stamped one. Other renderer-drift shapes are out of scope
+(issue #344).
 
 `selftest` is hermetic: the case matrix runs on fixture text through the
 same pure check the gate uses (no repo reads for the matrix itself), plus
 one committed-tree regression case -- the checked-in WORK_PLAN.md must
-pass. Covered: a clean region passes; the `_Generated:` stamp inside the
-region fails; the identical line outside the markers passes; missing
-start / end / both markers fail; doubled (unbalanced) and out-of-order
-markers fail; CRLF line endings extract and scan the same; and region
-markdown the renderer legitimately emits (headings, bullets, `_None._`)
-does not false-positive.
+pass. Covered: a clean region passes; the plan stamp passes as line 1,
+alone or above body text, LF or CRLF; the same stamp fails on any other
+line, behind a blank line 1, doubled, indented, bare (`Generated:`), with
+another suffix or with trailing whitespace; the identical line outside
+the markers passes; missing start / end / both markers fail; doubled
+(unbalanced) and out-of-order markers fail; CRLF line endings extract and
+scan the same; and region markdown the renderer legitimately emits
+(headings, bullets, `_None._`) does not false-positive.
 
 Same `_gate_common` convention as the other gates in this directory.
 
@@ -69,6 +93,18 @@ END_MARKER = "<!-- guide:plan-body:end -->"
 #: debounce just as thoroughly -- while `\\b` keeps a word merely starting
 #: with "Generated" (e.g. `GeneratedX`) from matching.
 STAMP_RE = re.compile(r"^\s*_?Generated\b")
+
+#: The one line the deny-list above exempts: the plan stamp the Guide's
+#: splice step writes as the region's first line (Loom #13909), in the
+#: exact shape `strip_plan_stamp()` (.loom/roles/guide-documents.md)
+#: removes before its equality test. Its sed,
+#: `1{/^_Generated: .* (snapshot; compare against live labels)_$/d;}`,
+#: as a full match: line 1 only, anchored at column 0 AND at the line
+#: end. A near-miss (indented, bare `Generated:`, another suffix,
+#: trailing text) is not stripped by the sed, so it must fail here too
+#: (issue #544); keep in lockstep with the sed.
+PLAN_STAMP_RE = re.compile(
+    r"_Generated: .* \(snapshot; compare against live labels\)_")
 
 
 def extract_region(text: str, name: str) -> tuple[list[str], int] | None:
@@ -113,34 +149,47 @@ def extract_region(text: str, name: str) -> tuple[list[str], int] | None:
 
 
 def check_plan_body(text: str, name: str) -> None:
-    """The pure check: extract the region, deny the timestamp stamp.
+    """The pure check: extract the region, exempt the line-1 plan stamp,
+    deny every other timestamp stamp.
 
     Reports via `_gate_common.fail()`/`ok()`; the failure message names
     the offending line and tells the author the region is renderer-owned
-    and must not carry a timestamp (issue #344 acceptance criterion).
+    and carries no timestamp beyond the line-1 plan stamp (issues #344
+    and #544 acceptance criteria).
     """
     extracted = extract_region(text, name)
     if extracted is None:
         return
     body, first_lineno = extracted
+    # The same conditional line-1 delete as strip_plan_stamp(): drop the
+    # plan stamp when -- and only when -- line 1 is exactly that shape,
+    # then scan what the Guide's equality test would actually see.
+    scan, scan_lineno = body, first_lineno
+    if scan and PLAN_STAMP_RE.fullmatch(scan[0]):
+        scan, scan_lineno = scan[1:], scan_lineno + 1
     stamped = [(lineno, line)
-               for lineno, line in enumerate(body, first_lineno)
+               for lineno, line in enumerate(scan, scan_lineno)
                if STAMP_RE.match(line)]
     if stamped:
         for lineno, line in stamped:
             fail(f"{name}:{lineno}: `{line.strip()}` -- a timestamp stamp "
-                 "inside the guide:plan-body region. This region is "
-                 "RENDERER-OWNED: render_plan_body() emits every line of "
-                 "it, and update_work_plan() compares that output "
-                 "byte-for-byte against the committed region, so a "
-                 "hand-typed stamp makes every Guide tick see a diff and "
-                 "defeats the no-op debounce (issues #5890/#5930/#344). "
-                 "Delete the line -- the region must not carry a "
-                 "timestamp; the file-level snapshot note belongs OUTSIDE "
-                 "the markers")
+                 "the guide:plan-body region may not carry. This region is "
+                 "RENDERER-OWNED: update_work_plan() compares "
+                 "render_plan_body()'s output against the committed "
+                 "region, and the only stamp it normalizes away is "
+                 "`_Generated: <UTC instant> (snapshot; compare against "
+                 "live labels)_` as the region's FIRST line "
+                 "(strip_plan_stamp(), Loom #13909). This line is not "
+                 "that -- another shape, or not line 1 -- so it survives "
+                 "the normalization, makes every Guide tick see a diff "
+                 "and defeats the no-op debounce (issues #5890/#5930/#344). "
+                 "Delete the line -- the file-level snapshot note belongs "
+                 "OUTSIDE the markers")
         return
     ok(f"{name}: plan-body region clean ({len(body)} renderer-owned "
-       "line(s), no timestamp stamp)")
+       f"line(s); line-1 plan stamp: "
+       f"{'present' if scan_lineno != first_lineno else 'absent'}; "
+       "no other timestamp stamp)")
 
 
 def run_gate(args: argparse.Namespace) -> int:
@@ -177,6 +226,9 @@ def run_selftest(args: argparse.Namespace) -> int:
     def wrap(body: str) -> str:
         return f"intro prose\n{START_MARKER}\n{body}{END_MARKER}\noutro\n"
 
+    # The plan stamp the Guide's splice step writes as the region's first
+    # line (plan_stamp_line(), Loom #13909): the exact shape
+    # strip_plan_stamp() removes, and the only stamp line the gate accepts.
     stamp = ("_Generated: 2026-11-18T13:45:00Z (snapshot; compare against "
              "live labels)_\n")
     # Region markdown the renderer legitimately emits (a slice of the
@@ -188,12 +240,27 @@ def run_selftest(args: argparse.Namespace) -> int:
     check("accepts a clean region", False, wrap(legit_body))
     check("accepts an empty region (markers only)", False,
           wrap(""))
-    check("rejects the observed _Generated: stamp inside the region", True,
-          wrap(stamp + legit_body))
+    check("accepts the plan stamp as the region's first line (Guide splice "
+          "shape)", False, wrap(stamp + legit_body))
+    check("accepts a stamp-only region (the splice of an empty render)",
+          False, wrap(stamp))
+    check("rejects the plan stamp on a non-first region line", True,
+          wrap(legit_body + stamp))
+    check("rejects a second stamp under a valid line-1 stamp", True,
+          wrap(stamp + stamp))
+    check("rejects the plan stamp on line 2 behind a blank line 1", True,
+          wrap("\n" + stamp))
     check("rejects a bare Generated: stamp (no underscores) inside the "
           "region", True, wrap("Generated: 2026-11-18T00:00:00Z\n"))
-    check("rejects an indented _Generated: stamp inside the region", True,
+    check("rejects a bare Generated: stamp in the line-1 plan stamp shape",
+          True, wrap(stamp[1:]))
+    check("rejects an indented plan stamp on line 1", True,
           wrap("  " + stamp))
+    check("rejects a line-1 stamp missing the (snapshot; compare against "
+          "live labels)_ suffix", True,
+          wrap("_Generated: 2026-11-18T13:45:00Z (snapshot)_\n"))
+    check("rejects a line-1 stamp with trailing whitespace", True,
+          wrap(stamp.rstrip("\n") + " \n"))
     check("accepts the identical stamp line outside the markers (prose is "
           "free)", False,
           f"intro {START_MARKER}\n{legit_body}{END_MARKER}\n"
@@ -213,12 +280,15 @@ def run_selftest(args: argparse.Namespace) -> int:
           f"intro\n{END_MARKER}\n{legit_body}{START_MARKER}\noutro\n")
     check("accepts a CRLF file whose region is clean", False,
           wrap(legit_body).replace("\n", "\r\n"))
-    check("rejects a CRLF file whose region carries the stamp", True,
-          wrap(stamp + legit_body).replace("\n", "\r\n"))
+    check("accepts a CRLF file whose region carries a line-1 plan stamp",
+          False, wrap(stamp + legit_body).replace("\n", "\r\n"))
+    check("rejects a CRLF file whose region carries the stamp on a "
+          "non-first line", True,
+          wrap(legit_body + stamp).replace("\n", "\r\n"))
 
     # Committed-tree regression case (hermetic stdlib read): the checked-in
-    # WORK_PLAN.md must pass the gate, so the #342/#343 stamp cannot be
-    # re-added on main unnoticed.
+    # WORK_PLAN.md must pass the gate, so a stamp strip_plan_stamp() cannot
+    # remove cannot land on main unnoticed.
     try:
         committed = (repo / WORK_PLAN).read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
@@ -236,14 +306,16 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="WORK_PLAN.md guide:plan-body gate: the region between "
         "the plan-body markers is renderer-owned (issue #344); fail on any "
-        "line carrying a _Generated:/Generated: timestamp stamp, or on "
-        "missing/unbalanced markers"
+        "line carrying a _Generated:/Generated: timestamp stamp other than "
+        "the plan stamp as line 1 (issue #544), or on missing/unbalanced "
+        "markers"
     )
     sub = parser.add_subparsers(dest="mode", required=True)
 
     p_gate = sub.add_parser(
         "gate", help="fail if the committed WORK_PLAN.md plan-body region "
-        "carries a timestamp stamp or broken markers"
+        "carries a timestamp stamp anywhere but a first-line plan stamp, "
+        "or broken markers"
     )
     p_gate.add_argument("--repo-root", default=str(REPO_ROOT))
 

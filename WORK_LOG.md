@@ -9,8 +9,111 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-24
+
+- **PR #591**: chore(loom): resync installed Loom to v0.20.176
+
+### 2026-12-23
+
+- **PR #584**: Bump Repo Skills 0.29.20 -> 0.29.29
+
+### 2026-12-22
+
+- **PR #588**: chore(loom): resync installed Loom to v0.20.165
+- **PR #586**: refactor: read power-batch graded corners from the shared grid
+- **PR #585**: docs(sim): record the N=200 post-layout offset at ff_mm
+- **PR #580**: sim: record the N=200 post-layout offset at tt_mm through the resumable runner
+- **Issue #583** (closed): Remove the duplicate graded-corner list from the power batch runner
+- **Issue #154** (closed): Measure larger-sample post-layout offset with resumable serial campaigns
+- **PR #581**: chore(loom): resync installed Loom to v0.20.164
+
+### 2026-12-21
+
+- **Issue #143** (closed): Auditor Capability Request: Python interpreter for local comparator validation
+
+### 2026-12-19
+
+- **Issue #334** (closed): Guide docs-maintenance PR bodies can carry a stray 'closes #N' that auto-closes an unrelated open issue
+- **Issue #229** (closed): klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist
+
+### 2026-12-17
+
+- **PR #577**: Bump Repo Skills 0.27.8 -> 0.29.20
+
+### 2026-12-16
+
+- **PR #575**: chore(loom): resync installed Loom to v0.20.144
+- **PR #574**: fix(manifests): tie integrator-view measured_area to the compose report
+- **Issue #571** (closed): manifests: reconcile stale measured_area in integrator-view.json and layout/README.md against compose-report.json and gate bbox drift
+- **PR #569**: chore(loom): resync installed Loom to v0.20.136
+- **PR #572**: feat: apply the ratified DR-015 power bound and grade T1 item 5
+- **Issue #568** (closed): Apply the ratified DR-015 power bound: README row, report, prose tests and T1 item 5
+
+### 2026-12-14
+
+- **PR #567**: spec: DR-015, a supply power bound at 100 MHz
+- **Issue #412** (closed): Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor)
+- **PR #566**: sim: N=200 post-layout offset campaign at tt_mm and ff_mm
+
+### 2026-12-13
+
+- **PR #564**: chore(loom): resync installed Loom to v0.20.125
+
+### 2026-12-10
+
+- **Issue #555** (closed): Run integrator-view validation once through the item 10 attestation
+- **PR #563**: ci: run integrator-view audits through item 10
+
+### 2026-12-08
+
+- **PR #561**: chore(loom): resync installed Loom to v0.20.112
+
+### 2026-12-07
+
+- **Issue #552** (closed): sim/harness: the generic PVT and Monte Carlo record writers still hash and snapshot the DUT from two separate reads
+- **Issue #548** (closed): Reduce docs/ROADMAP.md to direction: drop the 2026-11-13 tracker snapshot that WORK_PLAN.md generates live
+- **Issue #554** (closed): Remove the klt-pin literals from pex-batch.sh: derive them from gen_comparator.py like selftest.sh does (the pin gate cannot see them)
+- **Issue #184** (closed): Simplify design/netlist.sh: replace raw xschem call with klt netlist
+- **Issue #547** (closed): Hash and snapshot the comparator DUT from a single read
+- **Issue #544** (closed): WORK_PLAN plan-body gate denies the stamp the installed Guide now writes: every Guide docs PR is red
+- **Issue #534** (closed): Remove the standalone sim unit-suite step already covered by the item 10 check
+- **Issue #432** (closed): Remove or correct the generic Monte Carlo runner (only mc-smoke uses it; docstring contradicts spec)
+- **PR #560**: chore(loom): resync installed Loom to v0.20.108
+- **PR #559**: chore(loom): resync installed Loom to v0.20.103
+- **PR #553**: fix: hash and archive the same netlist read in the harness writers
+- **PR #557**: docs: drop the dated tracker snapshot from docs/ROADMAP.md
+- **PR #558**: refactor: derive the klt pin in pex-batch.sh from gen_comparator.py
+- **PR #549**: fix: hash and archive the same comparator netlist text
+- **PR #550**: chore(loom): resync installed Loom to v0.20.101
+
+### 2026-12-06
+
+- **PR #546**: fix: accept the Guide's line-1 stamp in the WORK_PLAN plan-body gate
+- **PR #545**: ci: drop the standalone sim/tests unit-suite step covered by the item-10 check
+- **PR #542**: docs(sim): say monte_carlo.py is not the comparator offset driver
+- **PR #541**: refactor: netlist comparator.sch through klt netlist, not raw xschem
+- **Issue #146** (closed): Auditor Capability Request: worker toolchain ngspice-46 / xschem 3.4.7 to match sim/toolchain.json
+- **PR #540**: chore(loom): resync installed Loom to v0.20.95
+
+### 2026-12-05
+
+- **PR #538**: chore(loom): resync installed Loom to v0.20.92
+- **PR #537**: Install Repo Skills 0.27.8
+- **Issue #253** (closed): Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records
+- **PR #288**: docs: condense target-spec Basis cells to method + links; file DR-009
+
 ### 2026-12-04
 
+- **PR #536**: chore(loom): resync installed Loom to v0.20.87
+- **Issue #532** (closed): Remove the unconditional monotonic-growth claim from regeneration records
+- **PR #535**: fix: drop the unconditional growth claim from regen records
+- **Issue #531** (closed): Share the regeneration ladder’s baseline selection between request building and grading
+- **PR #533**: fix: use the manifest baseline for regeneration sweeps
+- **PR #529**: chore(loom): resync installed Loom to v0.20.86
+- **Issue #521** (closed): Remove the blanket DR-005 coverage claim from single-point kickback records
+- **PR #522**: fix: describe the measured point in kickback records
+- **Issue #526** (closed): Use the regen outcome for CLI status and the +50 mV post-layout delta
+- **PR #527**: fix(sim): grade regen exit status and +50 mV delta on the classified outcome
 - **Issue #519** (closed): noise-tran post-layout paragraph restates stale leg resistances and an edit count; README's "both records say so" goes stale
 - **PR #524**: fix(sim): drop restated resistance and edit count from post-layout noise-tran records
 
@@ -334,72 +437,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #205**: build: re-measure LVS/ERC/extraction envelopes under klt 0.8.0
 - **Issue #204** (closed): Bump klayout-tools pin 0.7.0 → 0.8.0
 - **PR #201**: feat: attest T1 item 10 with klt 0.8.0 and gate it in CI
-
-### 2026-10-23
-
-- **PR #199**: feat(sim): store new run evidence in the artifact store, commit only manifest + record
-- **Issue #198** (closed): Adopt the common artifact store for sim evidence (manifests in git, bytes via klt artifact)
-
-### 2026-10-20
-
-- **PR #180**: feat: re-pin open_pdks to f6eeac7 via ciel, verify PDK revision from SOURCES
-- **Issue #178** (closed): Re-pin open_pdks to f6eeac7 with ciel; verify PDK revision in search (177 part 1)
-
-### 2026-10-17
-
-- **PR #193**: docs: align layout-envelope docstring with single-path GDS binding
-- **Issue #191** (closed): layout-envelope.py module docstring still describes a provenance.input.paths set
-- **PR #190**: feat: cite T1 item 2 with an artifact-anchored envelope; add item 1/9/10 inventories
-- **Issue #186** (closed): Cite T1 items 1, 2, 9 and 10 with artifact-anchored evidence
-
-### 2026-10-14
-
-- **PR #174**: feat(sim): supplemental reverse-polarity regeneration ladder (#170)
-- **Issue #170** (closed): Mirror gf180's supplemental reverse-polarity ladder fragment (bench-structure parity, gf180-comparator#158/#166)
-- **PR #172**: feat(sim): forward regeneration ladder with gf180 measure names (#171)
-- **Issue #171** (closed): Port gf180's forward regeneration ladder bench structure (prerequisite for #170)
-
-### 2026-10-13
-
-- **PR #169**: chore(loom): disable buildGate for now (pre-PR preflight off)
-
-### 2026-10-12
-
-- **PR #166**: fix: drop empty split-artifact tokens in guard heredoc opener scan; close scratch-symlink bypass
-- **Issue #164** (closed): Guard telemetry: scratch report write triggers worktree confinement
-
-### 2026-10-11
-
-- **Issue #161** (closed): Auditor guard telemetry: destructive cleanup protection
-- **Issue #159** (closed): Simulation cleanup denial: investigate resolved target and preserve worktree confinement
-- **Issue #158** (closed): Unresolved scratch deletion: preserve fail-closed guard pending resolver review
-- **Issue #157** (closed): Guard telemetry: retain raw-field literal body protection
-
-### 2026-10-10
-
-- **PR #155**: docs: refresh consumer compatibility record after DR-004/DR-005 (#153)
-- **Issue #153** (closed): Refresh consumer compatibility record after preamp topology and spec ratification
-- **PR #152**: docs: fix stale DR-002-era ratification prose in README
-- **Issue #148** (closed): README ratification-status prose is stale (frozen at DR-002); contradicts the spec table
-- **PR #151**: ci: run sim/selftest.sh in CI with a cached ngspice 46 build
-- **Issue #149** (closed): CI never runs sim/selftest.sh: the harness's corner-sabotage guard is unexercised
-- **Issue #145** (closed): Guard telemetry: review unresolved worktree write target
-- **Issue #144** (closed): Prevent evidence record collisions from overwriting unpublished simulation runs
-- **PR #147**: feat(sim): atomic exclusive-create evidence record reservation (#144)
-
-### 2026-10-09
-
-- **Issue #137** (closed): Guard telemetry: retain scoped stash creation protection
-- **Issue #133** (closed): Guard telemetry: PR prose triggers installed-file-write denial
-- **Issue #132** (closed): Guard telemetry: retain destructive clean protection
-- **PR #139**: ci: enforce append-only sim/ evidence against Git base
-- **Issue #138** (closed): Enforce append-only simulation evidence against Git history in CI
-- **PR #136**: fix: validate nested pins structure in characterization-envelope (#135)
-- **Issue #135** (closed): Validate malformed characterization pin structures before dereferencing fields
-- **PR #131**: docs: refresh stale README status (#130)
-- **Issue #130** (closed): README status line is stale: says 'just opened, nothing designed yet'
-- **PR #129**: feat: install ratification reviewer trees; correct DR-002/003/004 status (#124)
-- **Issue #124** (closed): Install ratification/ee-key and ratification/market-key reviewer trees (product#151)
-- **PR #126**: feat: pin klt 0.7.0 and restore strict LVS evidence for T1 items 4/11
-- **Issue #123** (closed): Upgrade klt to 0.7.0 and restore strict LVS evidence for T1 item 4
 

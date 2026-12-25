@@ -281,10 +281,11 @@ STEERING_GATE_INJECTION = (
 
 # --- Fixed testbench constants. This repo's target-spec table (top-level
 # README) is ratified per-row -- DR-002 (Offset sigma, Input-referred
-# noise, Kickback) and DR-005 (Decision time); only Supply/power is
-# DRAFT/OPEN with no ratified bound -- so the spec-row constants below
-# carry the DR-002/DR-005 ratified bounds, matching the constants
-# sky130-sar-adc's comparator-decision driver used at the same DUT nodes. ---
+# noise, Kickback), DR-005 (Decision time) and DR-015 (Supply/power, whose
+# bounds live in power.py); no row is left unratified -- so the spec-row
+# constants below carry the DR-002/DR-005 ratified bounds, matching the
+# constants sky130-sar-adc's comparator-decision driver used at the same
+# DUT nodes. ---
 VDD = 1.8  # V -- this repo's own 1.8V core-supply constraint (CLAUDE.md).
 VCM = VDD / 2  # 0.9V common-mode input.
 RESET_NS = 5.0  # reset (CLK=0) duration before the single evaluate edge.
@@ -322,14 +323,15 @@ PROCESS_CORNERS = ["tt", "ss", "ff", "sf", "fs"]
 # repo's OWN design (design/comparator.sch), not the sky130-sar-adc-ported
 # placeholder issue #9 stood up the plumbing against -- and CLAIM_TEXT below
 # states that plus the target-spec table's per-row ratification status
-# (DR-002/DR-005 ratified; only Supply/power DRAFT/OPEN). Both halves of that
+# (DR-002/DR-005/DR-015: every row ratified). Both halves of that
 # have to be said, and said the same way in every record this driver writes. ---
 CLAIM_TEXT = (
     "- **Claim**: None by itself -- top-level README target-spec rows are "
     "graded by their ratifying decision record, and per DR-002 (2026-09-16, "
     "merged) the Offset sigma, Input-referred noise, and Kickback rows are "
     "RATIFIED while per DR-005 (2026-09-22, this campaign's record) Decision "
-    "time vs. overdrive is RATIFIED and only Supply/power stays DRAFT/OPEN. "
+    "time vs. overdrive is RATIFIED, and per DR-015 (2026-12-13) "
+    "Supply/power is RATIFIED. "
     "What this record characterizes is **this repo's own "
     "comparator**: `design/comparator.sch`, the DR-004 static-preamplifier + "
     "StrongARM-latch topology (superseding DR-001's no-preamp scoping) with "
@@ -674,15 +676,10 @@ def kickback_subset_justification(corner: str, temp_c: float) -> str:
             "issue #30's acceptance criteria"
         )
     return (
-        f"one corner per record, by design -- this record measures "
-        f"{corner}/{temp_c:g}C, one of the seven PVT points DR-005 grades the "
-        "ratified rows across. The Kickback row's full graded corner set is "
-        "assembled from one such record per corner rather than from a single "
-        "multi-corner record, so each corner keeps its own independently "
-        "citable evidence and its own delta against the schematic-level "
-        "counterpart at the SAME corner. See the corner-coverage table in "
-        "`sim/comparator-decision/README.md` for which corners are measured "
-        "at which DUT provenance"
+        f"this record measures {corner}/{temp_c:g}C. Reporting one point per "
+        "record lets readers cite each kickback measurement independently. "
+        "See the corner-coverage table in `sim/comparator-decision/README.md` "
+        "for coverage by DUT provenance"
     )
 
 
@@ -693,7 +690,7 @@ def subset_corner_campaign_reason() -> str:
     offset.py and regen.py used to carry byte-identical copies of this
     justification, and both asserted the campaign was waiting on the
     target-spec table's ratification -- a clause the table's own state
-    refuted: four of its five rows are RATIFIED (DR-002, DR-005) and these
+    refuted: its rows are RATIFIED (DR-002, DR-005, DR-015) and these
     drivers grade against the ratified constants. The clause was written
     into the `Corner matrix run` field of every record emitted, so each
     new record re-published the claim #246 / PR #258 retired (issue #284;
@@ -721,11 +718,10 @@ def subset_corner_campaign_reason() -> str:
         "this repo's own design at the stated corner, per issue #24's "
         "acceptance criteria; this run covers only that single PVT point, "
         "not a full ratified PVT corner sweep or Monte Carlo campaign: "
-        "four of the target-spec table's five rows are RATIFIED (DR-002: "
+        "all five of the target-spec table's rows are RATIFIED (DR-002: "
         "Offset sigma, Input-referred noise, Kickback; DR-005: Decision "
-        "time vs. overdrive) and these drivers grade against those "
-        "ratified constants, excluding Supply/power coverage (the one "
-        "DRAFT/OPEN row -- no ratified bound; the energy-per-decision "
+        "time vs. overdrive; DR-015: Supply/power) and these drivers "
+        "grade against their own row's ratified constants (the power "
         "measurements are in `sim/characterization-report.md`). See "
         "`manifests/t1-signoff-report.json`, T1 sign-off item 5 (full "
         "corner verification vs a ratified spec), for full-corner "
@@ -962,13 +958,9 @@ def _begin_dut_record(
     # never reuses an existing record id / log directory / snapshot.
     resv = evidence.reserve_record(EXPERIMENT_DIR, (subdir,))
     record_id = resv.record_id
-    if netlist_text_fn is None:
-        netlist_sha = evidence.sha256_file(_dut_fragment())
-        evidence.write_netlist_snapshot(EXPERIMENT_DIR, record_id, _dut_fragment())
-    else:
-        netlist_text = netlist_text_fn(info)
-        netlist_sha = evidence.sha256_text(netlist_text)
-        evidence.write_netlist_snapshot_text(EXPERIMENT_DIR, record_id, netlist_text)
+    netlist_text = _dut_lines() if netlist_text_fn is None else netlist_text_fn(info)
+    netlist_sha = evidence.sha256_text(netlist_text)
+    evidence.write_netlist_snapshot_text(EXPERIMENT_DIR, record_id, netlist_text)
     record_path = resv.record_path
     logs_dir = resv.log_dirs[subdir]
     return info, record_id, netlist_sha, record_path, logs_dir

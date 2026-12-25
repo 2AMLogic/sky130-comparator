@@ -24,9 +24,9 @@ manifest citation moves with it.
 | `t_dec` | Decision time vs. overdrive (DR-005) | 5 | covered by `report-regen.json` |
 | `kickback` | Kickback (DR-002) | 5 | covered by `report-kickback.json` |
 | `noise_ir_ac` | Input-referred noise, AC corner-spread basis (DR-002) | 5 | covered by `report-noise.json` |
-| `power` | Supply / power | 5 | **declared gap**: DRAFT/OPEN, no ratified bound exists to verify against (DR-002; re-anchoring deliberately open per DR-004) |
+| `power` | Supply / power (DR-015) | 5 | covered by `report-power.json` (extracted DUT at 1.98 V, the top of the ratified supply range) |
 | `offset_sigma` | Offset sigma, schematic-DUT MC (DR-002/DR-005) | 6 | covered by `yield/report-tt_mm.json` + `yield/report-ss_mm.json` |
-| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | **justified gap**: waiting on [#412](https://github.com/2AMLogic/sky130-comparator/issues/412) — see [`gaps/offset-extracted.md`](gaps/offset-extracted.md) |
+| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | `yield/report-extracted-tt_mm.json` + `yield/report-extracted-ff_mm-calibrated.json` ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
 | `noise_ir_tran` | Input-referred noise, regeneration-inclusive basis (DR-006 Amdt 1) | 6 | **justified gap**: waiting on [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762) — see [`gaps/noise-tran.md`](gaps/noise-tran.md) |
 
 The Input-referred noise row is deliberately split across the two items the
@@ -35,10 +35,10 @@ deterministic per-corner figure (item 5), its regeneration-inclusive half is
 a sample statistic (item 6). No other ratified row carries a sigma or yield
 bound beyond Offset sigma.
 
-## Item 5 — three `klt sim` envelopes over the seven graded corners
+## Item 5 — four `klt sim` envelopes over the seven graded corners
 
-All three requests run exactly the seven graded PVT points (tt/27, ss/−40,
-ff/125, sf/±, fs/± at 1.8 V) via the top-level `exclude` mechanism, with the
+All four requests run exactly the seven graded PVT points (tt/27, ss/−40,
+ff/125, sf/±, fs/±) via the top-level `exclude` mechanism, with the
 ratified **target** bound as a graded `limits` entry and the row id in
 `spec_row`, so `klt signoff` derives each row's coverage from the envelope
 itself (`row_sources: "derived"`), not from the manifest's say-so. Stretch
@@ -75,6 +75,35 @@ figures are not compliance requirements and are compared in prose only.
   The largest result is 0.5696999 mV at `fs`/125 °C (1.76× margin).
   The earlier 0.8057 mV used the historical √2 multiplier. The clocked
   measurement and its omitted PMOS and clock-shaper noise sources are described in the item-6 gap.
+- **`report-power.json`** (request `power-request.json`, body
+  `bodies/power-body-extracted.spice` = `run.py::_power_deck` with
+  `--dut extracted`, machinery stripped). The row is
+  [DR-015](../../../spec/decision-records/DR-015-supply-power-at-100mhz.md)'s:
+  ≤ 750 µW average at a 100 MHz clock, 50 % evaluate duty, +10 mV about
+  0.9 V, 10 fF per output, over 1.62–1.98 V, graded on the extracted
+  netlist. The request runs at the top of that range, 1.98 V, where power
+  peaks. The measurement is one card,
+  `.meas tran power AVG par('-vdd_val*i(vdd)*1e6') FROM=40n TO=90n`: the
+  average power the supply delivers over `[t0 + settle·P, t0 + n·P)`, the
+  union of the periods `power.py` retains (first 3 of 8 excluded; `t0` is
+  the first rising clock edge's start, one period in). An average over
+  that span is `power.py`'s mean period energy per period, because the
+  integral is additive across periods. The deck, the window and the
+  transient stop are read from `power.py`, never spelled in the generator.
+  **What the card does not re-check.** `power.py`'s per-period convergence
+  and reset + evaluate = period self-checks live in the committed records;
+  `--check` holds this report to them (`_check_power_report`: every graded
+  corner must have an extracted `run.py power` record, and the two figures
+  must agree within `power.py`'s 1 % convergence tolerance). A
+  `plausible_range` floor of 0 stands in for `power.py`'s SIGN check, so a
+  sign error grades inconclusive instead of passing a one-sided maximum.
+  Worst corner `ss`/−40 °C: **463.354 µW** against ≤ 750 µW (1.62× margin).
+  Every corner is within 0.05 % of its record
+  (`../records/20261214-071745-df5881a.md` … `../records/20261214-071808-df5881a.md`;
+  the widest gap is 4.6e−4 relative, at `ff`/125 °C). The stretch
+  (≤ 500 µW) is not graded here; the
+  [characterization report §5](../../characterization-report.md#5-supply--power)
+  compares it in prose, where it holds on this netlist at every corner.
 
 ## Item 6 — offset sigma as `klt yield` reports over a fresh N=200 campaign
 
@@ -127,13 +156,38 @@ The `klt` producer pin for the yield steps is recorded in the generator
 (`klayout-tools[yield]==0.9.2` via uvx); the grading side is the repo's
 signoff pin and reads schema-1 yield reports whatever wrote them.
 
+### The extracted-DUT legs (issue #412)
+
+The 1208 archived simulations cover four-point `tt` and `ff` calibrations and
+the nominal, 4× and mismatch-off populations at both corners.
+The `tt` slope with a free intercept is **32.367273 V/V**. At `tt_mm`, the
+nominal mean is 0.4868 mV and s is **2.2882 mV**. The 4× control has s of
+8.1834 mV and the mismatch-off control has mean 0.7255 mV and zero spread.
+The yield report passes with a lower `sigma_to_spec` limit of 5.70.
+[Nominal-process record](../records/20261214-061708-d59849e7.md)
+
+The archived `ff_mm` measurement cards divide the interpolated output
+difference in mV at 5.75 ns by 32.367273, the `tt` gain. The yield step
+multiplies each archived draw by 32.367273 / **35.096022**, the free-intercept
+slope of the four-point interpolated `ff` sweep. At `ff_mm` the nominal mean
+is 0.4885 mV and s is **2.2977 mV**. The 4× control has s of 8.1974 mV and the
+mismatch-off control has mean 0.7236 mV and zero spread. The yield report
+passes with a lower `sigma_to_spec` limit of 5.68.
+[Fast-process record](../records/20261214-072500-ea548ea3.md)
+
+`yield/report-extracted-ff_mm.json` and its samples keep the `tt` gain. They
+are the conversion's input and are not cited.
+
 ## Provenance
 
-All fleet runs: runner/client klt 0.9.x (`runner_version_check: "warn"`,
+The extracted-DUT legs ran on 2026-12-14 with klt 0.10.0 on client and runner
+(`runner_compatibility: match`); the power report on 2026-12-16 with klt
+0.10.0 on the runner and a 0.10.6 development build on the client (also
+`match`). All other fleet runs: runner/client klt 0.9.x (`runner_version_check: "warn"`),
 versions recorded per report), ngspice-47 on the fleet `sim` image, sky130A
 @ `f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7` (the repo pin; each report's
 `worker_environment.pdk` records the stamp comparison). Batch receipts under
-`out-*/batch-receipt.json`: all nine `out-*/` directories (item-5, calibration
+`out-*/batch-receipt.json`: every `out-*/` directory (item-5, calibration
 and Monte Carlo legs alike) commit `batch-receipt.json` only — no per-unit
 decks are kept. Decks regenerate deterministically from the committed
 request + body of each leg.
@@ -152,10 +206,15 @@ Fleet runs (from this directory, one at a time):
 klt sim regen-request.json          -o out-regen          --format json > report-regen.json
 klt sim kickback-request.json       -o out-kickback       --format json > report-kickback.json
 klt sim noise-request.json          -o out-noise          --format json > report-noise.json
+klt sim power-request.json          -o out-power          --format json > report-power.json
 klt sim offset-calib-request.json   -o out-calib          --format json > report-offset-calib.json
 # then: --write --calib-report report-offset-calib.json (bakes the fitted gain)
 klt sim offset-mc-tt_mm-request.json    -o out-offset-mc-tt_mm    --format json > report-offset-mc-tt_mm.json
 # ... likewise mc-ss_mm, ctl-tt_mm, ctl-ss_mm, det-tt_mm
+# extracted DUT: offset-extracted-calib, then --write --extracted-calib-report,
+# the archived offset-extracted-{mc,ctl}-{tt_mm,ff_mm} and -det-tt_mm use that gain.
+# For the ff calibration, mismatch-off run and input referral, see above.
+# --yield-step <corner> --extracted, and --limits yield/spec-limits-extracted.json
 python3 ../../../scripts/t1-items56-envelope.py --yield-step tt_mm
 python3 ../../../scripts/t1-items56-envelope.py --yield-step ss_mm
 # then, from the repo root:

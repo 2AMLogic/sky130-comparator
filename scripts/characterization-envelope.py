@@ -367,9 +367,10 @@ def build_envelope(status: str, verification: dict, failures: list[str]) -> dict
         summary = (
             f"sky130-comparator characterization report: all five target-spec "
             f"rows aggregated; {REPORT_REL} and {verified}/{pinned} cited "
-            "artifacts re-hashed and current. This check verifies evidence "
-            "currency. See report row 2 for the AC stretch results and the "
-            "modeled sources in the clocked decision-noise measurement."
+            "artifacts re-hashed and current. Asserts aggregation and "
+            "currency only -- not that any bound is met (the Supply/power row's "
+            "stretch figure holds only on the extracted netlist; see report row 2 "
+            "for the AC stretch breaches and the open noise basis)."
         )
     else:
         summary = (

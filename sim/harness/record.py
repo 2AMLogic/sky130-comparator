@@ -40,6 +40,7 @@ class RecordRun(Protocol):
     manifest: testbench.Manifest
     record_id: str
     netlist_sha256: str
+    netlist_text: str
 
 
 def begin_record(result: RecordRun, title: str) -> tuple[pdk.PdkInfo, list[str]]:
@@ -88,16 +89,18 @@ def finalize_record(
     last in the artifact-store blob order, as the pre-extraction code
     did), the environment block, the append-only footer, and store the
     record through ``evidence_store.store_run()`` -- byte-identical to the
-    pre-extraction copies. ``blobs`` carries the caller's per-bench raw
-    outputs, keyed with the post-reservation ``result.record_id``;
-    ``attribution`` is the "Written by" script path (e.g.
-    ``sim/run_corners.py``); ``extra`` feeds ``environment_block``'s
+    pre-extraction copies. The snapshot is ``result.netlist_text``, the same
+    read of the fragment the runner hashed into ``netlist_sha256`` (issue
+    #552), never a re-read of the path. ``blobs`` carries the caller's
+    per-bench raw outputs, keyed with the post-reservation
+    ``result.record_id``; ``attribution`` is the "Written by" script path
+    (e.g. ``sim/run_corners.py``); ``extra`` feeds ``environment_block``'s
     extra-lines mapping (the MC runner's seed/N bullets). Returns the
     record path the CLI prints.
     """
     manifest = result.manifest
     experiment_dir = manifest.experiment_dir
-    blobs[f"netlist-snapshots/{result.record_id}.spice"] = manifest.netlist_fragment.read_text()
+    blobs[f"netlist-snapshots/{result.record_id}.spice"] = result.netlist_text
     record_path = experiment_dir / "records" / f"{result.record_id}.md"
 
     lines.extend(evidence.environment_block(

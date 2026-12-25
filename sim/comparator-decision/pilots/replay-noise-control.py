@@ -16,7 +16,9 @@ def main():
     with Path(__file__).with_name("fs125-noise-control-20261204.csv").open() as data:
         knots = [{key: float(value) for key, value in row.items()} for row in csv.DictReader(data)]
     with tempfile.TemporaryDirectory() as tmp:
-        root = Path(tmp)
+        # Optional argv[1]: a new directory that keeps the decks and waveforms.
+        root = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else Path(tmp)
+        root.mkdir(parents=True, exist_ok=True)
         for name, project in (("original", False), ("projected", True)):
             deck = nt._noise_tran_pickoff_deck(info, "fs", 125, 0, 10000, 1, 1, name,
                                                differential_only=project)
@@ -28,7 +30,10 @@ def main():
                     mv = knot[f"{pair}_cm_mV"] + sign * knot[f"{pair}_diff_mV"] / 2
                     values.append(f"{knot['time_ns']:g}n {bias + mv / 1000:.13g}")
                 deck = deck.replace(line, line.split(" dc ")[0] + " PWL(\n+ " + "\n+ ".join(values) + " )")
-            _shared._run(deck, root, name)
+            log = _shared._run(deck, root, name)
+            if len(sys.argv) > 1:
+                (root / f"{name}.spice").write_text(deck)
+                (root / f"{name}.log").write_text(log)
             print(f"{name}: differential output pick-off {1000 * nt._pickoff_value(root / (name + '.csv')):.5f} mV")
 
 

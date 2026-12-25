@@ -3,12 +3,12 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
+_Generated: 2026-12-25T04:00:54Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
 
-- **#502**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
-- **#517**: feat(sim): read the extracted offset records at the zero-overdrive gain; propose DR-014 *(held: champion ratification hold)*
+_None._
 
 ## Very Important
 
@@ -20,7 +20,7 @@ _None._
 
 `loom:important`; taken before unlabelled work.
 
-_None._
+- **#596**: Commit per-draw transient-noise samples and correct the item 6 gap that waits on a closed upstream issue *(held)*
 
 ## Ready
 
@@ -38,46 +38,41 @@ _None._
 
 Issues currently being built (`loom:building`).
 
-- **#253**: Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records
 - **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch
-- **#521**: Remove the blanket DR-005 coverage claim from single-point kickback records
 
 ## PRs Awaiting Review
 
 PRs waiting on Judge (`loom:review-requested`).
 
-- **#507**: fix: reconcile AC noise drive, TRNOISE pair scaling, and DR-013 proposal
+_None._
 
 ## Approved (Awaiting Merge)
 
 PRs that passed review (`loom:pr`); unmarked PRs are queued for Champion auto-merge, PRs marked `*(held …)*` are not (the hold decides).
 
-- **#288**: docs: condense target-spec Basis cells to method + links; file DR-009 — closes #253
-- **#502**: chore(loom): resync installed Loom to v0.20.82 *(held: champion merge-risk hold)*
-- **#517**: feat(sim): read the extracted offset records at the zero-overdrive gain; propose DR-014 — closes #504 *(held: champion ratification hold)*
-- **#522**: fix: describe the measured point in kickback records — closes #521
+_None._
 
 ## Proposed
 
 Issues carrying `loom:curated`.
 
 - **#3**: Track the gap to T1 sim-validated / bronze (klayout-tools design-evidence ladder) *(curated)* *(held)*
-- **#146**: Auditor Capability Request: worker toolchain ngspice-46 / xschem 3.4.7 to match sim/toolchain.json *(curated)* *(held)*
-- **#154**: Measure larger-sample post-layout offset with resumable serial campaigns *(curated)* *(held)*
-- **#229**: klt-pilot: the two regen bdiff dry-run artifacts name the wrong netlist *(curated)* *(held)*
 - **#280**: Attestation envelopes still go stale via merge-order races: nothing requires a PR's base to be current before merge *(curated)* *(held)*
-- **#412**: Run N=200 extracted-DUT offset campaigns on the #127 route (tt_mm/27C + second anchor) *(curated)* *(held)*
 - **#503**: Reconcile AC noise normalization and the clocked noise evidence used by DR-006 *(curated)*
 - **#504**: Establish the extracted offset gain calibration used to assess the 8 mV stretch *(curated)*
+- **#509**: Decide DR-013 target basis and disposition of the three AC noise stretch failures *(curated)* *(held)*
 - **#510**: Quantify input-referred reset and regenerative PMOS noise at the seven graded corners *(curated)* *(held)*
+- **#594**: Bump the klt pin from 0.8.0 to a 0.10.x release and regenerate the layout and signoff evidence *(curated)* *(held)*
+- **#595**: Re-extract the supply nets with a resistance network and re-measure post-layout power *(curated)* *(held)*
+- **#596**: Commit per-draw transient-noise samples and correct the item 6 gap that waits on a closed upstream issue *(curated)* *(held)*
 
 ## Proposed (Architect / Hermit)
 
-- **#253**: Condense README target-spec table Basis cells: ~35 KB of campaign history duplicated across DRs and records *(hermit)*
 - **#375**: Remove run.py compatibility re-exports in comparator-decision (test-only shim from #224) *(hermit)* *(held)*
-- **#432**: Remove or correct the generic Monte Carlo runner (only mc-smoke uses it; docstring contradicts spec) *(hermit)* *(held)*
 - **#475**: Remove dead run_klt_yield() in sim/harness/evidence.py (#188 shipped T1 item 6 via klt-t1/yield/ without it) *(hermit)* *(held)*
+- **#551**: Remove the three stale 'target-spec … (top-level README, DRAFT)' clauses #246 missed: both harness tb.json claims and the sim/pdk.json note *(hermit)* *(held)*
+- **#592**: Drop the harness-selftest job's standalone item-9 re-check: sim/selftest.sh --require-pdk already runs it in the same job *(hermit)* *(held)*
 
 ## Epics
 
@@ -87,14 +82,14 @@ _None._
 
 | Bucket | Count |
 |------|-------|
-| Operator merge-risk holds | 2 |
+| Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 0 |
+| Important | 1 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
-| In Progress (`loom:building`) | 4 |
-| Held, no other bucket | 9 |
-| PRs awaiting review | 1 |
-| Approved PRs awaiting merge | 4 |
+| In Progress (`loom:building`) | 2 |
+| Held, no other bucket | 5 |
+| PRs awaiting review | 0 |
+| Approved PRs awaiting merge | 0 |
 | Curated | 9 |
 | Architect / Hermit proposals | 4 |
 | Active epics | 0 |

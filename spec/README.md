@@ -76,21 +76,34 @@ cover.
 2026-09-26).** The closure condition DR-006 named for itself ran, and it
 closes. Post-layout `noise-tran` at `fs`/125 °C — regeneration-inclusive,
 extracted netlist, the corner that binds the row — measures **0.2540 mV rms
-differential** (N=32 pick-off seeds, 95% CI [0.1961, 0.3009];
+differential** (N=32 pick-off seeds, [5th–95th bootstrap percentiles](../sim/characterization-report.md#transient-noise-on-the-clocked-circuit-noise-tran)
+[0.1961, 0.3009] mV in
 `sim/comparator-decision/records/20260926-055806-3034c41.md`), clearing the
 ≤ 1.0 mV target with **3.94×** margin and **3.32×** read at the CI's upper
 bound. Again **no bound changes**: what moves is the same *disposition*
 DR-006 moved, back the other way, because the evidence that record
 pre-committed to now exists. The Input-referred noise row's target-bound
-compliance no longer rests on a lower bound plus a headroom argument. Two
+compliance no longer rests on a lower bound plus a headroom argument (**since
+superseded**: see the DR-013 update below, which re-opens it). Two
 things stay open and are recorded as such: the ≤ 0.6 mV **stretch** figure
-remains breached at four of seven corners on the AC basis (the transient
+was recorded as
+breached at four of seven corners on the AC basis (three of seven once the
+extra √2 is removed, DR-013) (the transient
 basis clears it but has 2 of 7 corners, and per `CLAUDE.md` a different
 method's number does not erase a recorded breach), and five graded corners
 remain unmeasured post-layout for that sub-command. This is the mirror of the
 case above: a record whose ratification *reasoning* was checked, found stale,
 and then re-established by the measurement it demanded — which is why an
 amendment was the right instrument rather than a new record.
+
+**Update (issue #503,
+[DR-013](decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md),
+2026-12-25, status **proposed** until the key reviews complete).** The operator
+ruled Option B ([#509](https://github.com/2AMLogic/sky130-comparator/issues/509)):
+the whole-comparator target basis is re-opened, superseding for the current
+claim the Amendment 1 closure above, and the AC stretch failure (three of seven
+corners, all at 125 °C) is carried. **No bound changes.** The pick-off interval
+printed above as percentile endpoints is a central 90 % bootstrap interval.
 
 **Update (issue #66,
 [DR-007](decision-records/DR-007-systematic-decision-offset-row.md),
@@ -106,6 +119,37 @@ plus a stated-limitation sentence on the Decision-time row's basis — and
 changes nothing until an operator ratifies it. Per `CLAUDE.md`, the
 proposal is filed by the pass that measured the facts; the ratification is
 not the agent's to give.
+
+**Update (issue #253,
+[DR-009](decision-records/DR-009-target-spec-basis-column-condensed.md),
+2026-11-16, **proposed**).** The ratified table's **Basis** column itself is
+the artifact this record disposes: the four graded rows' cells had grown to
+~40 KB of per-campaign narrative (~76% of `README.md`), duplicating figures
+that already live in the records above and in
+`sim/characterization-report.md`, and had twice gone stale and needed hand
+repair (#148, #130). Under @rjwalters' operator ruling of 2026-11-15
+(#253), each cell is condensed to its measurement method plus links to the
+owning DRs and the row's section of the characterization report — no
+Parameter/Status/Target/Stretch cell changes, no bound changes. The three
+prior-art figures that existed only in `README.md` moved (not dropped) into
+a "Prior art — sky130-sar-adc" section of the characterization report. From
+this record on, Basis cells stay at method + links: campaign results land in
+the report and records, not in the table.
+
+**Update (issue #568,
+[DR-015](decision-records/DR-015-supply-power-at-100mhz.md),
+2026-12-13, **ratified**).** The record that closes the table. The operator
+ratified the Supply/power row at bounds chosen after measuring the design —
+target ≤ 750 µW average (7.5 pJ per decision), stretch ≤ 500 µW average —
+at a 100 MHz clock, 50 % evaluate duty, +10 mV about a 0.9 V common mode,
+10 fF per output, 1.62 V to 1.98 V over the seven graded PVT corners,
+graded on the extracted netlist. It is the first record to change a
+numeric bound: DR-002 left the row at ≤ 50 µW / ≤ 20 µW with the clock rate
+TBD, which the DR-004 preamplifier's ~95 µW reset current alone exceeds,
+and DR-004 left re-anchoring the row as an operator decision. Every row of
+the table is now ratified. The README row, the characterization report's
+row 5 and §5, and T1 item 5's `klt sim` power envelope followed in the
+same change; the earlier decision records are unchanged.
 
 ## Review bar
 

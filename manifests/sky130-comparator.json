@@ -13,8 +13,7 @@
         "id": "noise_ir_ac"
       },
       {
-        "id": "power",
-        "gap": "Supply/power is DRAFT/OPEN (DR-002): no ratified bound exists to verify against, and DR-004 deliberately leaves the row's re-anchoring open, so nothing is gradeable for this row yet"
+        "id": "power"
       }
     ],
     "6": [
@@ -22,8 +21,7 @@
         "id": "offset_sigma"
       },
       {
-        "id": "offset_sigma_extracted",
-        "gap": "waiting on #412: the extracted-DUT N=200 offset campaign has not run (committed post-layout offset evidence is N=16 per corner, which cannot resolve the corners) -- rationale pinned at sim/comparator-decision/klt-t1/gaps/offset-extracted.md"
+        "id": "offset_sigma_extracted"
       },
       {
         "id": "noise_ir_tran",
@@ -69,6 +67,13 @@
           "noise_ir_ac"
         ],
         "content_hash": "sha256:738657c27c5fd16d9f755f619e0feabd0132bb93fc548f5c4829452fe436f4a0"
+      },
+      {
+        "file": "sim/comparator-decision/klt-t1/report-power.json",
+        "rows": [
+          "power"
+        ],
+        "content_hash": "sha256:a02a8729fae5da1c4a3249b8bf374e2ab52801767c01d2bcd149c39a1c925874"
       }
     ],
     "6": [
@@ -85,6 +90,20 @@
           "offset_sigma"
         ],
         "content_hash": "sha256:4e11b9f5112bf14804d56a386b67e6805c97b64608d73dd7761ae7e39cace750"
+      },
+      {
+        "file": "sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json",
+        "rows": [
+          "offset_sigma_extracted"
+        ],
+        "content_hash": "sha256:f5a632207a810899e5b22bb147e22dbd52e7bff7c403552ad83fb1471819ce06"
+      },
+      {
+        "file": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json",
+        "rows": [
+          "offset_sigma_extracted"
+        ],
+        "content_hash": "sha256:99d2d5e1bb9e04fbfe4d6c0cb1fdc94e8aa33088c4f84d60b8811b52935e0d47"
       }
     ],
     "7": {
@@ -99,11 +118,11 @@
     },
     "9": {
       "file": "evidence/item9.json",
-      "content_hash": "sha256:c1ded43368ad4d40da2fe9ce497566c8cfc1ad2bc7a1bb297ba90d3592a2d775"
+      "content_hash": "sha256:cb938ed9fd8bff2e188f36871cf9c26488ae63f47ba44c08bdb1e396e20fd303"
     },
     "10": {
       "file": "evidence/item10.json",
-      "content_hash": "sha256:dcb10145e46076ae4da28a98437eb2230651cafa44ce408c4f1c619c6c9397dc"
+      "content_hash": "sha256:f11d4e2b75ea252c6d5e618ee765c1669ff434b2b5c683a392c28f55dfe6bb6c"
     },
     "11": [
       {

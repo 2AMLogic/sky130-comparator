@@ -58,10 +58,10 @@ def ok(msg: str) -> None:
     print(f"gate: ok: {msg}")
 
 
-def load_json(path, what: str) -> dict:
+def load_json(path, what: str, *, parse_float=float) -> dict:
     try:
         with Path(path).open(encoding="utf-8") as fh:
-            doc = json.load(fh)
+            doc = json.load(fh, parse_float=parse_float)
     except FileNotFoundError:
         raise ValueError(f"{what} file not found: {path}") from None
     except json.JSONDecodeError as exc:

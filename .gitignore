@@ -101,6 +101,7 @@ flow/build/
 .loom/account-health.json
 .loom/account-health.lock
 .loom/account-ranking.codex
+.loom/codex-quota-releases.json
 .loom/CANARY
 .loom/*.log
 .loom/*.sock
@@ -122,3 +123,9 @@ flow/build/
 # committed top-level report-*.json byte-for-byte (the citation target); the
 # batch-receipt.json beside it is the committed job provenance.
 sim/comparator-decision/klt-t1/out-*/report.json
+
+# Repo Skills machine-local install metadata (absolute source path + timestamp)
+.claude/skills/repo/.install-local.json
+
+# Repo Skills Codex-side machine-local install metadata (never committed)
+.agents/skills/repo/.install-local.json

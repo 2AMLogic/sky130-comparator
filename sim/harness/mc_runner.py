@@ -86,6 +86,7 @@ class McResult:
     negative_control_draws: list[Draw]
     record_id: str
     netlist_sha256: str
+    netlist_text: str
 
 
 def _build_mc_netlist(
@@ -161,7 +162,8 @@ def run(
 
     mismatch_corner = corners_mod.mismatch_corner_for(process_corner)
     record_id = evidence.new_record_id()
-    netlist_sha = evidence.sha256_file(manifest.netlist_fragment)
+    netlist_text = manifest.netlist_fragment.read_text()
+    netlist_sha = evidence.sha256_text(netlist_text)
 
     with tempfile.TemporaryDirectory(prefix="sim-harness-mc-") as scratch:
         scratch_dir = Path(scratch)
@@ -186,6 +188,7 @@ def run(
         negative_control_draws=negative_control_draws,
         record_id=record_id,
         netlist_sha256=netlist_sha,
+        netlist_text=netlist_text,
     )
 
 

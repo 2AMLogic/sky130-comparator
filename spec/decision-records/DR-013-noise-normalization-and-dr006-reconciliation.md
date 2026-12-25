@@ -6,6 +6,15 @@
   ratification or rejection is an operator decision. Nothing in this record
   changes any ratified bound or compliance status until its status becomes
   `ratified`.
+- **Operator ruling (2026-12-25)**: Option B, following
+  [#509](https://github.com/2AMLogic/sky130-comparator/issues/509): reopen the
+  whole-comparator target basis and carry the AC stretch failure
+  ([ruling on PR #507](https://github.com/2AMLogic/sky130-comparator/pull/507)).
+  Status stays `proposed` while the Judge and both ratification keys review.
+- **AC noise convention**: ngspice `inoise_total` (output noise referred to the
+  balanced differential input through the gain at each frequency), integrated
+  1 kHz–1 GHz on the loop-broken preamp without the decision-stage gate load.
+  It is not GF180's reset-loaded output-noise/passband-gain convention.
 - **Relates to**: [DR-002](DR-002-target-spec-ratification.md) §2,
   [DR-006](DR-006-post-layout-noise-headroom-reopened.md) (Decision §4 and
   Amendment 1), issue #503.
