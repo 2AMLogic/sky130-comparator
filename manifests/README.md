@@ -18,34 +18,36 @@ move.
 
 ## The current verdict, honestly
 
-**T1 is not awarded and no catalog tier is claimed. Two rows are open:
-item 5 "Full corner verification vs a ratified spec" and item 6 "Statistical
-claims carry Monte Carlo evidence", each `unmet` with `reason:
-partial_coverage` over declared gaps. Every other T1 item is `met`: item
-1 "Design sources", item 2 "Layout", item 3 "DRC clean", item 4 "LVS clean",
-item 7 "Post-layout verification" (cited from `layout/pex-report.json`, a
+**T1 is not awarded and no catalog tier is claimed. One row is open:
+item 6 "Statistical claims carry Monte Carlo evidence", `unmet` with
+`reason: partial_coverage` over a declared gap. Every other T1 item is
+`met`: item 1 "Design sources", item 2 "Layout", item 3 "DRC clean", item
+4 "LVS clean", item 5 "Full corner verification vs a ratified spec" (since
+DR-015; see below), item 7 "Post-layout verification" (cited from
+`layout/pex-report.json`, a
 `klt pex --measure-command` envelope over the current `layout/comparator.gds`
 — #187; see the item 7 section below), item
 8 "Characterization report", item 9 "Testbenches shipped", item 10
 "Repo hygiene" and item 11 "Power delivery (structural)".**
 
-Items 5 and 6 moved off `no_evidence` in #188: both now carry real `klt`
-envelopes over the ratified rows — three `klt sim` reports across the seven
-graded PVT corners for item 5, two `klt yield` reports over a fresh N=200
-offset campaign for item 6 — with the manifest's `spec_rows` declaring each
+Items 5 and 6 moved off `no_evidence` in #188: both carry real `klt`
+envelopes over the ratified rows — four `klt sim` reports across the seven
+graded PVT corners for item 5, four `klt yield` reports over N=200
+offset campaigns (schematic and extracted DUT) for item 6 — with the manifest's `spec_rows` declaring each
 item's row set, every row either covered by a **derived** citation (the
 envelope's own `spec_row`-tagged, limits-bearing measurements) or a declared
-gap naming the issue that would close it. They stay `unmet` because a
-declared gap blocks the tier by design (operator ruling on klayout-tools
-#5858: a gap is pending work, never coverage). See
+gap naming the issue that would close it. Item 5 stayed `unmet` over its
+`power` gap until DR-015 (2026-12-13) ratified the row; its `klt sim` power
+report now covers the row and the item grades `met`. Item 6 stays `unmet`
+because a declared gap blocks the tier by design (operator ruling on
+klayout-tools #5858: a gap is pending work, never coverage). See
 [`sim/comparator-decision/klt-t1/README.md`](../sim/comparator-decision/klt-t1/README.md)
-for the row map, the campaign record and every stated convention difference
+for the row map, the extracted `tt_mm` and `ff_mm` results, and every stated
+convention difference
 (the item-5 decision-time measurement's 50 ps trigger convention; the
-interpolated pick-off behind item 6's 64.052698 V/V gain), and the gap
-rationales under its `gaps/` directory. The open gaps: **`power`** (item 5 —
-DRAFT/OPEN, no ratified bound exists to verify against),
-**`offset_sigma_extracted`** (item 6 — waiting on #412, the extracted-DUT
-N=200 campaign) and **`noise_ir_tran`** (item 6 — waiting on
+interpolated pick-off behind item 6's 64.052698 V/V gain; the item-5 power
+card's retained-period window), and the gap
+rationale under its `gaps/` directory. The open gap: **`noise_ir_tran`** (item 6 — waiting on
 [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762);
 the transient-noise MC has no `klt sim` expression and its per-draw values
 are not committed, so no `klt yield` report can be derived without inventing
@@ -239,9 +241,8 @@ re-draw representation, 16 drawn vs 18 extracted device cards), and
 `measurement.mode: "command"` records that both legs were measured by the
 caller-supplied adapter, not by `klt sim` testbenches. Offset sigma and
 `noise-tran` are **not** rows of this envelope (Monte Carlo / chunked
-campaigns that cannot fit one `--measure-timeout-s` invocation); they remain
-item-6 gaps (`offset_sigma_extracted` → #412, `noise_ir_tran` →
-klayout-tools#7762), unchanged by this citation.
+campaigns that cannot fit one `--measure-timeout-s` invocation). Item 6
+covers extracted offset sigma (#412); `noise_ir_tran` remains a gap there.
 
 **Item 11 ("Power delivery (structural)")** is cited as the compound entry
 `layout/erc-report.json` + `layout/lvs-report.json`. The ERC half is clean:
@@ -270,7 +271,8 @@ the grader derives coverage from the envelope's own `spec_row`-tagged,
 `limits`-bearing measurements (`row_sources: "derived"`, not the manifest's
 say-so). The envelopes live in
 [`sim/comparator-decision/klt-t1/`](../sim/comparator-decision/klt-t1/README.md):
-`report-regen.json` / `report-kickback.json` / `report-noise.json` are
+`report-regen.json` / `report-kickback.json` / `report-noise.json` /
+`report-power.json` are
 `klt sim` runs over the seven graded PVT corners with the ratified target
 bounds as graded limits, and `yield/report-{tt_mm,ss_mm}.json` are `klt
 yield` reports over a fresh N=200 offset Monte Carlo run as `klt sim`
@@ -280,20 +282,25 @@ campaigns' own convention — plus a 4×-sigma known-bad leg that grades
 old premise — "the `sim/` harness records evidence as append-only Markdown
 records, not `klt` JSON envelopes, so nothing gradeable can be cited" — is
 what #188 retired, by making the envelope-producing runs themselves klt-native.
-Both items stay `unmet`/`partial_coverage` because of their declared gaps
-(`power`; `offset_sigma_extracted` → #412; `noise_ir_tran` →
-klayout-tools#7762): a gap blocks the tier by design, and each gap names
+Item 5's `power` gap closed when DR-015 ratified the row. `report-power.json`
+is `run.py power`'s own deck over the extracted DUT at the top of the
+ratified supply range, one card averaging the delivered power over the
+retained periods, and `scripts/t1-items56-envelope.py --check` holds its
+figures to the committed `run.py power` records; with every row derived the
+item grades `met`. Item 6 stays `unmet`/`partial_coverage` because of its
+declared gap (`noise_ir_tran` →
+klayout-tools#7762): a gap blocks the tier by design, and it names
 the issue that would close it.
 
-Item 7 renders `met` from the `pex`-kind envelope above (#187); items 5 and 6
-are the open rows. Item 8 is the one exception to the "no hand-assembled
+Item 7 renders `met` from the `pex`-kind envelope above (#187); item 6 is
+the open row. Item 8 is the one exception to the "no hand-assembled
 records" clause, and
 only because the checklist makes it one: it is the sole T1 item whose grading
 table accepts a hand-assembled record through the opt-in `generic` envelope
-(see its section below). The open rows are the correct result per issue
-#31's own "An all-`unmet` manifest is a correct result" section: they are the
-machine-readable statement of the gap, and they must not be decorated with
-citations that do not actually support them (items 1, 2, 9 and 10 were
+(see its section below). The open row is the correct result per issue
+#31's own "An all-`unmet` manifest is a correct result" section: it is the
+machine-readable statement of the gap, and it must not be decorated with
+citations that do not actually support it (items 1, 2, 9 and 10 were
 graded on "some passing envelope was cited" when this was first written;
 they are now graded on artifact-anchored envelopes — see the item 2 and
 items 1/9/10 paragraphs above).
@@ -374,12 +381,13 @@ below are live counter-examples that a reader must not smooth over:
   still unmeasured post-layout for `noise-tran`. The point for *this* document
   is unchanged either way — a `met` item 8 never closed that basis, weakened
   it, or implied it away; the measurement did.
-- **Supply / power.** Still **DRAFT / OPEN**: no ratified bound exists at all,
-  no average-power figure exists at all (the clock rate the DRAFT figure
-  assumes is TBD), and the measurement that does exist — ~95 µW static at
-  1.8 V, from DR-004's preamplifier bias — is already above the DRAFT 50 µW
-  figure. A `met` item 8 says a report covers this row honestly, not that the
-  row passes anything.
+- **Supply / power.** Ratified by DR-015 at ≤ 750 µW average (stretch
+  ≤ 500 µW), and the design meets the target on both netlists — but the
+  stretch holds only on the extracted netlist, which clears it only because
+  the extractor's lumped wire resistance limits the latch current; the
+  schematic netlist breaches it at five of seven corners. A `met` item 8
+  says a report covers this row honestly, not that every figure of the row
+  is met or that its basis is settled.
 
 This is the same register as the item-4, item-7 and item-11 paragraphs above,
 reached from the other direction. There, real passing evidence is **not** cited
@@ -387,7 +395,7 @@ because citing it would tell a fleet integrator something untrue. Here the
 citation *is* made, because the thing it asserts — "an aggregated, current
 characterization artifact exists" — is exactly what item 8 asks for and is
 exactly true. What must not happen is the two being conflated: a `met` item 8
-next to an open item 5/6 does not mean the characterization is signed off, it
+next to an open item 6 does not mean the characterization is signed off, it
 means the aggregation exists.
 
 ### How freshness is enforced
@@ -585,9 +593,11 @@ see `sim/selftest.sh:95-104`.
 
 ## The integrator-view gate (issue #36)
 
-`scripts/check-integrator-view.py` is the rot gate for
-`integrator-view.json`, and runs in the same CI workflow (selftest first,
-then the live gate). It fails on a missing required key, on any non-null
+`scripts/check-integrator-view.py` validates `integrator-view.json`.
+The `signoff` job runs it through the item 10 attestation. In
+`attest/item10.json`, `integrator-view-selftest` exercises the validator
+on fixtures, then `integrator-view-gate` checks the committed view.
+The gate fails on a missing required key, on any non-null
 cited path that does not exist in-tree (a stale netlist/GDS/schematic
 reference — the view must never point an integrator at a vanished file),
 and on a `maturity_rung` that disagrees with `t1-signoff-report.json`'s

@@ -1,0 +1,37 @@
+
+Note: Compatibility modes selected: hs a
+
+
+Circuit: * comparator-decision supply-energy run -- corner=sf temp=125.0c period=10.0ns duty=0.5 vdd=1.98v (issue #134)
+
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+option SCALE: Scale is set to 1e-06 for instance and model parameters
+Doing analysis at TEMP = 125.000000 and TNOM = 27.000000
+
+Using KLU as Direct Linear Solver
+ Reference value :  0.00000e+00
+ Reference value :  4.03140e-09
+ Reference value :  8.16140e-09
+ Reference value :  1.23275e-08
+ Reference value :  1.64875e-08
+ Reference value :  2.06775e-08
+ Reference value :  2.48925e-08
+ Reference value :  2.90875e-08
+ Reference value :  3.32675e-08
+ Reference value :  3.74425e-08
+ Reference value :  4.16125e-08
+ Reference value :  4.57975e-08
+ Reference value :  5.00015e-08
+ Reference value :  5.42025e-08
+ Reference value :  5.83925e-08
+ Reference value :  6.25775e-08
+ Reference value :  6.67575e-08
+ Reference value :  7.08675e-08
+ Reference value :  7.50475e-08
+ Reference value :  7.92525e-08
+ Reference value :  8.34325e-08
+ Reference value :  8.76025e-08
+No. of Data Rows : 18127
+Note: Simulation executed from .control section 

@@ -155,15 +155,15 @@ def _limits(check: dict) -> dict | None:
 
 
 def build_requests(netlist_name: str = "tb_regeneration.spice", reverse: bool = True) -> dict[str, dict]:
-    """The grid as four small `klt sim` requests, keyed by name.
+    """The grid as five small `klt sim` requests, keyed by name.
 
     A single 45-point request was submitted to the batch fleet four times
     (timeout 300/60/120 s, with and without remote.hosts and max_workers)
     and every unit hit the per-unit timeout with ngspice parked after
     "Using KLU as Direct Linear Solver", while a 2-unit request of the same
     deck ran in 14 s per unit; so the grid is split into requests of <= 5
-    units, which the fleet runs. Axes (one-at-a-time about tt/27C/1.8V, the
-    sim/harness convention) plus the six non-baseline DR-005 graded corners:
+    units, which the fleet runs. The committed manifest gives these three
+    one-at-a-time sweeps and the six additional DR-005 graded corners:
       process      tt ss ff sf fs      @ 27C, 1.8 V
       temperature  tt                  @ -40 27 125 C, 1.8 V
       supply       tt                  @ 27C, 1.62 1.8 1.98 V
@@ -209,10 +209,14 @@ def build_requests(netlist_name: str = "tb_regeneration.spice", reverse: bool = 
         return r
 
     nominal = m["nominal_supply_v"]
+    processes, temps = m["process_corners"], m["temperatures_c"]
+    baseline_process, baseline_temp = corners_mod.baseline_process_temp(
+        processes, temps
+    )
     return {
-        "process": req(m["process_corners"], [27], [nominal]),
-        "temperature": req(["tt"], m["temperatures_c"], [nominal]),
-        "supply": req(["tt"], [27], supply_points),
+        "process": req(processes, [baseline_temp], [nominal]),
+        "temperature": req([baseline_process], temps, [nominal]),
+        "supply": req([baseline_process], [baseline_temp], supply_points),
         "graded-cold": req(["ss", "sf", "fs"], [-40], [nominal]),
         "graded-hot": req(["ff", "sf", "fs"], [125], [nominal]),
     }
@@ -231,14 +235,10 @@ def _points(response: dict) -> list[dict]:
 
 
 def axis_spreads(points: list[dict], names: list[str], manifest: dict) -> dict:
-    """One-at-a-time spreads about the baseline corner, selected from the
-    manifest exactly as sim/harness/runner.py selects it ("tt"/27 C when
-    present, else the first-listed value on that axis; nominal supply) --
-    the two benches agree on what "baseline" means (issue #235). The
-    metric itself is the shared corners.spread_pct."""
-    processes, temps = manifest["process_corners"], manifest["temperatures_c"]
-    baseline_process = "tt" if "tt" in processes else processes[0]
-    baseline_temp = 27 if 27 in temps else temps[0]
+    """One-at-a-time spreads about the same baseline used to build the requests."""
+    baseline_process, baseline_temp = corners_mod.baseline_process_temp(
+        manifest["process_corners"], manifest["temperatures_c"]
+    )
     nominal_v = manifest["nominal_supply_v"]
 
     def sl(name, **fixed):
@@ -251,7 +251,7 @@ def axis_spreads(points: list[dict], names: list[str], manifest: dict) -> dict:
 
 def merge_responses(responses: list[dict]) -> dict:
     """Union of several klt sim responses' corners, de-duplicated by corner_id
-    (the tt/27C/1.8V baseline appears in every axis request)."""
+    (the baseline appears in every axis request)."""
     seen: dict[str, dict] = {}
     for r in responses:
         for c in r["corners"]:

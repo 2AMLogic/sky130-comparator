@@ -12,41 +12,51 @@ and does not prove.
 
 **Rebuilt 2026-11-23 from the re-qualification campaign's records (issues
 [#179](https://github.com/2AMLogic/sky130-comparator/issues/179) /
-[#361](https://github.com/2AMLogic/sky130-comparator/issues/361)).** Every
-figure below is copied from a record minted on the current pins — open_pdks
-`f6eeac7dad08…`, ngspice-47, extracted on klt 0.8.0 / KLayout 0.30.12 at the
-0.35 µm resistor geometry — and every superseded record this report used to
-cite has been replaced by the terminal record of its `Supersedes` chain. The
-28 schematic rows cite the direct successors; the 36 extracted rows cite the
-corrected reissues at the end of their two-link chains.
+[#361](https://github.com/2AMLogic/sky130-comparator/issues/361)).** This comparator’s
+re-qualification campaign used open_pdks `f6eeac7dad08…` and ngspice-47.
+Extraction used klt 0.8.0 and KLayout 0.30.12 at the 0.35 µm resistor
+geometry. The 28 schematic rows cite their direct successors. The 36
+extracted rows cite the corrected records at the end of their two-link chains.
 [`check-requalify-plan.py`](comparator-decision/check-requalify-plan.py) gates
 that discharge in `sim/selftest.sh`. The old/new movement itself — what moved,
 by how much, and past which stated tolerance — is recorded in
 [DR-012](../spec/decision-records/DR-012-requalification.md).
 
+**Row 5 and §5 were rebuilt 2026-12-16** from the DR-015 supply-power
+campaign's 16 records (one batch job at `df5881aa`, issue #568), which
+graded the row for the first time.
+
+**§1's resumable-runner subsection gained its second anchor 2026-12-22** from
+the `ff_mm`/27 °C N=200 post-layout campaign the operator authorized that day
+(issue #154), measured on the #127 route as two chunks with a stop and a
+resume between them.
+
 ## How to read this report
 
-- **It aggregates; it does not measure.** Every number below is copied from a
-  committed, append-only record under
-  [`sim/comparator-decision/records/`](comparator-decision/records/) (or, for
-  the one row with no record, from the support deck named in the row). No
-  simulation was run to produce this document, and none of its figures is new.
+- **Sources.** The five rows draw their measurements from this comparator’s
+  [append-only records](comparator-decision/records/) and the support deck
+  named in §5. The prior-art section cites the SAR-ADC’s own measurements and
+  tool versions. Ratios and margins use the values reported by each source.
 - **It does not set or interpret bounds.** Ratification status and bounds come
   from the [top-level `README.md`](../README.md) target-spec table and the
-  decision records that dispose it (DR-002, DR-004, DR-005, DR-006). Per
+  decision records that dispose it (DR-002, DR-004, DR-005, DR-006, DR-015).
+  Per
   `CLAUDE.md`, nothing here relaxes a ratified bound, and no row is rendered
   compliant that the specs do not support.
-- **One row is not compliant as read, and this report says so on its face.**
-  The **Supply / power** row is still **DRAFT / OPEN**: it has no ratified
-  bound at all, and the measurements it does have already exceed its DRAFT
-  figure. The **Input-referred noise** row was the second such row until
+- **What each row's verdict rests on, and this report says so on its face.**
+  The **Supply / power** row was **DRAFT / OPEN** until
+  [DR-015](../spec/decision-records/DR-015-supply-power-at-100mhz.md)
+  (2026-12-13) ratified it at bounds set after measurement. It meets its
+  target on both netlists; its stretch holds only on the extracted netlist,
+  whose lower figure rests on the extractor's lumped wire resistance (§5).
+  The **Input-referred noise** row was not compliant as read until
   [#83](https://github.com/2AMLogic/sky130-comparator/issues/83): its bound is
   ratified, its *compliance basis* was **RE-OPENED** by
   [DR-006](../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md),
   and **DR-006 Amendment 1 has since re-closed the target-bound basis** on the
-  regeneration-inclusive `fs`/125 °C measurement that record named as its own
+  fixed-time transient pick-off at `fs`/125 °C that record named as its own
   closure condition. Its ≤ 0.6 mV **stretch** figure is still recorded as
-  breached at four of seven corners on the AC basis — recorded, not relaxed,
+  breached at four of seven corners under the historical AC scaling,
   and not a compliance requirement.
 - **Row 1's stretch reading depends on which gain refers the spread to the
   input** (since
@@ -63,13 +73,12 @@ by how much, and past which stated tolerance — is recorded in
   under each of the four tested gains.
 - **Freshness is enforced, not asserted.** See
   [Freshness enforcement](#freshness-enforcement) at the end: a drifted report
-  or a drifted evidence record makes T1 item 8 grade non-`met`.
+  or a drifted indexed local artifact makes T1 item 8 grade non-`met`.
 
 ## Provenance and pinning
 
-Every figure below was produced by
-[`sim/comparator-decision/run.py`](comparator-decision/run.py) on the pins the
-records themselves record:
+This comparator’s re-qualification records identify the following inputs to
+the [measurement runner](comparator-decision/run.py).
 
 | Axis | Pin |
 |---|---|
@@ -83,12 +92,14 @@ records themselves record:
 **The re-qualification campaign changed three things at once on the extracted
 side** — geometry (0.42 µm → 0.35 µm resistors, issue #123), extraction pins
 (klt 0.6.0/0.30.10 → 0.8.0/0.30.12) and the PDK/ngspice environment — so the
-old→new post-layout movement is the bundle, not any one term. The schematic
-side isolates the environment change alone, and there it is almost exactly
-reproduced: every deterministic schematic figure this report carries
-(`regen` times, `kickback` peaks, the `noise` AC estimate, the `reset`
-currents) came out **identical to its superseded predecessor at displayed
-precision**, while the mismatch-sampling rows (`offset`) moved — see row 1.
+old→new post-layout movement is the bundle, not any one term. On the schematic,
+only the PDK and simulator changed. Regeneration times at +50 mV, kickback
+peaks, AC noise estimates and reset currents matched at the displayed
+precision. At `tt`/27 °C the mismatch-disabled schematic bisection midpoint
+moved from −0.0391 to +0.0391 mV. The brackets meet at zero, and the
+0.0782 mV difference is within the 0.1 mV bisection tolerance.
+[Superseded bisection](comparator-decision/records/20261002-000502-e2b808c.md) ·
+[Re-qualified bisection](comparator-decision/records/20261121-080004-4d73da9.md)
 
 **Graded PVT corner set** (the seven `--dut extracted` rows below use it):
 `tt`/27 °C, `ss`/−40 °C, `ff`/125 °C, `sf`/−40 °C, `sf`/125 °C, `fs`/−40 °C,
@@ -101,8 +112,9 @@ row's current column uses its own five-point set (`tt`/27 °C, `ss`/−40 °C,
 **Post-layout parasitic model, where it is coarse.** The extraction is a single
 lumped star R per net. `GND` (6.56 kΩ) and `VDD` (2.13 kΩ) together carry 48.7 %
 of the block's 17.81 kΩ total series R, where the real drawn supply is a wide
-low-impedance shape. Every post-layout degradation below is therefore an **upper
-bound on the supply-network contribution**, not a best estimate of it. See
+low-impedance shape. The lumped-star model is a **limitation**: this report
+does not establish the size or sign of the supply-network contribution to
+offset, noise, delay or kickback, and no controlled comparison bounds it. See
 [`sim/comparator-decision/README.md`](comparator-decision/README.md) →
 "Parasitic model, and where it is coarse".
 
@@ -110,22 +122,16 @@ bound on the supply-network contribution**, not a best estimate of it. See
 
 | # | Row | Status | Target | Stretch | Worst measured (post-layout unless noted) | Target met? | Stretch met? |
 |---|---|---|---|---|---|---|---|
-| 1 | Offset sigma | RATIFIED (DR-002, coverage by DR-005). Stretch disposition change **PROPOSED** (DR-014, awaiting ratification) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | Extracted fixed-time pick-off, random 3σ at `ff_mm`, 1.8 V, 27 °C, N=16. Recorded gain gives 7.5607 mV. Proposed 0 → +1 mV secant gives **8.1246 mV** | **yes** for the linearized pick-off at all five measured corners. Across the four fixed gains, the largest per-corner 95 % interval endpoint is 13.40 mV (1.12× margin, independent Gaussian draws) | Recorded-gain sample estimates clear 8 mV (1.06× worst case). All five exceed 8 mV under the proposed secant with nearest-sample selection (8.0020–8.1246 mV); `ss_mm` (0.039 %) and `fs_mm` (0.025 %) are inside the 0.6 % schematic sampling sensitivity, so not established. With a quadratic tangent, `ss_mm` and `fs_mm` fall below 8 mV. Every 95 % interval crosses 8 mV at N=16 |
-| 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms regeneration-inclusive (`fs`/125 °C); 0.9372 mV rms on the AC **lower bound**, same corner | **yes** (5.13×; 4.21× at the CI's upper bound) — on the regeneration-inclusive basis; see row 2 | no (breached at 4 of 7 on the AC basis) |
+| 1 | Offset sigma | RATIFIED (DR-002, coverage by DR-005). Stretch disposition change **PROPOSED** (DR-014, awaiting ratification) | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | Extracted fixed-time pick-off, random 3σ at `ff_mm`, 1.8 V, 27 °C, N=16. Recorded gain gives 7.5607 mV. Proposed 0 → +1 mV secant gives **8.1246 mV** | **yes** for the linearized pick-off at all five measured corners. Across the four fixed gains, the largest per-corner 95 % interval endpoint is 13.40 mV (1.12× margin, independent Gaussian draws) | Recorded-gain sample estimates clear 8 mV (1.06× worst case). All five exceed 8 mV under the proposed secant with nearest-sample selection (8.0020–8.1246 mV); The exceedances (0.025–1.56 %) are conditional on that rule; G₀'s sensitivity to it is unmeasured. With a quadratic tangent, `ss_mm` and `fs_mm` fall below 8 mV. Every 95 % interval crosses 8 mV at N=16. At N=200 (`tt_mm`, `ff_mm` only) the near-zero secant gives 7.17 mV, 95 % Wald upper limit 7.87 mV, below 8 mV |
+| 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms fixed-time transient pick-off (`fs`/125 °C) and 0.9372 mV rms scaled AC estimate at the same corner | **yes** for the modeled fixed-time pick-off (5.13×). The margin is 4.21× at the 95th bootstrap percentile for the injected sources. The model omits regenerative and reset PMOS noise | no (4 of 7 with the recorded √2 scaling, 3 of 7 using the unscaled AC logs) |
 | 3 | Decision time vs. overdrive | RATIFIED (DR-005) | ≤ 1.5 ns @ 50 mV | ≤ 0.8 ns @ 50 mV | 0.7575 ns (`fs`/125 °C) | **yes** (1.98×) | yes, but 1.06× |
 | 4 | Kickback | RATIFIED (DR-002 bound; DR-004 first compliant design) | ≤ 5 mV into 1 kΩ | ≤ 2 mV | 2.7204 mV (`sf`/−40 °C) | **yes** (1.84×) | no (breached at 5 of 7 — down from 6 of 7; `ff`/125 °C now clears at 1.9604 mV) |
-| 5 | Supply / power | **DRAFT / OPEN** (DR-002) | *(draft)* ≤ 50 µW avg at a TBD clock rate | *(draft)* ≤ 20 µW | ~95 µW static at 1.8 V | **no ratified bound exists** | — |
+| 5 | Supply / power | RATIFIED (DR-015) | ≤ 750 µW avg | ≤ 500 µW avg | **463.32 µW** extracted (`ss`/−40 °C, 1.98 V); 671.64 µW schematic at the same point. 100 MHz, 50 % evaluate duty, +10 mV, 10 fF per output, 1.62–1.98 V. [§5](#5-supply--power) | **yes** (1.62× extracted; 1.12× schematic) | yes on the extracted netlist (1.08×); no on the schematic (breached at 5 of 7) |
 
-Row 2's "target met?" cell says "yes" only on the **regeneration-inclusive**
-basis, and only since #83. Until then it deliberately did not: every measured
-figure cleared the ratified target bound, but DR-006 had retired the argument
-the ratification rested on. The measurement DR-006 named has now been made, so
-the row's target compliance rests on a direct regeneration-inclusive figure at
-the binding corner rather than on a lower bound plus a headroom argument. Two
-qualifiers survive and both matter: a statement citing the **AC lower-bound**
-figure instead still carries that figure's 1.07× worst-corner margin, and the
-stretch column is still "no". The row's full disposition is in
-[row 2](#2-input-referred-noise) and must be read before the row is cited.
+DR-006 Amendment 1 re-closed row 2 on the transient pick-off at `fs`/125 °C.
+The historical scaled AC estimate gives 1.07× margin there, and the unscaled
+AC log gives 1.51×. Both describe only the loop-broken preamp. [Row 2](#2-input-referred-noise) gives the bandwidth,
+normalization and final-decision cross-check for interpreting these estimates.
 
 ---
 
@@ -140,22 +146,17 @@ stretch column is still "no". The row's full disposition is in
 | Corner | σ (mV) | 3σ (mV) | Negative control stdev | Record |
 |---|---|---|---|---|
 | `tt_mm` | 2.3027 | 6.9081 | 0 exactly | `sim/comparator-decision/records/20261121-073855-4d73da9.md` |
-| `ss_mm` | 2.3962 | 7.1886 | 0 exactly | `sim/comparator-decision/records/20261121-074337-4d73da9.md` |
-| `ff_mm` | 2.0463 | 6.1389 | 0 exactly | `sim/comparator-decision/records/20261121-074654-4d73da9.md` |
-| `sf_mm` | 2.1357 | 6.4071 | 0 exactly | `sim/comparator-decision/records/20261121-075012-4d73da9.md` |
-| `fs_mm` | 2.3863 | 7.1589 | 0 exactly | `sim/comparator-decision/records/20261121-075327-4d73da9.md` |
+| `ss_mm` | 2.3962 | 7.1887 | 0 exactly | `sim/comparator-decision/records/20261121-074337-4d73da9.md` |
+| `ff_mm` | 2.0463 | 6.1390 | 0 exactly | `sim/comparator-decision/records/20261121-074654-4d73da9.md` |
+| `sf_mm` | 2.1357 | 6.4072 | 0 exactly | `sim/comparator-decision/records/20261121-075012-4d73da9.md` |
+| `fs_mm` | 2.3863 | 7.1590 | 0 exactly | `sim/comparator-decision/records/20261121-075327-4d73da9.md` |
 
 **The re-qualification moved every one of these figures up 27.8–31.3 %** —
 `tt_mm` 1.7857 → 2.3027 mV, `ss_mm` 1.8244 → 2.3962 mV, `ff_mm` 1.5954 →
 2.0463 mV, `sf_mm` 1.6706 → 2.1357 mV, `fs_mm` 1.8218 → 2.3863 mV — past the
-N=16 relative standard error (≈ 18 % on a stdev) at every corner. This is the
-one schematic quantity the PDK re-pin materially moved, and it moved it in the
-direction the campaign was run to find: the `f6eeac7` open_pdks revision ships
-different per-instance mismatch (AGAUSS) parameters than the retired
-`c6d73a35` one, and the offset distribution those models produce is ~30 %
-wider. DR-012 records the movement per corner. The corner ranking flips
-accordingly: `ss_mm`/`fs_mm` were nominally binding pre-campaign, `ss_mm` still
-is, and the ranking still does **not** survive layout (below).
+N=16 relative standard error (≈ 18 % on a stdev) at every corner. DR-012 records the change per corner. The schematic campaign
+changed the PDK and simulator together. Its largest new point estimate is
+at `ss_mm`.
 
 ### Schematic-level, N=200 (the yield-fraction campaigns)
 
@@ -164,56 +165,48 @@ is, and the ranking still does **not** survive layout (below).
 | `tt_mm` | 2.3197 | [2.0918, 2.5476] | 6.9592 | `sim/comparator-decision/records/20261121-082755-4d73da9.md` |
 | `ss_mm` | 2.3782 | [2.1446, 2.6119] | 7.1346 | `sim/comparator-decision/records/20261121-085613-4d73da9.md` |
 
-**The N=16/N=200 tightness gap DR-002 flagged is closed by the re-measurement.**
-The superseded records put N=16 ≈ 22 % below N=200 at `tt_mm` (1.7857 vs
-2.1854 mV); the re-qualified pair agrees to 0.7 % (`tt_mm`: 2.3027 vs
-2.3197 mV) and 0.8 % (`ss_mm`: 2.3962 vs 2.3782 mV), with each N=16 figure
-inside its N=200 counterpart's CI. The small-sample estimate happened to land
-low on the old pin; the new-pin estimates do not.
+At N=200, re-qualification raised schematic σ from 2.1854 to 2.3197 mV at
+`tt_mm` (+6.1 %) and from 2.2353 to 2.3782 mV at `ss_mm` (+6.4 %).
+On the current pins the N=16 and N=200 estimates agree within 1 % at both corners.
+At `tt_mm` the N=16 estimate is 0.7 % below the N=200 estimate (2.3027 vs
+2.3197 mV). At `ss_mm` it is 0.8 % above (2.3962 vs 2.3782 mV). At each
+corner the smaller run uses the first 16 circuit seeds of the 200-draw run.
+The larger sample reduces the approximate relative standard error of σ from
+18.3 % at N=16 to 5.0 % at N=200. On the superseded pin, the `tt_mm` N=16
+estimate of 1.7857 mV was 18.3 % below the N=200 estimate of 2.1854 mV.
 
 ### Post-layout (`--dut extracted`), N=16, seed 1, 27 °C — all five `_mm` corners
 
 | Corner | Schematic σ | Post-layout σ | Ratio | 3σ post-layout | Negative-control **mean** | Record |
 |---|---|---|---|---|---|---|
-| `tt_mm`/27 °C | 2.3027 mV | 2.4932 mV | 1.083× | 7.4796 mV | 0.6539 mV | `sim/comparator-decision/records/20261122-123618-a22c816.md` |
-| `ss_mm`/27 °C | 2.3962 mV | **2.4633 mV** | 1.028× | 7.3899 mV | **0.6610 mV** | `sim/comparator-decision/records/20261122-123619-a22c816.md` |
-| **`ff_mm`/27 °C** | 2.0463 mV | **2.5202 mV** | **1.232×** | **7.5606 mV** | **0.6515 mV** | `sim/comparator-decision/records/20261122-123620-a22c816.md` |
-| `sf_mm`/27 °C | 2.1357 mV | **2.5143 mV** | 1.177× | 7.5429 mV | **0.6535 mV** | `sim/comparator-decision/records/20261122-123621-a22c816.md` |
-| `fs_mm`/27 °C | 2.3863 mV | **2.4651 mV** | 1.033× | 7.3953 mV | **0.6622 mV** | `sim/comparator-decision/records/20261122-123622-a22c816.md` |
+| `tt_mm`/27 °C | 2.3027 mV | 2.4932 mV | 1.083× | 7.4795 mV | 0.6539 mV | `sim/comparator-decision/records/20261122-123618-a22c816.md` |
+| `ss_mm`/27 °C | 2.3962 mV | **2.4633 mV** | 1.028× | 7.3898 mV | **0.6610 mV** | `sim/comparator-decision/records/20261122-123619-a22c816.md` |
+| **`ff_mm`/27 °C** | 2.0463 mV | **2.5202 mV** | **1.232×** | **7.5607 mV** | **0.6515 mV** | `sim/comparator-decision/records/20261122-123620-a22c816.md` |
+| `sf_mm`/27 °C | 2.1357 mV | **2.5143 mV** | 1.177× | 7.5428 mV | **0.6535 mV** | `sim/comparator-decision/records/20261122-123621-a22c816.md` |
+| `fs_mm`/27 °C | 2.3863 mV | **2.4651 mV** | 1.033× | 7.3954 mV | **0.6622 mV** | `sim/comparator-decision/records/20261122-123622-a22c816.md` |
 
-Every 3σ column above is `3 ×` the σ each record reports for its own
-mismatch-enabled positive control (`stdev = 2.4932 / 2.4633 / 2.5202 / 2.5143 /
-2.4651 mV`), re-derived here from the records rather than carried over from any
-other document. Every corner's same-seed, mismatch-disabled negative control
+Each 3σ entry comes from the bound comparison in its cited record, which
+retains more precision than the displayed σ. Every corner's same-seed, mismatch-disabled negative control
 reproduced **stdev exactly 0**, so all five records are `Overall: PASS` and the
 deck is still isolating mismatch rather than an artifact of the extracted
-fragment. Against the superseded 0.42 µm-era post-layout set these σ figures
-moved only +1.4 % to +2.4 % (e.g. `tt_mm` 2.4446 → 2.4932 mV) — the layout-term
-of the offset budget is essentially unchanged by the geometry/pin bundle, and
-the row's movement is dominated by the schematic-side mismatch-model change the
-previous section records.
+fragment. Compared with the previous 0.42 µm layout, total extracted σ
+increased 1.4–2.4 % (for example, 2.4446 to 2.4932 mV at `tt_mm`). The
+geometry, extractor and simulation environment changed together. These
+measurements cannot isolate a change in the layout contribution to σ.
 
-**The corner spread collapses post-layout, and nothing in it is resolved at
-N=16.** Schematic-level the five σ figures span 2.0463–2.3962 mV (17.1 %, with
-`ss_mm` nominally binding); post-layout they span 2.4633–2.5202 mV — **2.3 %**,
-far inside this sample size's own ≈ 18.3 % relative standard error on a stdev.
-So the schematic-level ranking does not survive layout (`ff_mm`, the *lowest*
-schematic corner, is the highest post-layout; `ss_mm` is second-lowest), but the
-honest reading is **not** "`ff_mm` binds" — it is that **this row has no
-identifiable worst post-layout corner at N=16**. `ff_mm` is named as the worst
-*measured* cell below because a bound comparison must be made against the largest
-measured figure, not because the corner is distinguished. Separating the corners
-needs the O(100s)-draw post-layout campaign, which does not exist.
+The five schematic sample estimates span 2.0463–2.3962 mV (17.1 %), with
+`ff_mm` lowest and `ss_mm` highest. On the extracted netlists, `ss_mm` is
+lowest at 2.4633 mV, just below `fs_mm` at 2.4651 mV. The highest estimate
+is 2.5202 mV at `ff_mm`. The extracted spread of 2.3 % is well within the
+approximate 18.3 % relative standard error on each σ at N=16. The bound
+comparison below uses the largest observed 3σ. The population ordering
+remains unresolved.
 
-**At the recorded gains the post-layout penalty is corner-dependent**:
-1.028×–1.232×, worst at `ff_mm` (schematic 2.0463 mV, the
-lowest) and smallest at `ss_mm`/`fs_mm` (schematic 2.3962/2.3863 mV, the
-highest). Unlike the σ figures themselves these ratios are **paired** — same seed
-sequence, same draws, same deck template, only the DUT fragment differs — so
-their ordering is better determined than an independent-sample reading of the
-18.3 % SE would suggest. Scaling `tt_mm`'s 1.083× anchor onto `ff_mm` would have
-under-predicted it by 12 %, which is why this row needed all five corners rather
-than one.
+At the recorded gains, the extracted-to-schematic σ ratios are **point estimates**, from 1.028×
+at `ss_mm` to 1.232× at `ff_mm`. Both runs used seeds 1–16. Each schematic
+13 µm input device becomes two 6.5 µm mismatch instances in the extracted
+netlist. A common seed sequence alone establishes neither device-level pairing
+nor the uncertainty in the ratios. Their population ordering is unresolved.
 
 **The systematic term is essentially process-independent.** The
 mismatch-disabled negative control's stdev is exactly 0 post-layout, but its
@@ -222,11 +215,166 @@ mismatch-disabled negative control's stdev is exactly 0 post-layout, but its
 corners post-layout. That is a **systematic, layout-induced** offset term —
 measured at all five corners and barely moved by the re-qualification
 (superseded range 0.6350–0.6874 mV) — and it is a quantity this row's σ-only
-bounds do not cover at any corner. Because it is corner-robust it is also the
-term that makes rows 2 and 3 read the way they do: it is the deterministic
-offset that sits behind row 3's polarity-asymmetric sub-2 mV resolution loss
-and row 2's all-one-way degenerate cross-checks, and the ~0.656 mV figure those
-rows cite is representative of the whole `_mm` set.
+bounds do not cover at any corner. The ~0.656 mV mean describes the 27 °C
+fixed-time pick-off across those five process corners. At extracted `ss`/−40 °C the decision-boundary
+sweep measures a different observable. The +1.8750 to +1.9531 mV bracket accounts for the wrong-polarity
+decisions at +0.5 and +1 mV. At extracted `sf`/−40 °C all 16 cross-check trials
+decided positive, and this report has no bisection at that corner, so the cause
+is not established.
+
+### Post-layout, N=200, seed 1, 27 °C ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412))
+
+| Corner | Mean | Post-layout σ | 3σ | One-sided 95 % upper limit on 3σ | Report |
+|---|---|---|---|---|---|
+| `tt_mm`/27 °C | 0.4868 mV | 2.2882 mV | 6.8646 mV | 7.49 mV | `sim/comparator-decision/records/20261214-061708-d59849e7.md` |
+| `ff_mm`/27 °C | 0.4885 mV | 2.2977 mV | 6.8931 mV | 7.52 mV | `sim/comparator-decision/records/20261214-072500-ea548ea3.md` |
+
+At `tt_mm`, the same-seed mismatch-off mean is 0.7255 mV with zero spread.
+The independent 4× control has s = 8.1834 mV. The one-sided χ² limit assumes
+independent Gaussian draws and a fixed 32.367273 V/V free-intercept gain.
+The two-sided 95% interval for σ is [2.0838, 2.5374] mV. The N=16 extracted
+anchor gave 2.4932 mV using a nearest-sample pick-off, through-zero fit and
+different draw stream. The schematic N=200 estimates of 2.3197 mV (`tt_mm`)
+and 2.3782 mV (`ss_mm`) omit the 0.35 µm layout’s extracted parasitics.
+
+At `ff_mm`, the same-seed mismatch-off mean is 0.7236 mV with zero spread, and
+the independent 4× control has s = 8.1974 mV. The measurement cards of the
+nominal and 4× draws used the `tt` gain. Both populations were converted to
+the 35.096022 V/V free-intercept slope of an interpolated `ff` sweep. The
+two-sided 95% interval for σ is [2.0924, 2.5479] mV and overlaps the
+`tt_mm` interval. The nominal draws are paired by seed across the two
+corners.
+
+### Post-layout, N=200 through the resumable pick-off runner ([#154](https://github.com/2AMLogic/sky130-comparator/issues/154))
+
+Two corners have N=200 on this row's own pick-off fit, each run under an
+operator ruling: `tt_mm`/27 °C (2026-12-21) and `ff_mm`/27 °C (2026-12-22,
+round `20261222-r47`, option `a`). `ff_mm` was selected because its N=16
+post-layout anchor is the largest of the five (7.5607 mV 3σ) and the closest
+to the 8 mV stretch figure, which is where the calibration sensitivity below
+matters most. It is an experimental anchor; its selection does not establish
+`ff_mm` as the binding corner. Both ran with `run.py offset --resume-dir` as
+serial `repo-script` batch jobs on the route of #127 and keep this row's
+methodology — the fixed-time pick-off, the zero-intercept ideal-device gain
+fit and the same-seed mismatch-disabled negative control — so they are the
+like-for-like larger-sample counterparts of the N=16 post-layout anchors
+above. The other three `_mm` corners have no ruling and remain at N=16.
+
+| Corner | Gain | Mean | Post-layout σ | 95 % CI on σ (Wald) | 3σ [same CI] | Negative-control mean / stdev | Record |
+|---|---|---|---|---|---|---|---|
+| `tt_mm`/27 °C | 35.9676 V/V | 0.4731 mV | 2.2166 mV | [1.9988, 2.4344] mV | 6.6498 mV [5.9965, 7.3031] mV | 0.6539 mV / 0 exactly | `sim/comparator-decision/records/20261222-082236-c0e772d3.md` |
+| `ff_mm`/27 °C | 39.1475 V/V | 0.4682 mV | 2.2233 mV | [2.0048, 2.4417] mV | 6.6698 mV [6.0145, 7.3251] mV | 0.6515 mV / 0 exactly | `sim/comparator-decision/records/20261222-101211-4004b412.md` |
+
+At each corner the N=200 draws use seeds 1–200. The negative control
+repeats them at that corner's plain process corner, `tt` for `tt_mm` and
+`ff` for `ff_mm`, and gave one identical pick-off value on all 200 draws at
+both.
+
+**Integrity of the `ff_mm` campaign across its stop and resume.** The
+`tt_mm` campaign finished inside its first chunk. The `ff_mm` campaign was
+deliberately split: its first job stopped on a deck budget after 202 of 404
+decks (4 gain-calibration and 198 mismatch draws) and wrote no record, and
+its second job resumed from the first job's persisted decks with the
+identical arguments and wrote the record. No deck was dropped or repeated:
+the 202 persisted deck files are byte-identical in both jobs' collected
+scratch, and the committed log of each of those decks equals the log the
+first job persisted. The final sample is 4 calibration decks, 200 mismatch
+draws at seeds 1–200 and 200 negative-control draws at seeds 1–200, each
+checked against the header of its committed log.
+
+**Confidence-interval methodology.** Each record names a Wald interval on the
+population stdev (N divisor): s × (1 ± 1.96/√(2(N−1))). It assumes the draws
+are independent and Gaussian, that the normal approximation to the sampling
+distribution of s holds at N=200, and that the calibration gain is exact.
+The committed ngspice logs identify the seeds and completed decks, but
+contain no per-draw pick-off voltages to verify the distribution shape. The
+interval describes sampling uncertainty for one seed schedule at one PVT
+point. The append-only corrections for
+[`tt_mm`](comparator-decision/records/20261222-082236-c0e772d3.md) and
+[`ff_mm`](comparator-decision/records/20261222-101211-4004b412.md) withdraw
+the original records' production-yield inference. The campaigns supply
+neither a production-yield pass criterion nor a confidence bound on a pass
+fraction, and the two PVT points cannot rank corners.
+
+**Against the N=16 post-layout anchor at `tt_mm`.** The earlier
+`20261122-123618-a22c816.md` record reports σ = 2.4932 mV and mean =
+0.1430 mV for seeds 1–16. Both records identify the same DUT snapshot hash,
+PDK, simulator, pick-off method and fitted gain. The common seed schedule
+supports a like-for-like comparison of the recorded aggregates. The
+committed logs omit pick-off voltages, so exact reproduction of the first
+16 draws within the N=200 run remains unverified. The N=16 estimate is
+12.5 % above the N=200 estimate, inside the N=16 relative standard error
+of about 18.3 %, and just above the N=200 interval's upper limit (2.4344 mV).
+The larger sample lowers the relative standard error to 5.0 % and moves
+3σ from 7.4795 to 6.6498 mV.
+
+**Against the N=16 post-layout anchor at `ff_mm`.** The
+`20261122-123620-a22c816.md` record reports σ = 2.5202 mV and mean =
+0.1345 mV for seeds 1–16. It names the same DUT snapshot hash, PDK and
+simulator, the same fitted gain (39.1475 V/V from the same four calibration
+pick-offs) and the same control mean (0.6515 mV). As at `tt_mm`, the
+committed logs omit pick-off voltages, so exact reproduction of the first 16
+draws within the N=200 run is unverified. The N=16 estimate is 13.3 % above
+the N=200 estimate, inside the N=16 relative standard error of about 18.3 %,
+and above the N=200 interval's upper limit (2.4417 mV). The larger sample
+lowers the relative standard error to 5.0 % and moves 3σ from 7.5607 to
+6.6698 mV, 0.89 mV below the largest N=16 3σ on this row.
+
+**Against the schematic N=200 record at `tt_mm`.** `20261121-082755-4d73da9.md` gives
+2.3197 mV [2.0918, 2.5476] with the same pick-off time, fit and
+seed schedule. The post-layout estimate is 4.4 % lower (0.956×) and the two
+intervals overlap. At N=16 the same pair reads the other way, post-layout
+1.083× schematic. Neither ratio is resolved. The schematic DUT omits the
+0.35 µm layout's extracted parasitics, its symmetric fragment has a zero
+control mean where the extracted control mean is 0.6539 mV, and each
+schematic 13 µm input device is two 6.5 µm mismatch instances in the
+extracted netlist, so a shared seed sequence does not pair draws device for
+device.
+
+**`ff_mm` has no schematic N=200 counterpart.** The schematic N=200 records
+are `tt_mm` and `ss_mm` only, so this corner's schematic reference is the
+N=16 `ff_mm` record, `20261121-074654-4d73da9.md`, at 2.0463 mV. The
+post-layout N=200 estimate is 8.6 % above it (1.086×). Sample size and DUT
+both differ there, so that ratio is neither a matched comparison like the
+`tt_mm` pair above nor a resolved layout effect.
+
+**Against the #412 record at the same corner.** At `tt_mm`,
+`20261214-061708-d59849e7.md` gives 2.2882 mV with the N−1 divisor. On that
+basis the `tt_mm` record gives 2.2222 mV, 2.9 % lower, and the intervals overlap
+([2.0838, 2.5374] mV there). The two are not one measurement repeated. Both
+read 5.75 ns, but #412 interpolated the output and referred its draws to a
+free-intercept gain of 32.367 V/V from a different draw stream, while the
+pick-off runner takes the nearest sample and a through-zero gain of
+35.9676 V/V from its `seed + i` stream. At `ff_mm`, `20261214-072500-ea548ea3.md`
+gives 2.2977 mV with the N−1 divisor and the interval [2.0924, 2.5479] mV.
+On that basis the `ff_mm` record gives 2.2288 mV, 3.0 % lower, and the
+intervals overlap. The differences are the same as at `tt_mm`: #412
+interpolated the output and referred its draws to a free-intercept gain of
+35.096 V/V, while the pick-off runner takes the nearest sample with a
+through-zero gain of 39.1475 V/V.
+Both name seeds 1–200, but #412 drew them from its own `klt sim` request
+decks, so a shared seed range does not establish paired draws. The two
+mismatch-off readings agree to 0.4 % at the output (25.395 against
+25.504 mV) and differ input-referred (0.7236 against 0.6515 mV) with the
+gain convention.
+
+**Calibration sensitivity.** At `tt_mm` the extracted zero-input control
+reads 23.52 mV at the pick-off, so the input-referred spread depends on how
+gain is estimated, as the verdict below states for N=16. Referring these same
+draws to the free-intercept slope of the four calibration points (32.4703 V/V)
+gives σ = 2.4554 mV and 3σ = 7.3661 mV [6.6424, 8.0897] mV: the point
+estimate still clears the 8 mV stretch and the upper interval limit crosses
+it. With the nearest one-sided slope (33.3602 V/V, the +1 mV point against
+the control) 3σ is 7.1696 mV [6.4652, 7.8739] mV.
+
+At `ff_mm` the zero-input control reads 25.50 mV. Referring the same draws
+to the free-intercept slope of the four calibration points (35.3144 V/V)
+gives σ = 2.4646 mV and 3σ = 7.3937 mV [6.6673, 8.1201] mV: as at `tt_mm`,
+the point estimate clears the 8 mV stretch and the upper interval limit
+crosses it. With the nearest one-sided slope (36.4308 V/V, the +1 mV point
+against the control) 3σ is 7.1672 mV [6.4630, 7.8713] mV. Both records'
+figures are the through-zero ones. The recalculated figures are a stated
+sensitivity; no bound changes.
 
 ### Which gain refers the spread to the input ([#504](https://github.com/2AMLogic/sky130-comparator/issues/504); [DR-014](../spec/decision-records/DR-014-zero-overdrive-offset-gain.md) proposed)
 
@@ -260,7 +408,8 @@ neither assumed zero nor fitted — **input range 0 to +1 mV**, pick-off at
 **evaluate_start + 0.65 ns** taken as the transient sample **nearest** that
 instant on each deck's time axis (no interpolation; DR-014 Decision 1), and no
 intercept assumption beyond that measurement (its four-decimal print moves G₀ by ±0.002 V/V and 3σ by
-±0.0004 mV).
+±0.0004 mV). Scope: **27 °C and 1.8 V**, the only condition at which f(0) was
+measured.
 
 **What the calibration resolves.** The five samples at 0, +1, +2, +5
 and +10 mV rule out a single straight line at archive precision. At
@@ -396,9 +545,9 @@ records are append-only and are not rewritten: this section re-reads them.
 
 ### The decision-referred systematic offset ([#66](https://github.com/2AMLogic/sky130-comparator/issues/66), DR-007)
 
-The `offset-bisect` sub-command measures the systematic term at the decision
-itself, at the two corners both provenances share — the counterfactual DR-007
-ratified as this row's decision-referred companion:
+The `offset-bisect` sub-command measures the mismatch-disabled decision
+boundary separately on the schematic and extracted DUTs. DR-007 proposes a
+companion row for this systematic term. Its bounds await ratification.
 
 | Corner | Provenance | Decision flip | Reading | Record |
 |---|---|---|---|---|
@@ -407,17 +556,11 @@ ratified as this row's decision-referred companion:
 | `tt`/27 °C | post-layout | **−0.0391 mV** | both edge brackets [−0.0781, +0.0000] | `sim/comparator-decision/records/20261122-123623-a22c816.md` |
 | `ss`/−40 °C | post-layout | **+1.9141 mV** | both edge brackets [+1.8750, +1.9531] | `sim/comparator-decision/records/20261122-123624-a22c816.md` |
 
-The `tt`/27 °C pair is the sharp result: the schematic fragment's decision
-offset is +0.0391 mV — effectively symmetric — while the extracted fragment's is
-−0.0391 mV with the *sign flipped* and the same 0.0781 mV bracket width, so at
-nominal the layout-induced systematic term nearly cancels the schematic-side
-one and the ~0.656 mV pick-off-referred term above reads mostly as a
-pick-off-artifact-plus-layout mix at this corner. At `ss`/−40 °C the schematic
-side has no flip at all (a genuine non-decision band, the same floor its row-2
-and row-3 counterparts record), while the extracted side flips at +1.9141 mV —
-a 1.9 mV decision-referred systematic offset at the slow/cold corner, three
-times the `tt`-corner pick-off figure and the largest systematic term this
-report carries. DR-012 lists it among the movements past stated tolerance.
+At `tt`/27 °C the two midpoint estimates have opposite signs and their
+brackets meet at zero. At `ss`/−40 °C the schematic has a non-decision band.
+The extracted +1.9141 mV flip is the total decision boundary for that DUT.
+With no single schematic flip at this corner, the pair cannot isolate a
+layout-only shift. DR-012 records the movement past the stated tolerance.
 
 ### Verdict and caveats
 
@@ -434,9 +577,10 @@ report carries. DR-012 lists it among the movements past stated tolerance.
 - **The 8 mV stretch remains unresolved at N=16.** All five point estimates
   clear 8 mV at the records' gain (7.39–7.56 mV, worst case 1.06×). All five
   exceed it under the proposed 0 → +1 mV secant convention with
-  nearest-sample selection (8.0020–8.1246 mV; `ss_mm` and `fs_mm` by 0.039 %
-  and 0.025 %, inside the 0.6 % schematic interpolation sensitivity, so not
-  established) and at G_free (8.18–8.38 mV). With the quadratic tangent, three exceed it
+  nearest-sample selection (8.0020–8.1246 mV, 0.025–1.56 % over). How far
+  G₀ moves under another sampling rule is unmeasured on every extracted
+  corner, so none of the five exceedances is established independently of
+  the rule (below). They also exceed it at G_free (8.18–8.38 mV). With the quadratic tangent, three exceed it
   and two clear it (`ss_mm` 7.9964 mV and `fs_mm` 7.9948 mV). The 95 %
   interval **straddles 8 mV at every corner under every calibration** ([6.1985, 12.9868] mV at `ff_mm`, G_0), so
   the population disposition stays open. One-sided p-values for a breach
@@ -448,9 +592,46 @@ report carries. DR-012 lists it among the movements past stated tolerance.
   which changes no bound and takes effect only on operator ratification.**
   Until then the records' reading is the disposition of record, and both
   readings are shown.
-- **Post-layout coverage is 5 of 5 `_mm` corners** (1.8 V, 27 °C, #80).
-  The gain calibration and sample size remain open. No post-layout
-  large-N campaign exists, and at N=16 no corner-to-corner difference is
+- **N=200 narrows this at two corners.** On the pick-off runner's draws at
+  `tt_mm` and `ff_mm`, the near-zero secant gives 7.1696 and 7.1672 mV with
+  95 % Wald upper limits of 7.8739 and 7.8713 mV, both below 8 mV (see
+  "Calibration sensitivity" above). The free-intercept upper limits cross
+  8 mV. The other three corners have N=16 only, so the five-corner stretch
+  decision stays open.
+- **Sampling-rule sensitivity.** Every G₀ figure uses the nearest transient
+  sample. The only comparison with an interpolated pick-off is schematic, at
+  TT: it moves the four-point gain by 0.6 % (64.4571 → 64.0527 V/V) and the
+  single +1 mV output, G₀'s numerator there, by 0.82 % (68.0505 →
+  67.4944 mV). Extracted G₀ also subtracts a separately simulated f(0) of
+  20.6–26.4 mV, a term that is zero on the schematic. Neither figure
+  therefore bounds the extracted sensitivity.
+- **Temperature and supply.** G₀ applies at **27 °C and 1.8 V only**, where
+  f(0) was measured. It is not carried to any other PVT point.
+- **The sibling blocks measure offset at the decision.**
+  [gf180-comparator](https://github.com/2AMLogic/gf180-comparator/blob/79b3eed69f25deb3cb3c749dd447e02aae3f857e/sim/comparator-offset-tran/README.md)
+  (whole-comparator transient Monte Carlo, N=200, 45 PVT points, simulated
+  3σ 2.808–3.515 mV) and
+  [sg13g2-comparator](https://github.com/2AMLogic/sg13g2-comparator/blob/a6be1c2a060075e60f0742923c67d20b52102b05/sim/comparator-offset-transient-mc/README.md)
+  (33-level input staircase per draw, N=60, 45 points, 3σ 7.456–10.537 mV,
+  stretch not met at 27 of 45) read the input at which each draw's decision
+  flips, so neither needs a gain. This row keeps the fixed-time pick-off
+  because DR-002 ratified it on that statistic and the committed records
+  hold it. The proxy has not been validated against decision thresholds. A
+  per-draw decision campaign on this block would be the stronger measurement
+  and would remove the gain choice.
+- **At N=200** the one-sided 95% upper limits on 3σ are 7.4854 mV at
+  `tt_mm` and 7.5164 mV at `ff_mm` (both at 27 °C). Both limits are below
+  the 15 mV target and the 8 mV stretch bound.
+- **The pick-off runner's N=200 records** give 3σ = 6.6498 mV at `tt_mm` and
+  6.6698 mV at `ff_mm`, with two-sided 95 % Wald upper limits of 7.3031 and
+  7.3251 mV on their through-zero gains. Referred to a free-intercept gain,
+  the same draws give upper limits of 8.0897 and 8.1201 mV, which cross the
+  stretch figure. Stretch clearance at both corners therefore depends on the
+  calibration even at N=200, as it does at N=16.
+- **Post-layout coverage is 5 of 5 `_mm` corners** (all at 27 °C, #80). What
+  remains open on this row is **sample size, not corner count**: N=200 covers
+  `tt_mm` and `ff_mm` (#412), and both on the pick-off fit (#154); the other
+  three corners have N=16 only, where no corner-to-corner difference is
   resolved.
 - **Row 1 grades random spread.** The zero-input pick-off provides its
   reference at all five corners. DR-007 separately addresses the decision flip
@@ -459,127 +640,156 @@ report carries. DR-012 lists it among the movements past stated tolerance.
 - The pick-off gain falls at every corner — 64.4571 → 35.9676 V/V (1.793×) at
   `tt_mm`, and 1.633×–1.968× across the five (`ff_mm` 64.6023 → 39.1475,
   `sf_mm` 66.0461 → 40.4416, `ss_mm` 53.9582 → 31.8486, `fs_mm` 61.0786 →
-  31.0455). That is the common cause this row shares with rows 2 and 3, but it
-  does **not** explain the ratio ordering above: the corner that retains the
-  *least* gain (`fs_mm`) carries the *smallest* offset ratio, and layout
-  *widens* the gain spread (1.224× → 1.303×) while *narrowing* the
-  input-referred σ spread.
+  31.0455). These are the records’ zero-intercept gains. The five ratios above
+  compare the input-referred spreads obtained with that calibration.
 
 ---
 
 ## 2. Input-referred noise
 
-- **Status**: bounds RATIFIED by [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md) §2. Compliance basis RE-OPENED by [DR-006](../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md) (2026-09-25), then **the target-bound basis RE-CLOSED by that record's Amendment 1** (2026-09-26, issue #83) on the regeneration-inclusive `fs`/125 °C measurement it named as its own closure condition. The ≤ 0.6 mV stretch figure's four-of-seven AC breach is unchanged.
+- **Status**: bounds RATIFIED by [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md) §2. Compliance basis RE-OPENED by [DR-006](../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md) (2026-09-25), then **the target-bound basis RE-CLOSED by that record's Amendment 1** (2026-09-26, issue #83) on the fixed-time transient pick-off at `fs`/125 °C it named as its own closure condition. DR-006 records four AC stretch breaches under the historical √2 scaling.
 - **Bounds**: target ≤ 1.0 mV rms differential, stretch ≤ 0.6 mV rms differential. **Unchanged** — DR-006 and its Amendment 1 both changed the disposition of the *claim*, not the numbers.
-- **Two methods, deliberately**: `run.py noise` is an AC `.noise` analysis on a loop-broken sub-model and is a **lower bound by construction** (it excludes the regeneration phase's own noise). `run.py noise-tran` is the regeneration-inclusive transient-noise Monte Carlo (ngspice has no device-noise transient, so noise is injected as equivalent sources and propagated through the real clocked evaluate trajectory).
+- **AC estimate.** `run.py noise` integrates the loop-broken preamp’s noise over
+  1 kHz–1 GHz. VINP has a 1 V AC drive and VINN is at AC ground, giving a 1 V
+  differential excitation. The differential output noise already includes both branches.
+  ngspice refers it to the applied source through the gain to that output.
+  Multiplying the resulting `inoise_total` by √2 counts the second branch
+  again. The one-sided drive also introduces common-mode excitation. Its
+  measured gain applies to that stimulus.
+  The preamp-only integral and the clocked pick-off weight noise differently.
+- **Transient estimates.** `run.py noise-tran` applies independent preamp
+  noise sources at the two inputs and steering-pair/tail noise at the two
+  latch steering gates. Each input uses the unscaled AC rms as its source
+  amplitude. The two independent injections therefore have a combined
+  differential rms of √2 times that value. The latch AC deck drives one
+  steering gate with the other at AC ground and refers differential output
+  noise to the driven gate. The transient runner uses that full gate-referred
+  rms as the target for each of two independent steering-gate sources.
+  The clocked circuit regenerates with both the input and gate sources. The model
+  omits the cross-coupled PMOS pair’s own noise during regeneration and the
+  reset PMOS noise during evaluate.
 
-### AC loop-broken lower bound — all seven graded corners post-layout
+At extracted `fs`/125 °C, 32 zero-overdrive trials give **0.1951 mV rms** from
+the differential output standard deviation **0.65 ns after evaluate start**
+divided by the calibrated gain of 18.9031 V/V. This fixed-time pick-off
+weights the injected noise through the circuit’s transient response, so it
+can fall below the 1 kHz–1 GHz AC estimate. Separately, the final latched
+decisions give **0.2409 mV** at four seeds per sign per overdrive. The table
+below shows where this coarse cross-check disagrees or cannot resolve a
+transition. [DR-005, Decision item 3](../spec/decision-records/DR-005-full-corner-campaign.md#decision)
 
-| Corner | Schematic (AC) | Post-layout (AC) | Ratio | vs. ≤ 1.0 mV target | vs. ≤ 0.6 mV stretch | Post-layout record |
-|---|---|---|---|---|---|---|
-| `sf`/−40 °C | *(no AC counterpart)* | 0.4877 mV rms | — | 2.05× | clears | `sim/comparator-decision/records/20261122-123607-a22c816.md` |
-| `ss`/−40 °C | *(no AC counterpart)* | 0.5409 mV rms | — | 1.85× | clears | `sim/comparator-decision/records/20261122-123605-a22c816.md` |
-| `fs`/−40 °C | *(no AC counterpart)* | 0.5426 mV rms | — | 1.84× | clears | `sim/comparator-decision/records/20261122-123609-a22c816.md` |
-| `tt`/27 °C | 0.5704 mV rms | 0.6553 mV rms | **1.149×** | 1.53× | **breached** | `sim/comparator-decision/records/20261122-123557-a22c816.md` |
-| `ff`/125 °C | *(no AC counterpart)* | 0.8486 mV rms | — | 1.18× | **breached** | `sim/comparator-decision/records/20261122-123606-a22c816.md` |
-| `sf`/125 °C | *(no AC counterpart)* | 0.8555 mV rms | — | 1.17× | **breached** | `sim/comparator-decision/records/20261122-123608-a22c816.md` |
-| `fs`/125 °C | *(no AC counterpart)* | **0.9372 mV rms** | — | **1.07×** | **breached** | `sim/comparator-decision/records/20261122-123610-a22c816.md` |
+### AC estimate from the loop-broken preamp
 
-The single schematic-level AC figure is `tt`/27 °C, 0.5704 mV rms
-(`sim/comparator-decision/records/20261121-033551-4d73da9.md`) — **reproduced
-exactly by the re-qualification**, like every other deterministic schematic
-figure. The seven post-layout AC figures each moved −0.2 % to −0.5 % against
-the superseded 0.42 µm-era set: the extraction/pin bundle moved this quantity
-barely at all, and the row's shape — hot corners binding, ≈ 1.9× worse at
-125 °C than −40 °C — is unchanged. **Six of the seven post-layout corners carry
-no ratio, by construction**: DR-005's corner campaign measured `noise-tran` at
-the non-`tt` corners, not this AC sub-model, so there is no committed
-schematic-level AC counterpart to difference against. Each record states that
-rather than inventing a ratio.
+The schematic and extracted columns give unscaled `inoise_total` in mV rms.
+The ratio uses those two values. The target margin and stretch verdict use
+the historical √2-scaled extracted result, as in DR-006.
 
-### Regeneration-inclusive (`noise-tran`), decision-referred
+| Corner | Schematic (unscaled) | Extracted (unscaled) | Extracted / schematic | Extracted (×√2) | Target margin (scaled) | Stretch (scaled) | Extracted record |
+|---|---|---|---|---|---|---|---|
+| `sf`/−40 °C | — | 0.3449 | — | 0.4877 | 2.05× | clears | `sim/comparator-decision/records/20261122-123607-a22c816.md` |
+| `ss`/−40 °C | 0.3294 | 0.3825 | **1.16×** | 0.5409 | 1.85× | clears | `sim/comparator-decision/records/20261122-123605-a22c816.md` |
+| `fs`/−40 °C | — | 0.3837 | — | 0.5426 | 1.84× | clears | `sim/comparator-decision/records/20261122-123609-a22c816.md` |
+| `tt`/27 °C | 0.4034 | 0.4633 | **1.15×** | 0.6553 | 1.53× | **breached** | `sim/comparator-decision/records/20261122-123557-a22c816.md` |
+| `ff`/125 °C | 0.5247 | 0.6000216 | **1.14×** | 0.8486 | 1.18× | **breached** | `sim/comparator-decision/records/20261122-123606-a22c816.md` |
+| `sf`/125 °C | — | 0.6049 | — | 0.8555 | 1.17× | **breached** | `sim/comparator-decision/records/20261122-123608-a22c816.md` |
+| `fs`/125 °C | — | 0.6627 | — | **0.9372** | **1.07×** | **breached** | `sim/comparator-decision/records/20261122-123610-a22c816.md` |
 
-| Corner | Provenance | σ (mV) | 95 % CI | N (pick-off) | Decision-transition cross-check | Record |
+Using the archived `inoise_total` values directly, three extracted corners
+exceed 0.6 mV rms: `ff`/125 °C (0.6000216 mV), `sf`/125 °C (0.6049 mV)
+and `fs`/125 °C (0.6627 mV, 1.51× to target). The `ff` record rounds to
+0.6000 mV. Its linked [ngspice log](comparator-decision/corners/20261122-083656-0e27f80/noise.log)
+retains the digits that decide the comparison.
+
+Three corners have schematic AC measurements. At `tt`/27 °C the standalone
+AC record reproduces the earlier 0.5704 mV rms on the historical scale
+(0.4034 mV unscaled). The transient runner calls the same preamp AC solver
+before injecting noise. Its schematic records at `ss`/−40 °C and `ff`/125 °C
+give the unscaled AC values in their “AC anchors” tables.
+[Nominal AC record](comparator-decision/records/20261121-033551-4d73da9.md) ·
+[Slow/cold AC anchor](comparator-decision/records/20261121-094511-4d73da9.md#ac-anchors-this-corner) ·
+[Fast/hot AC anchor](comparator-decision/records/20261121-100659-4d73da9.md#ac-anchors-this-corner)
+
+Across all seven corners, the extracted AC estimates fell by 0.2–0.5 %
+relative to the superseded 0.42 µm layout. The largest remains at `fs`/125 °C.
+
+### Transient noise on the clocked circuit (`noise-tran`)
+
+The [runner](comparator-decision/noise_tran.py) sorts 1,000 bootstrap estimates
+of pick-off σ and takes the 50th and 950th in that order. The archived
+endpoints therefore span the 5th to 95th percentiles, a central 90 %
+bootstrap interval. The measurement records label those endpoints “95% CI”.
+
+| Corner | Provenance | Pick-off σ (mV) | Central 90 % bootstrap interval (mV) | N (pick-off) | Final-decision cross-check | Record |
 |---|---|---|---|---|---|---|
 | `tt`/27 °C | schematic | 0.1457 | [0.1322, 0.1585] | 128 | 0.1401 mV — agrees | `sim/comparator-decision/records/20261121-091933-4d73da9.md` |
-| `ss`/−40 °C | schematic | 0.1292 | [0.1144, 0.1416] | 128 | not measurable (overdrives below the corner's resolvable floor) | `sim/comparator-decision/records/20261121-094511-4d73da9.md` |
+| `ss`/−40 °C | schematic | 0.1292 | [0.1144, 0.1416] | 128 | not measurable (every pair degenerate — 128 unresolved decisions at each amplitude, 256 in total) | `sim/comparator-decision/records/20261121-094511-4d73da9.md` |
 | `ff`/125 °C | schematic | 0.1554 | [0.1410, 0.1688] | 128 | 0.1693 mV — agrees | `sim/comparator-decision/records/20261121-100659-4d73da9.md` |
-| `tt`/27 °C | **post-layout** | **0.1420** | [0.1231, 0.1596] | 64 | 0.2496 mV — **disagrees** (1.8×; 4 seeds/point) | `sim/comparator-decision/records/20261122-123625-a22c816.md` |
-| **`fs`/125 °C** | **post-layout** | **0.1951** | [0.1455, 0.2378] | 32 | 0.2409 mV — coarse agreement (1.2×) | `sim/comparator-decision/records/20261122-123628-a22c816.md` |
-| **`ss`/−40 °C** | **post-layout** | **0.1051** | [0.0766, 0.1252] | 32 | not measurable (every pair degenerate — resolvable-overdrive floor) | `sim/comparator-decision/records/20261122-123626-a22c816.md` |
-| **`ff`/125 °C** | **post-layout** | **0.1560** | [0.1205, 0.1810] | 32 | 0.3672 mV — **disagrees** (2.4×) | `sim/comparator-decision/records/20261122-123627-a22c816.md` |
-| **`sf`/−40 °C** | **post-layout** | **0.1013** | [0.0797, 0.1166] | 32 | not measurable (every pair degenerate — all-one-way) | `sim/comparator-decision/records/20261122-123629-a22c816.md` |
-| **`sf`/125 °C** | **post-layout** | **0.1852** | [0.1376, 0.2219] | 32 | 0.1244 mV — **disagrees** (0.67×) | `sim/comparator-decision/records/20261122-123630-a22c816.md` |
-| **`fs`/−40 °C** | **post-layout** | **0.1119** | [0.0848, 0.1314] | 32 | 0.5266 mV — **disagrees** (4.7×) | `sim/comparator-decision/records/20261122-123631-a22c816.md` |
+| `tt`/27 °C | **post-layout** | **0.1420** | [0.1231, 0.1596] | 64 | 0.2496 mV (1.8× pick-off, 16 seeds per sign per overdrive) | `sim/comparator-decision/records/20261122-123625-a22c816.md` |
+| **`fs`/125 °C** | **post-layout** | **0.1951** | [0.1455, 0.2378] | 32 | 0.2409 mV (1.2× pick-off) | `sim/comparator-decision/records/20261122-123628-a22c816.md` |
+| **`ss`/−40 °C** | **post-layout** | **0.1051** | [0.0766, 0.1252] | 32 | not measurable (every pair degenerate — 0/4 positive decisions at both signs, 0 unresolved: all 16 negative) | `sim/comparator-decision/records/20261122-123626-a22c816.md` |
+| **`ff`/125 °C** | **post-layout** | **0.1560** | [0.1205, 0.1810] | 32 | 0.3672 mV (2.4× pick-off) | `sim/comparator-decision/records/20261122-123627-a22c816.md` |
+| **`sf`/−40 °C** | **post-layout** | **0.1013** | [0.0797, 0.1166] | 32 | not measurable (4/4 positive at both signs for each of two amplitudes, 0 unresolved, all 16 positive) | `sim/comparator-decision/records/20261122-123629-a22c816.md` |
+| **`sf`/125 °C** | **post-layout** | **0.1852** | [0.1376, 0.2219] | 32 | 0.1244 mV (0.67× pick-off) | `sim/comparator-decision/records/20261122-123630-a22c816.md` |
+| **`fs`/−40 °C** | **post-layout** | **0.1119** | [0.0848, 0.1314] | 32 | 0.5266 mV (4.7× pick-off) | `sim/comparator-decision/records/20261122-123631-a22c816.md` |
 
 All seven graded corners carry a post-layout `noise-tran` record, as before.
-The re-qualification moved this row's figures more than any other: two
-post-layout values fell **past their superseded records' stated 95 % CIs**
-(`fs`/125 °C 0.2540 → 0.1951 mV, old CI lower bound 0.1961; `ff`/125 °C
-0.1956 → 0.1560 mV, old CI lower bound 0.1606), the two `sf` corners rose
-9–10 % (`sf`/−40 °C 0.0929 → 0.1013 mV, +9.0 %; `sf`/125 °C 0.1682 →
-0.1852 mV, +10.1 %; the other cold skew, `fs`/−40 °C, rose 3.2 %), and the
-schematic figures at `tt`/27 °C and `ss`/−40 °C moved 6–7 % upward
-(`tt`/27 °C 0.1362 → 0.1457 mV, +7.0 %; `ss`/−40 °C 0.1213 → 0.1292 mV,
-+6.5 %; one schematic figure, `ff`/125 °C 0.1754 → 0.1554 mV, also fell
-past its old CI).
-DR-012 lists each. The pick-off statistic (a) remains the primary figure in
-every record; the cross-check column (b) is stated at its own face below.
+Two re-qualified extracted pick-off estimates fell below their predecessors’
+5th bootstrap percentiles. At the closure corner, `fs`/125 °C, the estimate
+fell 23.2 % (0.2540 → 0.1951 mV, previous 5th percentile 0.1961 mV).
+At `ff`/125 °C it fell from 0.1956 to 0.1560 mV (previous 5th percentile
+0.1606 mV). The pick-off rose at `sf`/−40 °C (0.0929 → 0.1013 mV, +9.0 %),
+`sf`/125 °C (0.1682 → 0.1852 mV, +10.1 %) and `fs`/−40 °C (+3.2 %).
+The schematic pick-off rose at `tt`/27 °C (0.1362 → 0.1457 mV, +7.0 %)
+and `ss`/−40 °C (0.1213 → 0.1292 mV, +6.5 %). At `ff`/125 °C it fell
+from 0.1754 to 0.1554 mV, below its previous 5th percentile.
 
-**The cross-check no longer corroborates the pick-off at the extracted
-corners, and this report does not smooth that over.** The superseded
-generation's extracted cross-checks either agreed with (a) (`tt`/27 °C,
-`ff`/125 °C within 11 %) or were degenerate for a stated reason. The
-re-qualified records' measurable cross-checks disagree with (a) by factors of
-0.67×–4.7× at four of five corners, and only `fs`/125 °C (1.2×) is anywhere
-near (a). The resolution is in the statistic's own construction: (b) is
-estimated from 4 seeds per sign per point, where a single additional decision
-flip moves the pair sigma by tens of percent — its resolution is far coarser
-than (a)'s CI, and at `fs`/−40 °C the 0.5266 mV figure rests on a 1/4-vs-0/4
-split. Two corners are degenerate for the reasons their records derive
-(`ss`/−40 °C: the overdrives sit below the corner's resolvable floor;
-`sf`/−40 °C: all 16 runs resolved and every one decided the same way — a
-deterministic term larger than the sigma-scaled overdrives, row 1's systematic
-offset, is setting the outcome). The honest state is: **the
-regeneration-inclusive claim rests on the pick-off statistic; the
-decision-transition cross-check, at its committed 4-seeds/point budget, no
-longer independently corroborates it post-layout, and raising it to a sample
-size that could is open work** (the same full-N/chunked-campaign track
-[#100](https://github.com/2AMLogic/sky130-comparator/issues/100) blazed).
+**Final decisions on the superseded layout.** Follow the two `Supersedes`
+links from each extracted record in the table to the original campaign.
+At [`tt`/27 °C](comparator-decision/records/20260925-214740-81f594b.md),
+both amplitudes yielded 0/16 positive decisions at each sign, with zero
+unresolved trials. All 64 decisions were negative, so the run yielded no
+decision σ. Only [`ff`/125 °C](comparator-decision/records/20260926-102605-b64004b.md)
+yielded a numerical decision σ (0.2175 mV, compared with 0.1956 mV from the pick-off).
 
-**Schematic→post-layout ratios, where both exist — now two of three below 1.**
-`tt`/27 °C 0.974×, `ss`/−40 °C 0.814×, `ff`/125 °C 1.004×. At `tt` and `ff` the
-schematic figure sits inside the post-layout CI; at `ss`/−40 °C it sits just
-*above* the post-layout CI's upper bound (0.1292 vs 0.1252) — the first corner
-where this report's basis establishes a *negative* schematic→layout change on
-this row, in the direction of the layout being quieter. With two corners below
-1 and one at 1, the old "suggestive positive penalty" reading is gone; what
-replaces it is "unresolved, small in either direction", which is what these
-sample sizes support.
+**Final decisions on the current layout.** At `tt`/27 °C the 64-seed
+fixed-time pick-off gave 0.1420 mV. The decision cross-check used 16 seeds
+per sign per overdrive. At ±0.1065 mV the positive-decision counts were
+14/16 and 10/16 (+ and − respectively). At ±0.2129 mV they were 14/16 and
+4/16. The decision estimate was 0.2496 mV. The cause of the difference
+between the two estimates is unresolved.
 
-**Corner-dependence on the regeneration-inclusive basis: no longer resolved.**
-`fs`/125 °C (0.1951 mV) against `tt`/27 °C (0.1420 mV) is 1.374×, but their
-95 % CIs **overlap** ([0.1455, 0.2378] vs [0.1231, 0.1596]) at these sample
-sizes — the superseded records' non-overlapping-CI corner separation did not
-survive the re-measurement, and the honest statement is that the worst-corner
-ordering (`fs`/125 °C highest, the cold skews lowest) is suggestive, not
-established. The basis still covers all seven graded corners: 0.1013 mV
-(`sf`/−40 °C), 0.1051 mV (`ss`/−40 °C), 0.1119 mV (`fs`/−40 °C), 0.1420 mV
-(`tt`/27 °C), 0.1560 mV (`ff`/125 °C), 0.1852 mV (`sf`/125 °C), 0.1951 mV
-(`fs`/125 °C). The hot corners still bind this row on the regeneration-inclusive
-basis exactly as they do on the AC one — that qualitative shape is the one part
-of the old corner story that survived.
+The other six extracted corners used four decision seeds per sign per
+overdrive, so one flip changes the observed fraction by 1/4. At `fs`/−40 °C
+the 0.5266 mV decision estimate rests on a 1/4 versus 0/4 split.
+At `ss`/−40 °C all 16 trials decided negative, consistent with the measured
++1.8750 to +1.9531 mV decision bracket. The schematic run at that corner left
+all 256 decisions unresolved. At extracted `sf`/−40 °C all 16 trials decided
+positive. The cause is unresolved because there is no decision-boundary
+bisection at that corner. Across the five corners with measurable decision σ,
+the decision-to-pick-off ratios span 0.67×–4.7×.
+
+**Extracted-to-schematic pick-off σ ratios.** The observed ratios are 0.974×
+at `tt`/27 °C, 0.814× at `ss`/−40 °C and 1.004× at `ff`/125 °C. Both σ
+estimates have sampling uncertainty. No interval accounts for both estimates
+and their seed pairing, so the size and direction of the population effect
+remain unresolved.
+
+**The fixed-time pick-off samples do not resolve the worst corner.** The
+extracted `fs`/125 °C point estimate (0.1951 mV) is 1.374× the `tt`/27 °C
+estimate (0.1420 mV). Their central 90 % bootstrap intervals overlap
+([0.1455, 0.2378] and [0.1231, 0.1596] mV). The table gives the point
+estimates and marginal intervals for all seven corners. The hot-corner
+estimates trend higher, but a population ranking would require a comparison
+across corners.
 
 ### Verdict — read this before citing the row
 
-**Every measured figure clears the ratified ≤ 1.0 mV target bound, and the
-row's target compliance rests on a direct regeneration-inclusive measurement at
-the binding corner rather than on a lower bound plus a headroom argument.**
+**DR-006 Amendment 1 uses the fixed-time transient pick-off at the designated
+closure corner to grade the ≤ 1.0 mV target.**
 DR-006's disposition and its Amendment 1, restated against the current records:
 
 1. The **bounds are unchanged** — target ≤ 1.0 mV rms differential, stretch
-   ≤ 0.6 mV rms differential, exactly as DR-002 ratified them. Nothing here is
-   relaxed, and nothing failed.
+   ≤ 0.6 mV rms differential, as DR-002 ratified them.
 2. DR-006 moved the row's **compliance basis RATIFIED-and-clear → RATIFIED,
    basis OPEN**. The bound stayed ratified; what was re-opened is the claim
    that the measured evidence establishes compliance with it. DR-002 §2's
@@ -588,42 +798,43 @@ DR-006's disposition and its Amendment 1, restated against the current records:
    would have to reach ~0.90 mV rms to threaten the target, and from the
    post-layout worst corner's 0.9372 mV rms it needs only
    `sqrt(1.0² − 0.9372²)` = **0.350 mV rms** in quadrature — 2.6× less headroom
-   than the ratification reasoned from, on a figure the methodology states is a
-   **lower** bound.
-3. **The evidence DR-006 named as what would close it again** — a
-   regeneration-inclusive input-referred noise measurement against the extracted
-   netlist at **`fs`/125 °C**, the corner that binds the row — exists on the
+   than in the original headroom calculation. That arithmetic uses the
+   historical scaled AC estimate and assumes independent contributions.
+3. **The evidence DR-006 named as what would close it again** — the
+   transient noise measurement on the extracted netlist at **`fs`/125 °C**,
+   the corner with the largest scaled AC estimate — exists on the
    current pins
    ([#83](https://github.com/2AMLogic/sky130-comparator/issues/83) made the
    first one; the campaign re-minted it at `f6eeac7`). The current record,
    `sim/comparator-decision/records/20261122-123628-a22c816.md`, measures
-   **0.1951 mV rms differential**, which clears the target with **5.13×**
-   margin and **4.21×** at its 95 % CI's upper bound. Stated a second way so
-   the closure does not rest on one arithmetic: even under a deliberately
-   indefensible double-count — adding the *entire* measured figure in
-   quadrature on top of the same corner's 0.9372 mV AC lower bound, which
-   double-counts because both are dominated by the same preamp input-referred
-   source — `sqrt(0.9372² + 0.1951²)` = 0.9573 mV rms is *still* inside the
-   target (1.045×; 0.9669 mV / 1.034× at the CI's upper bound). DR-006's own
-   0.350 mV allowance is not exceeded either (0.1951 mV is 0.56× of it).
-   **The target-bound basis stays RATIFIED-and-clear on the re-qualified
-   evidence.**
-4. **The stretch figure is breached at four of seven corners** on the AC basis
-   (`tt`/27 °C, `ff`/125 °C, `sf`/125 °C, `fs`/125 °C) and cleared at the three
-   cold ones — the same four, with figures moved ≤ 0.5 %. **Unchanged, and
-   explicitly not re-closed by the transient figures**: the transient basis
-   clears the stretch figure at every corner (worst 0.1951 mV, 3.1× under),
-   but the two bases disagree, and per `CLAUDE.md` a different method's number
-   does not erase a recorded breach. Unchanged in kind; not a compliance
-   requirement.
+   a fixed-time input-referred σ of **0.1951 mV rms**, which clears the target
+   by **5.13×** with the recorded injections. Each independent steering-gate
+   source targets the full 0.3933 mV rms from the single-drive latch AC deck
+   (0.3917 mV rms per gate in calibration). The target differential drive
+   across the two gate sources is therefore √2 × 0.3933 = **0.5562 mV rms**.
+   An input-referred pick-off under a different normalization would require
+   a new transient run. At the 95th bootstrap percentile (0.2378 mV), the
+   margin is **4.21×** for sampling uncertainty in the injected sources alone.
+   Both statistics omit the regenerative and reset PMOS noise. The earlier
+   headroom comparison gave 0.9573 mV rms by adding 0.9372 and 0.1951 mV in
+   quadrature. The two estimates share modeled preamp noise and the per-side
+   normalization assumption, so that sum cannot serve as an independent check.
+   DR-006 Amendment 1 records closure on this modeled fixed-time pick-off.
+4. **Stretch.** DR-006 records four misses under the historical AC scaling.
+   The archived VINP-only AC logs give three using unscaled `inoise_total`.
+   The largest modeled fixed-time pick-off is 0.1951 mV. DR-006 retains the AC stretch
+   misses separately from its target closure.
 
-**What still needs a qualifier.** A bare "clears the noise target" *is*
-supportable — provided it cites the regeneration-inclusive basis. What must
-still carry the **1.07× worst-corner qualifier** is any statement that cites the
-**AC lower-bound** figure as the row's basis: that figure is 0.9372 mV rms, and
-what #83 changed is that it is not the row's *only* basis at that corner. The
-cross-check caveat above is part of the row's honest state as of this rebuild
-and must travel with any citation of the regeneration-inclusive basis.
+Quote target compliance with the estimator, corner and source set: the
+0.1951 mV fixed-time pick-off at extracted `fs`/125 °C includes the modeled
+preamp, steering-pair and tail sources. The regenerative and reset PMOS
+sources are omitted. The final-decision cross-check uses the same injections.
+
+The SG13G2 sibling measured a 1.305 mV rms grid mean with regenerative-pair
+and reset-device sources included. The front-end-only configuration in the same
+campaign averaged 1.356 mV, already above its 1.0 mV target. The different process, source sets and decision
+statistic preclude transferring either the total or the increment to SKY130.
+[SG13G2 campaign and model limitations](https://github.com/2AMLogic/sg13g2-comparator/blob/720b33ac21e92a47d54be56d745de0281720c083/sim/klt-corner-verification/campaigns/20261009-issue81/noise_full.md)
 
 ---
 
@@ -631,19 +842,24 @@ and must travel with any citation of the regeneration-inclusive basis.
 
 - **Status**: RATIFIED by [DR-005](../spec/decision-records/DR-005-full-corner-campaign.md) (open since DR-002, anchored by DR-004).
 - **Bounds**: target ≤ 1.5 ns at 50 mV overdrive, 1.8 V; stretch ≤ 0.8 ns at 50 mV.
-- **Method**: `run.py regen` — a transient regeneration-time sweep vs. differential input, read off a `|v(outp)−v(outn)| > 0.5·VDD` threshold crossing. Both bounds are stated at the 50 mV point.
+- **Method.** For each overdrive, `run.py regen` times the first sample after
+  evaluate starts at which the magnitude of the differential output exceeds
+  half the supply (0.9 V). The decision is correct only if the sign of
+  `V(outp) − V(outn)` at that crossing matches the sign of the applied input.
+  An opposite-sign crossing is a wrong-polarity decision. If neither sign
+  crosses within 40 ns, the result is a non-decision. Both bounds use +50 mV.
 
 ### All seven graded corners, both provenances
 
-| Corner | Schematic @ 50 mV | Post-layout @ 50 mV | Ratio | Sweep points resolved (sch → PL) | Post-layout record |
+| Corner | Schematic @ 50 mV | Post-layout @ 50 mV | Ratio | Correct decisions out of 8 (schematic / previous extracted / current extracted) | Post-layout record |
 |---|---|---|---|---|---|
-| `tt`/27 °C | 0.4025 ns | 0.5825 ns | 1.447× | 8/8 → 8/8 | `sim/comparator-decision/records/20261122-123611-a22c816.md` |
-| `ss`/−40 °C | 0.3575 ns | 0.5225 ns | 1.462× | 7/8 → 6/8 | `sim/comparator-decision/records/20261122-123612-a22c816.md` |
-| `ff`/125 °C | 0.4975 ns | 0.6875 ns | 1.382× | 8/8 → 8/8 | `sim/comparator-decision/records/20261122-123614-a22c816.md` |
-| `sf`/−40 °C | 0.3475 ns | 0.5125 ns | 1.475× | 8/8 → 8/8 | `sim/comparator-decision/records/20261122-123617-a22c816.md` |
-| `sf`/125 °C | 0.4725 ns | 0.6625 ns | 1.402× | 8/8 → 8/8 | `sim/comparator-decision/records/20261122-123615-a22c816.md` |
-| `fs`/−40 °C | 0.3725 ns | 0.5375 ns | 1.443× | 8/8 → 8/8 | `sim/comparator-decision/records/20261122-123616-a22c816.md` |
-| `fs`/125 °C | 0.5375 ns | **0.7575 ns** | **1.409×** | 8/8 → 8/8 | `sim/comparator-decision/records/20261122-123613-a22c816.md` |
+| `tt`/27 °C | 0.4025 ns | 0.5825 ns | 1.447× | 8 / 6 / 8 | `sim/comparator-decision/records/20261122-123611-a22c816.md` |
+| `ss`/−40 °C | 0.3575 ns | 0.5225 ns | 1.462× | 7 / 3 / 6 | `sim/comparator-decision/records/20261122-123612-a22c816.md` |
+| `ff`/125 °C | 0.4975 ns | 0.6875 ns | 1.382× | 8 / 8 / 8 | `sim/comparator-decision/records/20261122-123614-a22c816.md` |
+| `sf`/−40 °C | 0.3475 ns | 0.5125 ns | 1.475× | 8 / 5 / 8 | `sim/comparator-decision/records/20261122-123617-a22c816.md` |
+| `sf`/125 °C | 0.4725 ns | 0.6625 ns | 1.402× | 8 / 7 / 8 | `sim/comparator-decision/records/20261122-123615-a22c816.md` |
+| `fs`/−40 °C | 0.3725 ns | 0.5375 ns | 1.443× | 8 / 5 / 8 | `sim/comparator-decision/records/20261122-123616-a22c816.md` |
+| `fs`/125 °C | 0.5375 ns | **0.7575 ns** | **1.409×** | 8 / 7 / 8 | `sim/comparator-decision/records/20261122-123613-a22c816.md` |
 
 Schematic-level records, in the same corner order:
 `sim/comparator-decision/records/20261121-033724-4d73da9.md`,
@@ -654,36 +870,35 @@ Schematic-level records, in the same corner order:
 `sim/comparator-decision/records/20261121-033955-4d73da9.md`,
 `sim/comparator-decision/records/20261121-034048-4d73da9.md`.
 
-**The schematic column is byte-for-byte the superseded figures** — the
-re-qualification reproduced every schematic `regen` time exactly, so this row's
-movement is entirely a post-layout-side effect of the geometry/extraction/pin
-bundle. That movement is not uniform: +3.9 % (`sf`/125 °C) to +15.8 %
-(`sf`/−40 °C), with the worst corner `fs`/125 °C actually *improving* 2 % while
-`tt`/27 °C worsens 9.4 %. The schematic→post-layout ratio band tightened from
-1.273×–1.437× to **1.382×–1.475×** — the layout penalty is now more uniform
-across corners, and its center of mass moved up.
+For the previous extracted counts, follow the two `Supersedes` links from
+each current record to the corresponding 0.42 µm sweep. Only `ff`/125 °C
+already had eight correct decisions. Six corners now resolve all eight.
+
+At +50 mV, the schematic times reproduce the previous campaign at the
+displayed precision. The extracted times rose at six corners, by 3.9 %
+(`sf`/125 °C) to 15.8 % (`sf`/−40 °C), including 9.4 % at `tt`/27 °C.
+At `fs`/125 °C the time fell from 0.7725 to 0.7575 ns. The range of
+extracted-to-schematic timing ratios narrowed from 1.273–1.437× to
+1.382–1.475×.
 
 ### Verdict and caveats
 
 - **Target bound: met at all seven corners.** Worst case `fs`/125 °C,
   0.7575 ns against ≤ 1.5 ns — 1.98×.
-- **Stretch bound: also met at all seven corners — but at `fs`/125 °C with only
-  1.06× margin (5.7 %).** Flagged, not smoothed over. It is the figure that
-  would move first if the supply-net parasitic model were refined; the lumped
-  star R on `GND`/`VDD` is expected to be *pessimistic*, so the true margin is
-  plausibly better than 1.06× — an argument for re-measuring with
-  `--distributed-rc`, not for assuming it.
-- **Sub-2 mV resolution improved everywhere except `ss`/−40 °C.** Six of seven
-  post-layout sweeps now resolve 8/8 (the superseded set resolved 8/8 at two
-  corners only); `ss`/−40 °C resolves 6/8 with the +0.50 and +1.00 mV points
-  classified **WRONG-POLARITY** — the sign-corrected criterion's bracket on the
-  same sub-2 mV polarity asymmetry
-  ([#66](https://github.com/2AMLogic/sky130-comparator/issues/66)) this row has
-  always carried, now measurably worse at that one corner than the superseded
-  set's 3/8 NON-DECISION reading only in *kind* (wrong-polarity decisions, not
-  non-decisions). The schematic `ss`/−40 °C sweep keeps its one NON-DECISION
-  point at +0.50 mV, as before. Neither bound is touched: both are stated at
-  50 mV overdrive, which resolves at every corner and provenance.
+- **Stretch bound.** All seven extracted sweeps meet 0.8 ns at +50 mV. The
+  smallest margin is 0.0425 ns (1.06×) at `fs`/125 °C with the committed
+  lumped-star supply model. A controlled extraction comparison would be needed
+  to determine the direction of any delay change or to rank timing sensitivity
+  against that of the other rows.
+- **Low-overdrive polarity at `ss`/−40 °C.** The earlier polarity-aware
+  extracted rerun recorded three correct decisions and five non-decisions
+  (+0.5, +1, +2, +5 and +10 mV). The current sweep records six correct
+  decisions and two wrong-polarity crossings, at +0.5 mV (3.2425 ns) and
+  +1 mV (3.8425 ns). The current schematic sweep has one non-decision at
+  +0.5 mV. At the graded +50 mV input the current extracted decision has
+  the correct sign at 0.5225 ns.
+  [Earlier polarity-aware rerun](comparator-decision/records/20261001-232341-e2b808c.md) ·
+  [Current extracted sweep](comparator-decision/records/20261122-123612-a22c816.md)
 
 ---
 
@@ -691,7 +906,7 @@ across corners, and its center of mass moved up.
 
 - **Status**: bound RATIFIED by [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md) (as a bound the then-current design did **not** meet); design first measured compliant by [DR-004](../spec/decision-records/DR-004-comparator-preamp-supersession.md); PVT set completed by DR-005 and post-layout by the extracted-netlist campaign.
 - **Bounds**: target ≤ 5 mV disturbance into a 1 kΩ source impedance at the input nodes on a single decision edge; stretch ≤ 2 mV.
-- **Method**: `run.py kickback` — `VINP`/`VINN` biased at `VCM` through an explicit 1 kΩ series resistor each (`loaded`), 50 mV differential step, one reset→evaluate edge; peak absolute deviation from each node's own settled pre-edge value. A zero-impedance `ideal` control must collapse to (numerically) zero, or the measurement is not isolating a source-impedance-dependent effect at all.
+- **Method**: `run.py kickback` — `VINP`/`VINN` biased at `VCM` through an explicit 1 kΩ series resistor each (`loaded`), held at DC at `VCM` ±25 mV (a fixed 50 mV differential input overdrive, no input transient); the clock makes the one reset→evaluate transition; peak absolute deviation from each node's own settled pre-edge value. A zero-impedance `ideal` control must collapse to (numerically) zero, or the measurement is not isolating a source-impedance-dependent effect at all.
 
 ### All seven graded corners, both provenances
 
@@ -714,13 +929,10 @@ Schematic-level records, in the same corner order:
 `sim/comparator-decision/records/20261121-034044-4d73da9.md`,
 `sim/comparator-decision/records/20261121-034103-4d73da9.md`.
 
-As with `regen`, the schematic column reproduces the superseded figures
-exactly. The post-layout column **improved 13–15 % at every corner** — the
-0.35 µm resistor re-draw plus the klt 0.8.0/`f6eeac7` extraction/pin bundle
-reduced the extracted kickback peak at every corner of the graded set (e.g.
-`sf`/−40 °C 3.1989 → 2.7204 mV, `tt`/27 °C 2.6767 → 2.2931 mV). This is the
-largest deterministic movement of the campaign and DR-012's headline
-improvement.
+The schematic peaks reproduce the superseded figures at the displayed precision.
+With the 0.35 µm resistor layout and re-qualified toolchain, the extracted
+peaks fell 13–15 % across all seven corners. At `sf`/−40 °C the peak fell from
+3.1989 to 2.7204 mV, and at `tt`/27 °C it fell from 2.6767 to 2.2931 mV.
 
 ### Verdict and caveats
 
@@ -756,11 +968,89 @@ improvement.
 
 ## 5. Supply / power
 
-- **Status**: **DRAFT / OPEN** — [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md) declined to ratify it because no measurement existed and the clock rate the bound assumes is TBD. It is the one row of the five that is still unratified.
-- **DRAFT figures** (*not* bounds — nothing here is ratified, so nothing here can be met or breached): 1.8 V ±10 % core supply (`nfet_01v8`/`pfet_01v8`); ≤ 50 µW average at one decision per clock edge at a **TBD** clock rate; stretch ≤ 20 µW.
-- **The supply-flavor half is settled**: sky130 ships no complementary 3.3 V enhancement device pair, so the 1.8 V core flavor is the only complementary-CMOS option at this node. That half of the row is not in question.
+- **Status**: **RATIFIED** — [DR-015](../spec/decision-records/DR-015-supply-power-at-100mhz.md) (2026-12-13, decided by the
+  operator) replaced the row's DRAFT figures after measuring the design. The
+  bounds describe what the DR-004 topology costs and guard against
+  regressions; they are not a requirement the design was built to meet.
+- **Bounds**: target ≤ 750 µW average (7.5 pJ per decision); stretch ≤ 500 µW
+  average (5.0 pJ per decision).
+- **Conditions, all part of the bound**: 100 MHz clock, 50 % evaluate duty,
+  one decision per period; +10 mV differential input about a 0.9 V common
+  mode, 10 fF on each output; 1.62 V to 1.98 V supply, over the seven graded
+  PVT corners. Average over complete settled periods, as `run.py power`
+  computes it.
+- **Graded on the extracted netlist**; the schematic figure is reported
+  beside it.
+- **Superseded**: the DRAFT figures [DR-002](../spec/decision-records/DR-002-target-spec-ratification.md)
+  left — ≤ 50 µW target, ≤ 20 µW stretch, at a clock rate left TBD — stand in
+  that record and in DR-015's Context. The preamplifier's ~95 µW reset
+  current alone exceeds them.
+- **The supply-flavor half is settled**: sky130 ships no complementary 3.3 V
+  enhancement device pair, so the 1.8 V core flavor is the only
+  complementary-CMOS option at this node. That half of the row is not in
+  question.
 
-### What has actually been measured
+### Grading against DR-015 (issue #568)
+
+Sixteen records from one batch job (`sim/comparator-decision/power-batch.sh`)
+at repository commit `df5881aa`, on ngspice 47 and sky130A `f6eeac7dad08`:
+the seven graded corners at 1.98 V on both netlists, then the extracted
+netlist at `tt`/27 °C at 1.8 V and 1.62 V. Every point runs at DR-015's
+conditions (10 ns period, 50 % evaluate duty, +10 mV about the nominal
+VCM = 0.9 V, 10 fF per output; first 3 of 8 periods excluded) and passes the
+sum and 1 % convergence self-checks. Energy per decision is the mean energy
+per retained period; one decision is made per period.
+
+| Corner | Extracted E/decision (pJ) | Extracted P_avg (µW) | Schematic E/decision (pJ) | Schematic P_avg (µW) | Extracted / schematic | Extracted record | Schematic record |
+|---|---|---|---|---|---|---|---|---|
+| `tt`/27 °C | 4.1419 | 414.19 | 5.5066 | 550.66 | 0.752 | `sim/comparator-decision/records/20261214-071745-df5881a.md` | `sim/comparator-decision/records/20261214-071812-df5881a.md` |
+| `ss`/−40 °C | **4.6332** | **463.32** | **6.7164** | **671.64** | **0.690** | `sim/comparator-decision/records/20261214-071749-df5881a.md` | `sim/comparator-decision/records/20261214-071815-df5881a.md` |
+| `ff`/125 °C | 3.7284 | 372.84 | 4.6284 | 462.84 | 0.805 | `sim/comparator-decision/records/20261214-071753-df5881a.md` | `sim/comparator-decision/records/20261214-071819-df5881a.md` |
+| `sf`/−40 °C | 4.0046 | 400.46 | 5.1209 | 512.09 | 0.782 | `sim/comparator-decision/records/20261214-071757-df5881a.md` | `sim/comparator-decision/records/20261214-071822-df5881a.md` |
+| `sf`/125 °C | 3.8805 | 388.05 | 4.8723 | 487.23 | 0.796 | `sim/comparator-decision/records/20261214-071801-df5881a.md` | `sim/comparator-decision/records/20261214-071826-df5881a.md` |
+| `fs`/−40 °C | 4.522 | 452.20 | 6.5179 | 651.79 | 0.694 | `sim/comparator-decision/records/20261214-071804-df5881a.md` | `sim/comparator-decision/records/20261214-071829-df5881a.md` |
+| `fs`/125 °C | 3.9628 | 396.28 | 5.1113 | 511.13 | 0.775 | `sim/comparator-decision/records/20261214-071808-df5881a.md` | `sim/comparator-decision/records/20261214-071833-df5881a.md` |
+
+Supply range, extracted netlist at `tt`/27 °C. Power rises with supply, so
+the 1.98 V points above bound the range.
+
+| Supply | E/decision (pJ) | reset (pJ) | evaluate (pJ) | P_avg (µW) | Record |
+|---|---|---|---|---|---|
+| 1.62 V | 2.0492 | 0.68751 | 1.3617 | 204.92 | `sim/comparator-decision/records/20261214-071840-df5881a.md` |
+| 1.8 V | 2.9712 | 0.9009 | 2.0703 | 297.12 | `sim/comparator-decision/records/20261214-071836-df5881a.md` |
+| 1.98 V | 4.1419 | 1.1508 | 2.9911 | 414.19 | `sim/comparator-decision/records/20261214-071745-df5881a.md` |
+
+Reading, against the two DR-015 figures:
+
+- **Target (≤ 750 µW): met** on both netlists at every graded corner, at
+  1.98 V where power peaks. Worst case `ss`/−40 °C: 463.32 µW extracted
+  (1.62× margin) and 671.64 µW schematic (1.12×).
+- **Stretch (≤ 500 µW): met on the extracted netlist only.** All seven
+  extracted corners clear it (worst 463.32 µW, 1.08×). The schematic
+  netlist breaches it at five of seven, by up to 34 % (`ss`/−40 °C
+  671.64 µW); only `ff`/125 °C (462.84 µW) and `sf`/125 °C (487.23 µW)
+  clear it.
+- **The gap between the netlists is modelled wire resistance.** `klt
+  extract` lumps each net's series resistance per device terminal, and that
+  resistance limits the latch current, mostly on signal nets. DR-015's
+  sensitivity runs show it: with all interconnect series resistance removed
+  the extracted worst case rises from 463 to 663 µW, within 2 % of the
+  schematic 672 µW, while removing the supply nets' resistance alone moves
+  it only to 473 µW. The extracted figure is therefore only as good as that
+  model. No distributed-resistance extraction has been run; if one is run
+  and the extracted power rises, this row is graded again
+  ([DR-015](../spec/decision-records/DR-015-supply-power-at-100mhz.md) Consequences).
+- **The T1 item-5 envelope measures the same thing.** One `klt sim` batch job
+  over the same seven extracted corners, `sim/comparator-decision/klt-t1/report-power.json`,
+  grades a single average-delivered-power card against the 750 µW target:
+  worst case 463.35 µW at `ss`/−40 °C, and every corner within 0.05 % of the
+  records above (`sim/comparator-decision/klt-t1/README.md`).
+- **Outside the bound.** The latch keeps drawing current for as long as the
+  clock is high, so a higher evaluate duty raises power: at 70 % the
+  schematic worst corner reaches 914 µW, above the target (DR-015
+  Sensitivity). Another clock rate, duty or load needs its own measurement.
+
+### What else has been measured
 
 | Quantity | Condition | Figure | Source |
 |---|---|---|---|
@@ -772,25 +1062,27 @@ improvement.
 
 The two `reset` records are the only committed evidence records that carry a
 supply-current column at all, and they carry it as criterion (4) of a
-**pass/fail reset-integrity screen**, not as a power measurement: what that
-criterion rests on is the separation between the as-drawn figure and the
-GND-tied positive control (8.376e−04 … 1.056e−03 A schematic,
-6.292e−04 … 7.698e−04 A post-layout — corner by corner, 12–24× the as-drawn
-figure schematically and 9–16× post-layout), not the absolute level. The
-schematic→post-layout comparison on the as-drawn column is therefore reported
-here as an overlap of ranges, not a ratio: the layout does not move it
-materially, and the re-qualification reproduced the schematic column exactly.
+**pass/fail reset-integrity screen**, not as a power measurement: what that criterion rests on is the separation between the
+as-drawn figure and the GND-tied positive control (8.376e−04 … 1.056e−03 A
+schematic, 6.292e−04 … 7.698e−04 A post-layout — corner by corner, 12–24×
+the as-drawn figure schematically and 9–16× post-layout), not the absolute
+level. The schematic→post-layout comparison on the as-drawn column is
+therefore reported here as an overlap of ranges, not a ratio: the layout
+does not move it materially, and the re-qualification reproduced the
+schematic column exactly.
 
-### Measured average power and energy per decision (issue #134)
+### Energy split at 1.8 V, schematic (issue #134)
 
-Schematic-derived, `run.py power` on the verified `repo-script` batch route
-(`sim` image, ngspice 47, sky130A `f6eeac7dad08`), one record per point at
-repository commit `353e129`, 10 ns period (100 MHz), 50 % evaluate duty,
-+10 mV differential input about a common mode held at the nominal VCM = 0.9 V (it is not tracked to VDD/2 at the supply endpoints, so the 1.62 V point ran at 55.6 % and the 1.98 V point at 45.5 % of supply), 10 fF per output, first 3 of 8 periods excluded,
-all nine points pass the sum (reset + evaluate = full period) and 1 %
-convergence self-checks. **These are experiment conditions, not a ratified
-clock rate or load**; average power scales as 1/period for a fixed energy per
-decision, so the P column is only meaningful at the stated 100 MHz.
+The first average-power campaign: `run.py power` on the verified `repo-script`
+batch route (`sim` image, ngspice 47, sky130A `f6eeac7dad08`), one record
+per point at repository commit `353e129`, at DR-015's clock, duty, input and
+load. The common mode is held at the nominal VCM = 0.9 V (it is not tracked
+to VDD/2 at the supply endpoints, so the 1.62 V point ran at 55.6 % and the
+1.98 V point at 45.5 % of supply). All nine points pass the sum (reset +
+evaluate = full period) and 1 % convergence self-checks. The preamp tail
+gate is tied to VDD, so the preamp continues to draw bias current during
+reset and evaluate.
+[Preamp tail connection](comparator-decision/testbench/comparator_core.spice)
 
 | Corner | Temp | Supply | E/period (pJ) | reset (pJ) | evaluate (pJ) | P_avg @ 10 ns (µW) | Convergence | Record |
 |---|---|---|---|---|---|---|---|---|
@@ -804,38 +1096,87 @@ decision, so the P column is only meaningful at the stated 100 MHz.
 | tt | 27 °C | 1.62 V | 2.4767 | 0.67201 | 1.8047 | 247.67 | 1.09e-05 | `sim/comparator-decision/records/20261124-014632-353e129.md` |
 | tt | 27 °C | 1.98 V | 5.5066 | 1.1529 | 4.3536 | 550.66 | 1.12e-05 | `sim/comparator-decision/records/20261124-014653-353e129.md` |
 
-Reading, without grading (no bound is ratified, so none is met or breached):
+Reading:
 
-- Energy per decision spans 3.263–4.493 pJ across the seven graded PVT points at 1.8 V (highest `ss`/−40 °C 4.493 pJ; lowest `ff`/125 °C 3.263 pJ).
-- Supply endpoints at `tt`/27 °C: 2.477 pJ at 1.62 V and 5.507 pJ at 1.98 V (3.773 pJ at 1.8 V), i.e. energy rises at roughly the fourth power of supply over this ±10 % range (fitted exponent ≈ 3.98: 1.62→1.80 V gives 3.99, 1.80→1.98 V gives 3.97), steeper than the square law of a dynamic-only CV²f expectation — a square law would under-predict the 1.98 V point by about 17 %. The DR-004 preamplifier's static term also scales with supply.
-- The reset/evaluate split is ≈ 24 % / 76 % at `tt`/27 °C. The reset share includes clock-edge and node-recharge charge, so it is not directly comparable with the ~95 µW static (DC) figure above.
-- Post-layout (`--dut extracted`) average power is **not** measured here; this campaign is schematic-derived only.
+- Against DR-015, the seven 1.8 V points and the 1.62 V point clear both
+  figures; the schematic 1.98 V point clears the target only.
+- Energy per decision spans 3.263–4.493 pJ across the seven graded PVT
+  points at 1.8 V (highest `ss`/−40 °C 4.493 pJ; lowest `ff`/125 °C
+  3.263 pJ).
+- Supply endpoints at `tt`/27 °C: 2.477 pJ at 1.62 V and 5.507 pJ at 1.98 V
+  (3.773 pJ at 1.8 V), i.e. energy rises at roughly the fourth power of
+  supply over this ±10 % range (fitted exponent ≈ 3.98: 1.62→1.80 V gives
+  3.99, 1.80→1.98 V gives 3.97), steeper than the square law of a
+  dynamic-only CV²f expectation — a square law would under-predict the
+  1.98 V point by about 17 %. The DR-004 preamplifier's static term also
+  scales with supply.
+- The reset/evaluate split is ≈ 24 % / 76 % at `tt`/27 °C, 1.8 V. The reset
+  share includes clock-edge and node-recharge charge, so it is not directly
+  comparable with the ~95 µW static (DC) figure above.
 
 ### Verdict
 
-- **There is no ratified bound on this row, so there is nothing for the design
-  to meet.** This report does not grade it, and no other artifact in this repo
-  should either.
-- **The DRAFT 50 µW figure is already exceeded by the static term alone**
-  (~95 µW at 1.8 V), before any duty-cycle-dependent evaluate term. The DR-004
-  preamplifier class costs static current by construction.
-- **Schematic average-power and energy-per-decision figures now exist** (table
-  above, at an experiment-only 100 MHz), but they cannot be graded: the row's
-  "one decision per clock edge at a stated clock rate" framing has no ratified
-  clock rate behind it — and that framing itself predates the preamplifier and is superseded in
-  substance. Re-anchoring the row is an open ratification decision (DR-004 Open
-  items); per `CLAUDE.md` the DRAFT figures are **not** changed to accommodate
-  the measurement.
-- **Open ratification questions** (stated, not decided; no spec bound or status
-  changed): (1) what clock rate and per-output load does the power row assume
-  — the measured 3.3–4.5 pJ/decision gives ≈ 330–450 µW at 100 MHz, ≈ 33–45 µW
-  at 10 MHz, so the DRAFT 50 µW is met or exceeded depending entirely on that
-  choice; (2) is the row defined on energy per decision (clock-rate
-  independent) rather than average power; (3) should the row be graded on the
-  ±10 % supply endpoints (2.48–5.51 pJ at `tt`/27 °C), and at which corner;
-  (4) should the bound be evaluated post-layout.
-- Post-layout coverage of this row is limited to the reset-phase current column
-  above. No post-layout evaluate-phase or average-power measurement exists.
+- **The row is ratified and the design meets its target at every graded
+  corner on both netlists**: worst case 463.32 µW extracted and 671.64 µW
+  schematic (`ss`/−40 °C, 1.98 V) against ≤ 750 µW, at 100 MHz, 50 %
+  evaluate duty, +10 mV and 10 fF per output.
+- **The stretch holds on the extracted netlist only** (463.32 µW against
+  ≤ 500 µW). The schematic netlist breaches it at five of seven corners.
+  The extracted figure is lower because the modelled wire resistance limits
+  the latch current; if a distributed-resistance extraction raises it, the
+  row is graded again.
+- T1 item 5 grades the row from a `klt sim` envelope that agrees with these
+  records to within 0.05 % at every corner.
+- The bound is stated at one clock rate, duty and load. Another duty moves
+  power by more than the target margin (70 % duty: 914 µW schematic), and
+  average power at another clock rate is unmeasured.
+
+---
+
+## Prior art — sky130-sar-adc (same-PDK context, not ported)
+
+These are schematic measurements of the SAR-ADC’s embedded comparator. They
+give historical context for rows 1–3. The SAR-ADC records identify sky130A at
+open_pdks `c6d73a35f524070e85faff4a6a9eef49553ebc2b` and ngspice-46.
+The record IDs below refer to the [SAR-ADC measurement archive at
+`9e7c5177`](https://github.com/2AMLogic/sky130-sar-adc/tree/9e7c51774cd36c855c99d3c70c8ea084b29c91b1/sim/comparator-decision/records).
+
+- **Random offset.** At `tt_mm`/27 °C and 1.8 V, the original fixed-time
+  pick-off gave a mean of **35.24 mV** and σ of **97.08 mV** over 16 draws
+  at the first-pass `W = 4 µm` input-pair sizing (`20260821-071918-433a294`).
+  Its gain fit of 4.2083 V/V covered 1–10 mV, yet the largest draw
+  extrapolated to about 225 mV. The mean was only 1.45 standard errors from
+  zero (35.2441 ± 24.2706 mV). On the amended circuit, the fixed-time
+  pick-off gave **σ = 3.2121 mV** over 24 draws (`20260906-082728-7724af3`).
+  Per-draw decision-boundary bisection gave **σ = 4.3274 mV** over just three
+  draws (`20261003-051649-e123d0e`), with a reported standard error of about
+  **2.16 mV** (50%).
+- **Systematic offset.** With mismatch disabled, the schematic bisection used
+  a 20 ns evaluation window at 1.8 V (`20261002-203719-c898d06`). At
+  `tt`/27 °C the last negative decision was at −0.054932 mV and the first
+  positive one at zero. The bracket gives **−0.0275 ± 0.0275 mV**. At
+  `ss`/−40 °C the zero-input probe did not decide. The negative edge lies between
+  −0.054932 mV and zero, and the positive edge between zero and +0.054932 mV.
+  Their midpoint gives a systematic offset of **0 ± 0.0275 mV**. Both offset
+  intervals include zero, so the systematic offset is unresolved at both
+  corners. [SAR-ADC DR-020](https://github.com/2AMLogic/sky130-sar-adc/blob/9e7c51774cd36c855c99d3c70c8ea084b29c91b1/spec/decision-records/DR-020-comparator-offset-and-dead-band-spec-rows.md)
+- **Input-referred noise.** At `tt`/27 °C and 1.8 V, the original circuit’s
+  estimated differential noise was **0.7064 mV rms** (`20260821-072003-433a294`).
+  After DR-004 Amendment A replaced the 9-device circuit, the estimate was
+  **0.6808 mV rms** (`20260906-064530-eedd532`). The amended AC model
+  integrates the input-referred noise over 1 kHz–1 GHz during the integration
+  phase and omits the cross-coupled latch pairs. The published figures use
+  the historical √2 scaling. As in §2, the amended deck already measures
+  differential output noise with VINP driven and VINN at AC ground.
+  [Archived SAR-ADC AC deck](https://github.com/2AMLogic/sky130-sar-adc/blob/9e7c51774cd36c855c99d3c70c8ea084b29c91b1/sim/comparator-decision/netlist-snapshots/20260906-064530-eedd532.spice)
+- **Decision time.** At `tt`/27 °C and 1.80 V, the original sweep
+  (`20260821-065653-433a294`) measured **0.5325–1.3975 ns** from +50 to
+  +0.5 mV. Its superseding nominal sweep on the amended 11-device circuit
+  (`20260906-075157-7724af3`) measured **1.1125 ns at +50 mV** and
+  **2.3575 ns at +0.5 mV** (1.69× the original +0.5 mV delay).
+  A separate amended sweep (`20260906-074451-7724af3`) sampled nine
+  one-at-a-time PVT points, with overdrives up to +10 mV. Its **4.3575 ns**
+  maximum occurred at `tt`/27 °C, 1.62 V and +0.5 mV.
 
 ---
 
@@ -845,22 +1186,24 @@ Reading, without grading (no bound is ratified, so none is met or breached):
 |---|---|---|---|
 | `kickback` | 4 | **7 of 7** graded corners | none |
 | `regen` | 3 | **7 of 7** graded corners | none |
-| `noise` (AC) | 2 | **7 of 7** graded corners | schematic→post-layout ratio available only at `tt`/27 °C (no AC counterpart elsewhere) |
-| `offset` | 1 | **5 of 5** `_mm` corners (all at 27 °C; the four non-`tt_mm` ones by [#80](https://github.com/2AMLogic/sky130-comparator/issues/80)) | none at N=16; no post-layout large-N campaign, and at N=16 the 2.3 % post-layout corner spread is unresolved inside an 18.3 % relative SE. The gain calibration is one-sided — ideal-device points at 0…+10 mV only, so using G_0 for negative draws assumes a representative gain (row 1, "Which gain refers the spread to the input") |
-| `offset-bisect` | 1 (systematic term) | 2 corners (`tt`/27 °C, `ss`/−40 °C), both provenances — the DR-007 row | not a PVT sweep; the other five graded corners carry no decision-referred offset |
-| `noise-tran` | 2 | **7 of 7** graded corners | none at the coverage level. Only three of the seven (`tt`/27 °C, `ss`/−40 °C, `ff`/125 °C) have a schematic-level counterpart to form a ratio; the other four correctly report no ratio because no schematic-level record exists there. Separately open: post-layout pick-off N is 32–64 against the schematic side's N=128, the decision-transition cross-check runs at 4 seeds/point and no longer corroborates the pick-off post-layout (see row 2), and no individual ratio is resolved |
+| `noise` (AC) | 2 | **7 of 7** graded corners | 3 paired schematic measurements (`tt`/27 °C, `ss`/−40 °C and `ff`/125 °C). The four `sf` and `fs` corners have extracted AC data only |
+| `offset` | 1 | **5 of 5** `_mm` corners (all at 27 °C; the four non-`tt_mm` ones by [#80](https://github.com/2AMLogic/sky130-comparator/issues/80)) | none at N=16; N=200 post-layout at `tt_mm` and `ff_mm` only (#412; both also through the pick-off runner, #154), and at N=16 the 2.3 % post-layout corner spread is unresolved inside an 18.3 % relative SE. The gain calibration is one-sided, with ideal-device points at 0…+10 mV only, so using G_0 for negative draws assumes a representative gain (row 1, "Which gain refers the spread to the input") |
+| `offset-bisect` | 1 (systematic term) | 2 corners (`tt`/27 °C, `ss`/−40 °C), both provenances — proposed DR-007 companion row | not a PVT sweep; the other five graded corners carry no decision-referred offset |
+| `noise-tran` | 2 | **7 of 7** graded corners | Only `tt`/27 °C, `ss`/−40 °C and `ff`/125 °C have schematic counterparts (128 pick-off seeds). The extracted runs used 64 pick-off seeds at `tt`/27 °C and 32 elsewhere. Decision seeds per sign per overdrive were 16 at `tt`/27 °C and four at each other extracted corner. The population ratios for extracted versus schematic pick-off remain unresolved (§2). |
 | `reset` | 5 (current column) | **5 of 5** of its own corner set | none |
+| `power` | 5 | **7 of 7** graded corners at 1.98 V, both provenances; extracted `tt`/27 °C also at 1.8 V and 1.62 V | the other six corners are unmeasured post-layout at 1.8 V and 1.62 V; the supply range is graded at its top, where power peaks |
 
 Two coverage facts that apply to every row above:
 
 - **The supply nets have not been re-extracted with `klt extract
   --distributed-rc`.** The single lumped star R on `GND`/`VDD` is 48.7 % of the
-  block's total series R and is expected to be pessimistic, so every post-layout
-  degradation in this report is an upper bound on the supply-network
-  contribution.
+  block's total series R. That describes the extracted model; it does not
+  establish the size or sign of the supply contribution to any post-layout
+  figure here. Treat the lumped-star model as a limitation; an upper-bound
+  claim would need a controlled comparison or a justified bound per observable.
 - **Superseded post-layout sets.** Two superseded generations of extracted
-  records remain in place unedited per the append-only rule and are **not** the
-  figures any row above cites. The first (`20260925-065137-87f0013` …
+  records remain in the archive. The timing comparison in §3 cites the older
+  layout for context. The current grades use the re-qualified records. The first (`20260925-065137-87f0013` …
   `20260925-072817-2e2ef84`) was extracted on an **off-pin** klt/klayout build
   whose per-net series resistances differ from the pinned build's by up to
   2.30×. The second (the set this report cited before the 2026-11-23 rebuild —
@@ -875,16 +1218,20 @@ Two coverage facts that apply to every row above:
 These are stated so a reader does not mistake an aggregated report for a closed
 one:
 
-- **The mismatch-model movement is recorded, not dispositioned.** The ~30 %
-  schematic σ rise (row 1) is a property of the re-pinned PDK's mismatch
-  models, measured by the campaign and recorded per corner in DR-012. It
-  clears both ratified bounds with the margins stated in row 1; if the
-  operator wants it investigated as a model change rather than accepted as a
-  re-baseline, that is a new issue's call, not this report's.
-- **Row 2's decision-transition cross-check no longer corroborates the pick-off
-  statistic post-layout** (four of five measurable corners disagree by
-  0.67×–4.7×, at 4 seeds/point). The regeneration-inclusive basis rests on the
-  pick-off figure; raising the cross-check to a corroborating sample size is
+- **Offset after re-qualification.** Schematic σ rose 27.8–31.3 % across
+  five corners at N=16. At N=200 it rose 6.1 % at `tt_mm` and 6.4 % at
+  `ss_mm`. The PDK and ngspice changed together, leaving the cause unresolved.
+  The schematic sample estimates clear both figures. At N=200 the extracted
+  95 % upper limits clear the stretch at `tt_mm` and `ff_mm`. The pick-off
+  runner's N=200 records clear it on their through-zero gains (7.3031 mV at
+  `tt_mm`, 7.3251 mV at `ff_mm`) and reach 8.0897 and 8.1201 mV on a
+  free-intercept gain, so at both corners the stretch clearance depends on
+  the calibration. The other three corners remain unresolved (§1).
+- **Row 2’s final-decision cross-check.** At the five extracted corners with
+  measurable decision σ, the estimates span 0.67×–4.7× the fixed-time pick-off.
+  The cross-check used 16 seeds per sign per overdrive at `tt`/27 °C and four
+  at each of the other six corners. Target closure uses the fixed-time
+  pick-off with the modeled sources (§2). Raising the cross-check sample size is
   open work on the [#100](https://github.com/2AMLogic/sky130-comparator/issues/100)
   chunked-campaign track.
 - **Row 2's sample sizes remain the binding open item on the ratios.** Every
@@ -892,29 +1239,33 @@ one:
   schematic side's N=128; no individual schematic→layout ratio is resolved,
   and the `fs`/125 °C-vs-`tt`/27 °C corner separation no longer is either.
 - **The ≤ 0.6 mV stretch figure on row 2** stays breached at four of seven
-  corners on the AC basis. Not a compliance requirement, and deliberately not
-  re-closed by the transient figures.
+  corners under the historical AC scaling in DR-006. Three corners exceed
+  stretch in the unscaled logs. Stretch remains a goal separate from target.
 - [#66](https://github.com/2AMLogic/sky130-comparator/issues/66) — the
-  layout-induced systematic offset (0.6515–0.6622 mV pick-off-referred across
-  the `_mm` set; decision-referred −0.0391 mV at `tt`/27 °C and +1.9141 mV at
-  `ss`/−40 °C post-layout) and the sub-2 mV decision-polarity asymmetry (now
+  post-layout systematic term (0.6515–0.6622 mV by fixed-time pick-off across
+  the `_mm` set) and the mismatch-disabled extracted decision boundaries
+  (−0.0391 mV at `tt`/27 °C and +1.9141 mV at `ss`/−40 °C) and the sub-2 mV decision-polarity asymmetry (now
   concentrated in `ss`/−40 °C's two WRONG-POLARITY points, row 3). Affects
   rows 1, 2 and 3 as a caveat; touches no bound, all of which are stated at
   50 mV overdrive or on σ alone.
-- The Supply / power row's ratification decision (DR-004 Open items) — row 5 has
-  no ratified bound and cannot acquire one without a clock-rate framing
-  decision.
-- **Row 1's post-layout sample size.** Every post-layout figure is N=16, whose
-  ≈ 18.3 % relative SE on a stdev is eight times the 2.3 % spread the five
-  corners actually show. No post-layout large-N (O(100s)-draw) campaign
-  exists, and adding corners cannot substitute for one.
+- **Row 5's stretch rests on the extracted netlist.** The schematic netlist
+  breaches ≤ 500 µW at five of seven corners, and the extracted figure is
+  lower only because of the modelled wire resistance (§5, DR-015
+  Sensitivity). No distributed-resistance extraction has been run; if one
+  raises the extracted power, the row is graded again (DR-015 Consequences).
+- **Row 1's post-layout sample size at three corners.** `ss_mm`, `sf_mm` and
+  `fs_mm` have N=16 only, whose ≈ 18.3 % relative SE on a stdev is eight times
+  the 2.3 % spread the five corners actually show. `tt_mm` and `ff_mm` have
+  N=200 (#412) and have it on the pick-off fit as well (#154). The pick-off
+  runner's N=200 at the other three corners awaits an operator ruling.
 - **Row 1's stretch disposition awaits ratification**
   ([DR-014](../spec/decision-records/DR-014-zero-overdrive-offset-gain.md),
   **proposed**). Under the 0 → +1 mV secant convention all five extracted corners exceed
-  8 mV on the sample estimate and the N=16 interval straddles it. What would
-  move it: the N=200 campaign reported at G_0 ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412))
-  and one −1 mV calibration deck per corner to measure the opposite secant
-  and estimate a centered slope. `offset.py` still reports the zero-intercept gain
+  8 mV on the sample estimate and the N=16 interval straddles it. At N=200,
+  `tt_mm` and `ff_mm` clear 8 mV on the near-zero secant (§1). What would
+  move it: N=200 at the other three corners, a measured sampling-rule
+  sensitivity for G_0, and one −1 mV calibration deck per corner to measure
+  the opposite secant. `offset.py` still reports the zero-intercept gain
   ([#515](https://github.com/2AMLogic/sky130-comparator/issues/515)).
   The matched N=16 schematic comparison is in §1. The N=200 schematic
   recalculation and adoption of the comparison are tracked in
@@ -930,13 +1281,16 @@ item 8 therefore asserts exactly two things:
 
 1. **Aggregation** — one artifact exists that covers all five target-spec rows
    with the evidence record behind each figure named.
-2. **Currency** — this document and every record it cites are byte-for-byte the
-   ones the envelope was generated against (see below).
+2. **Currency** — the envelope verifies the bytes of this report and all
+   indexed local artifacts. The SAR-ADC comparison cites an external commit.
+   Its source records are outside the local hash inventory.
 
-It asserts **nothing** about whether any bound is met. Two rows above are live
-counter-examples: row 2's compliance basis is re-opened and row 5 has no
-ratified bound at all. The full statement of what the citation does and does not
-establish is in [`manifests/README.md`](../manifests/README.md).
+The `met` grade establishes evidence coverage and freshness. DR-006 Amendment 1
+re-closed row 2 on the modeled fixed-time pick-off at extracted `fs`/125 °C.
+Its source set omits regenerative and reset PMOS noise. The AC stretch
+breaches remain recorded. Row 5's stretch holds only on the extracted
+netlist, and that figure rests on the lumped wire-resistance model.
+[Manifest guide](../manifests/README.md)
 
 ## Freshness enforcement
 
@@ -1010,9 +1364,18 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261121-085613-4d73da9.md` | 1 | `offset` N=200 `ss_mm`/27 °C, schematic (re-qualified) |
 | `sim/comparator-decision/records/20261122-123618-a22c816.md` | 1 | `offset` N=16 `tt_mm`/27 °C, post-layout — corrected reissue (0.35 µm, `f6eeac7`) |
 | `sim/comparator-decision/records/20261122-123619-a22c816.md` | 1 | `offset` N=16 **`ss_mm`/27 °C, post-layout** — corrected reissue |
-| `sim/comparator-decision/records/20261122-123620-a22c816.md` | 1 | `offset` N=16 **`ff_mm`/27 °C, post-layout** — corrected reissue; the worst measured cell of this row (2.5202 mV σ → 7.5606 mV 3σ) and the largest post-layout ratio (1.232×) |
+| `sim/comparator-decision/records/20261122-123620-a22c816.md` | 1 | `offset` N=16 **`ff_mm`/27 °C, post-layout** — corrected reissue; largest recorded zero-intercept sample estimate (7.5607 mV 3σ) and largest observed extracted/schematic σ ratio (1.232×) |
 | `sim/comparator-decision/records/20261122-123621-a22c816.md` | 1 | `offset` N=16 **`sf_mm`/27 °C, post-layout** — corrected reissue |
 | `sim/comparator-decision/records/20261122-123622-a22c816.md` | 1 | `offset` N=16 **`fs_mm`/27 °C, post-layout** — corrected reissue; carries the largest systematic term (0.6622 mV) |
+| `sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json` | 1 | `klt yield` over the N=200 post-layout offset campaign at `tt_mm`/27 °C |
+| `sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json` | 1 | `klt yield` over the N=200 post-layout offset campaign at `ff_mm`/27 °C, referred to the input with the `ff` slope |
+| `sim/comparator-decision/records/20261214-072500-ea548ea3.md` | 1 | N=200 post-layout offset at `ff_mm`/27 °C, both controls, `ff` calibration and χ² confidence limits |
+| `sim/comparator-decision/records/20261214-061708-d59849e7.md` | 1 | N=200 post-layout offset at `tt_mm`/27 °C, both controls, calibration and χ² confidence limits |
+| `sim/comparator-decision/records/20261221-151613-2559549.md` | 1 | Original `offset` N=200 `tt_mm`/27 °C post-layout record (#154), superseded by the statistical clarification below |
+| `sim/comparator-decision/records/20261222-082236-c0e772d3.md` | 1 | Reissued N=200 `tt_mm`/27 °C post-layout record — through-zero gain, Wald interval on σ, same-seed negative control, production-yield inference withdrawn |
+| `sim/comparator-decision/records/20261222-100752-bdaf73c.md` | 1 | Original `offset` N=200 `ff_mm`/27 °C post-layout record (#154), superseded by the statistical clarification below |
+| `sim/comparator-decision/records/20261222-101211-4004b412.md` | 1 | Reissued N=200 `ff_mm`/27 °C post-layout record — through-zero gain, Wald interval on σ, same-seed negative control, production-yield inference withdrawn |
+| `sim/comparator-decision/records/20261002-000502-e2b808c.md` | 1 | Superseded `offset-bisect` at schematic `tt`/27 °C, midpoint −0.0391 mV |
 | `sim/comparator-decision/records/20261121-080004-4d73da9.md` | 1 | `offset-bisect` `tt`/27 °C, schematic — decision flip +0.0391 mV (the DR-007 / #66 counterfactual) |
 | `sim/comparator-decision/records/20261121-080454-4d73da9.md` | 1 | `offset-bisect` `ss`/−40 °C, schematic — no single flip; non-decision band [−0.8203, +0.8203] mV |
 | `sim/comparator-decision/records/20261122-123623-a22c816.md` | 1 | `offset-bisect` `tt`/27 °C, post-layout — decision flip −0.0391 mV |
@@ -1021,6 +1384,7 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261122-123557-a22c816.md` | 2 | `noise` AC `tt`/27 °C, post-layout — corrected reissue |
 | `sim/comparator-decision/records/20261122-123605-a22c816.md` | 2 | `noise` AC `ss`/−40 °C, post-layout — corrected reissue |
 | `sim/comparator-decision/records/20261122-123606-a22c816.md` | 2 | `noise` AC `ff`/125 °C, post-layout — corrected reissue |
+| `sim/comparator-decision/corners/20261122-083656-0e27f80/noise.log` | 2 | Unrounded `inoise_total` for the extracted `ff`/125 °C AC stretch comparison |
 | `sim/comparator-decision/records/20261122-123607-a22c816.md` | 2 | `noise` AC `sf`/−40 °C, post-layout — corrected reissue |
 | `sim/comparator-decision/records/20261122-123608-a22c816.md` | 2 | `noise` AC `sf`/125 °C, post-layout — corrected reissue |
 | `sim/comparator-decision/records/20261122-123609-a22c816.md` | 2 | `noise` AC `fs`/−40 °C, post-layout — corrected reissue |
@@ -1028,7 +1392,9 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261121-091933-4d73da9.md` | 2 | `noise-tran` `tt`/27 °C, schematic (re-qualified) |
 | `sim/comparator-decision/records/20261121-094511-4d73da9.md` | 2 | `noise-tran` `ss`/−40 °C, schematic (re-qualified) |
 | `sim/comparator-decision/records/20261121-100659-4d73da9.md` | 2 | `noise-tran` `ff`/125 °C, schematic (re-qualified; fell past its superseded record's CI) |
-| `sim/comparator-decision/records/20261122-123625-a22c816.md` | 2 | `noise-tran` `tt`/27 °C, post-layout — corrected reissue (N=64/4) |
+| `sim/comparator-decision/records/20260925-214740-81f594b.md` | 2 | Superseded extracted `tt`/27 °C noise cross-check. All 64 trials decided negative. |
+| `sim/comparator-decision/records/20260926-102605-b64004b.md` | 2 | Superseded extracted `ff`/125 °C noise cross-check. Decision σ was 0.2175 mV. |
+| `sim/comparator-decision/records/20261122-123625-a22c816.md` | 2 | `noise-tran` `tt`/27 °C, post-layout — 64 pick-off seeds and 16 decision seeds per sign per overdrive |
 | `sim/comparator-decision/records/20261122-123628-a22c816.md` | 2 | `noise-tran` **`fs`/125 °C, post-layout** — corrected reissue; DR-006's closure condition on the current pins |
 | `sim/comparator-decision/records/20261122-123626-a22c816.md` | 2 | `noise-tran` **`ss`/−40 °C, post-layout** — corrected reissue (N=32/4); the schematic counterpart now sits above its CI |
 | `sim/comparator-decision/records/20261122-123627-a22c816.md` | 2 | `noise-tran` **`ff`/125 °C, post-layout** — corrected reissue; fell past its superseded record's CI |
@@ -1043,6 +1409,7 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261121-033955-4d73da9.md` | 3 | `regen` `fs`/−40 °C, schematic (re-qualified) |
 | `sim/comparator-decision/records/20261121-034048-4d73da9.md` | 3 | `regen` `fs`/125 °C, schematic (re-qualified) |
 | `sim/comparator-decision/records/20261122-123611-a22c816.md` | 3 | `regen` `tt`/27 °C, post-layout — corrected reissue |
+| `sim/comparator-decision/records/20261001-232341-e2b808c.md` | 3 | Earlier polarity-aware extracted `ss`/−40 °C rerun, with five non-decisions |
 | `sim/comparator-decision/records/20261122-123612-a22c816.md` | 3 | `regen` `ss`/−40 °C, post-layout — corrected reissue; 6/8 with two WRONG-POLARITY points |
 | `sim/comparator-decision/records/20261122-123613-a22c816.md` | 3 | `regen` `fs`/125 °C, post-layout — corrected reissue; the slowest corner |
 | `sim/comparator-decision/records/20261122-123614-a22c816.md` | 3 | `regen` `ff`/125 °C, post-layout — corrected reissue |
@@ -1077,11 +1444,28 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261124-014632-353e129.md` | 5 | `power` `tt`/27 °C at 1.62 V, schematic — 2.4767 pJ per decision (batch route, issue #134) |
 | `sim/comparator-decision/records/20261124-014653-353e129.md` | 5 | `power` `tt`/27 °C at 1.98 V, schematic — 5.5066 pJ per decision (batch route, issue #134) |
 | `spec/dr-004-support/evaluate_idd_probe.spice` | 5 | the reset/evaluate supply-current probe deck behind DR-004's ~95 µW static figure |
+| `sim/comparator-decision/records/20261214-071745-df5881a.md` | 5 | `power` `tt`/27 °C at 1.98 V, post-layout — 414.19 µW |
+| `sim/comparator-decision/records/20261214-071749-df5881a.md` | 5 | `power` `ss`/−40 °C at 1.98 V, post-layout — 463.32 µW, the worst case DR-015 grades |
+| `sim/comparator-decision/records/20261214-071753-df5881a.md` | 5 | `power` `ff`/125 °C at 1.98 V, post-layout — 372.84 µW |
+| `sim/comparator-decision/records/20261214-071757-df5881a.md` | 5 | `power` `sf`/−40 °C at 1.98 V, post-layout — 400.46 µW |
+| `sim/comparator-decision/records/20261214-071801-df5881a.md` | 5 | `power` `sf`/125 °C at 1.98 V, post-layout — 388.05 µW |
+| `sim/comparator-decision/records/20261214-071804-df5881a.md` | 5 | `power` `fs`/−40 °C at 1.98 V, post-layout — 452.20 µW |
+| `sim/comparator-decision/records/20261214-071808-df5881a.md` | 5 | `power` `fs`/125 °C at 1.98 V, post-layout — 396.28 µW |
+| `sim/comparator-decision/records/20261214-071812-df5881a.md` | 5 | `power` `tt`/27 °C at 1.98 V, schematic — 550.66 µW (the same point as `20261124-014653-353e129`, reproduced) |
+| `sim/comparator-decision/records/20261214-071815-df5881a.md` | 5 | `power` `ss`/−40 °C at 1.98 V, schematic — 671.64 µW, the worst case on either netlist |
+| `sim/comparator-decision/records/20261214-071819-df5881a.md` | 5 | `power` `ff`/125 °C at 1.98 V, schematic — 462.84 µW |
+| `sim/comparator-decision/records/20261214-071822-df5881a.md` | 5 | `power` `sf`/−40 °C at 1.98 V, schematic — 512.09 µW |
+| `sim/comparator-decision/records/20261214-071826-df5881a.md` | 5 | `power` `sf`/125 °C at 1.98 V, schematic — 487.23 µW |
+| `sim/comparator-decision/records/20261214-071829-df5881a.md` | 5 | `power` `fs`/−40 °C at 1.98 V, schematic — 651.79 µW |
+| `sim/comparator-decision/records/20261214-071833-df5881a.md` | 5 | `power` `fs`/125 °C at 1.98 V, schematic — 511.13 µW |
+| `sim/comparator-decision/records/20261214-071836-df5881a.md` | 5 | `power` `tt`/27 °C at 1.8 V, post-layout — 297.12 µW |
+| `sim/comparator-decision/records/20261214-071840-df5881a.md` | 5 | `power` `tt`/27 °C at 1.62 V, post-layout — 204.92 µW |
+| `spec/decision-records/DR-015-supply-power-at-100mhz.md` | 5 | ratifies the Supply / power row: target ≤ 750 µW, stretch ≤ 500 µW, at the conditions §5 grades |
 | `spec/decision-records/DR-002-target-spec-ratification.md` | 1–5 | the ratification disposition every row's Status cell reports |
-| `spec/decision-records/DR-004-comparator-preamp-supersession.md` | 1–5 | the topology supersession every figure above is measured at |
+| `spec/decision-records/DR-004-comparator-preamp-supersession.md` | 1–5 | the topology used in this comparator’s current measurements |
 | `spec/decision-records/DR-003-kickback-slew-limited-clock.md` | 4 | the mitigation pass between the two superseded kickback figures above |
 | `spec/decision-records/DR-005-full-corner-campaign.md` | 1–4 | the full-corner campaign; ratifies row 3 |
 | `spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md` | 2 | re-opens row 2's compliance basis; Amendment 1 re-closes it |
-| `spec/decision-records/DR-007-systematic-decision-offset-row.md` | 1 | ratifies the decision-referred systematic-offset companion row (the `offset-bisect` records above) |
+| `spec/decision-records/DR-007-systematic-decision-offset-row.md` | 1 | proposes the decision-referred systematic-offset companion row (the `offset-bisect` records above) |
 | `sim/comparator-decision/offset-gain-calibration.py` | 1 | the zero-overdrive gain recomputation behind §1's gain tables (issue #504): re-derives G_to / G_0 / G_free / G_quad and the χ² sampling interval from the extracted records above and their schematic counterparts; no simulation |
 | `spec/decision-records/DR-014-zero-overdrive-offset-gain.md` | 1 | **proposed**, awaiting operator ratification: adopts G_0 for the near-zero offset statistic and re-opens row 1's ≤ 8 mV stretch disposition; changes no bound |

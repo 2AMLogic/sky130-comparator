@@ -13,8 +13,9 @@ This is the piece the comparator's offset-sigma target-spec row needs
 (see the top-level README's target-spec table) -- offset is a
 statistical row, not a corner point (spec/porting-plan.md). This pass
 (issue #8) proves the mechanism against a harness-proof circuit
-(sim/mc-smoke/); a future comparator testbench manifest reuses this
-exact runner.
+(sim/mc-smoke/) only: the comparator's own offset sweep uses its
+bespoke driver (sim/comparator-decision/offset.py, per
+spec/porting-plan.md), not this runner.
 
 Provenance: ported (issue #8) from 2AMLogic/sky130-sar-adc's
 sim/monte_carlo.py (commit b80c144efbf467a586f728726cabb25c1eb5a1f2).

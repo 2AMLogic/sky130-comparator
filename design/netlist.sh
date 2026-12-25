@@ -42,20 +42,20 @@ fi
 SCRATCH="$(mktemp -d)"
 trap 'rm -rf "${SCRATCH}"' EXIT
 
-# NOTE: xschem 3.4.7 exits 10 on a SUCCESSFUL batch netlist-and-quit run
-# (-q), not 0, so its status is not usable as a success signal here. The
-# checks below (netlist exists, and has exactly the 13 MOSFET device
-# lines the DR-004 preamp+latch device set (preamp tail + input pair +
+# `klt netlist` owns the xschem invocation (issue #184): it forces the
+# headless flags, bounds the run with a timeout that escalates to SIGKILL,
+# and judges success by the netlist being freshly written rather than by
+# xschem's exit status (3.4.7 exits 10 on a SUCCESSFUL run), so its
+# non-zero exit stops this script. The checks below (exactly the 13 MOSFET
+# device lines the DR-004 preamp+latch device set (preamp tail + input pair +
 # latch tail + steering pair + cross-coupled PMOS + two output reset
 # PMOS + the two OUT1 absorber caps + the DR-003 soft-clock shaper cap)
 # calls for, and three XR_ resistor lines: the shaper plus the two
-# preamp poly loads) are what actually gate this script.
-xschem -n -q -x \
-  --rcfile "${PDK_ROOT}/${PDK}/libs.tech/xschem/xschemrc" \
-  "${SCH}" -o "${SCRATCH}" >/dev/null || true
-
+# preamp poly loads) are what actually gate the committed fragment.
 RAW="${SCRATCH}/comparator.spice"
-[[ -s "${RAW}" ]] || { echo "netlist.sh: xschem produced no netlist" >&2; exit 1; }
+klt netlist "${SCH}" -o "${RAW}" --backend local \
+  --rcfile "${PDK_ROOT}/${PDK}/libs.tech/xschem/xschemrc" \
+  --pdk "${PDK}" --pdk-root "${PDK_ROOT}" >/dev/null
 
 DEVICES="${SCRATCH}/devices.spice"
 # Drop xschem's "**"-prefixed wrapper comments and the trailing .end; keep

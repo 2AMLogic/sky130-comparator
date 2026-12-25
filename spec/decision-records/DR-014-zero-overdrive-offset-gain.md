@@ -64,12 +64,21 @@ disposition; this record puts the change to the operator.
 **Sampling qualification.** The exceedances above are under
 nearest-sample selection (Decision 1). Their margins over 8 mV are
 0.806 % (`tt_mm`), 0.039 % (`ss_mm`), 1.56 % (`ff_mm`), 1.55 % (`sf_mm`) and
-0.025 % (`fs_mm`). The `ss_mm` and `fs_mm` margins are smaller than the
-0.6 % schematic sampling sensitivity, so whether those two sit above or
-below 8 mV is **not established** by the archive. The `tt_mm` margin is
-close to that sensitivity, and `ff_mm` and `sf_mm` are about 2.6× it. The
-population disposition does not depend on this: every 95 % interval
-straddles 8 mV. The records were not re-run by interpolation here.
+0.025 % (`fs_mm`). How far G₀ moves under another sampling rule was **not
+measured on any corner**. The only comparison is schematic, at TT, where an
+interpolated pick-off moves the four-point gain by 0.6 % (64.4571 →
+64.0527 V/V) and the single +1 mV output by 0.82 % (68.0505 → 67.4944 mV).
+Extracted G₀ also subtracts a separately simulated f(0) of 20.6–26.4 mV,
+which is zero on the schematic, so neither figure bounds its sensitivity.
+No corner's exceedance is established independently of the rule. Every
+N = 16 95 % interval also straddles 8 mV.
+
+**N = 200 evidence recorded after this record was drafted** (#154, #412).
+At `tt_mm` and `ff_mm` the pick-off runner's draws, referred to the nearest
+one-sided secant, give 3σ = 7.1696 and 7.1672 mV with 95 % Wald upper limits
+of 7.8739 and 7.8713 mV (report §1, "Calibration sensitivity"). Both are
+**below 8 mV**. The N = 16 exceedances at those two corners are therefore not
+borne out by the larger sample. The other three corners have N = 16 only.
 
 ## Decision (proposed)
 
@@ -90,12 +99,15 @@ straddles 8 mV. The records were not re-run by interpolation here.
    extracted results. Using it for either polarity assumes this average
    approximates the local gain on both sides of zero. The archive leaves
    the tangent at zero and the error for negative draws undetermined.
+   **Scope: 27 °C and 1.8 V only.** f(0) was measured nowhere else, so this
+   gain is not carried to any other temperature or supply.
 2. **Re-open row 1's ≤ 8 mV stretch disposition**, from "met (1.06×)" to:
    **all five sample estimates exceed 8 mV under the proposed secant
    convention at N = 16, with nearest-sample pick-off selection.** The
-   `ss_mm` and `fs_mm` exceedances (0.039 %, 0.025 %) are inside the 0.6 %
-   sampling sensitivity and are not established. A quadratic tangent puts
-   two below 8 mV.
+   exceedances (0.025–1.56 %) are conditional on that selection, whose effect
+   on G₀ is unmeasured. A quadratic tangent puts two below 8 mV, and the
+   N = 200 draws at `tt_mm` and `ff_mm` fall below 8 mV.
+   All of this is at 1.8 V and 27 °C.
    Under either convention each 95 % interval includes 8 mV. At G₀ the
    one-sided p-values for a breach are 0.3495–0.3815. The population
    stretch disposition stays open.
@@ -121,8 +133,9 @@ straddles 8 mV. The records were not re-run by interpolation here.
    fixed at its present value, p first falls below 0.05 at **5,498 draws**
    for `ff_mm` (8.1246 mV) and about **21.7 million** for `fs_mm`
    (8.0020 mV). These illustrate the sensitivity to the gap from 8 mV.
-   [#412](https://github.com/2AMLogic/sky130-comparator/issues/412) will
-   supply new estimates at N = 200. Separately, a −1 mV ideal-device deck
+   The N = 200 records at
+   `tt_mm` and `ff_mm` meet the upper-bound half of the pass rule on the
+   near-zero secant (Context); three corners do not yet have them. Separately, a −1 mV ideal-device deck
    per corner tests the use of G₀ over a 1 mV step on both polarities.
 
 ## Alternatives considered
@@ -138,6 +151,17 @@ straddles 8 mV. The records were not re-run by interpolation here.
 - **Adopt the quadratic tangent.** It accounts for the curvature of one
   interpolation through three points. The proposed convention uses the
   closest measured interval and requires no choice of interpolating curve.
+- **Measure offset at the decision, as the sibling blocks do.**
+  [gf180-comparator](https://github.com/2AMLogic/gf180-comparator/blob/79b3eed69f25deb3cb3c749dd447e02aae3f857e/sim/comparator-offset-tran/README.md)
+  (transient Monte Carlo, N = 200, 45 PVT points) and
+  [sg13g2-comparator](https://github.com/2AMLogic/sg13g2-comparator/blob/a6be1c2a060075e60f0742923c67d20b52102b05/sim/comparator-offset-transient-mc/README.md)
+  (33-level staircase per draw, N = 60, 45 points, stretch not met at 27)
+  read the input at which each draw's decision flips and need no gain. Not
+  adopted **here** because DR-002 ratified this row on the fixed-time
+  pick-off and this record only re-reads committed records. The proxy is not
+  validated against decision thresholds. A per-draw decision campaign (the
+  `offset-bisect` method of DR-007 extended to mismatch draws) would be
+  stronger evidence and would supersede this gain choice.
 - **Change the stretch figure.** Rejected: `CLAUDE.md` — agents do not
   relax a ratified spec to make results pass. Nothing here says 8 mV was
   the wrong number; it says the as-drawn block is at the line.
@@ -151,11 +175,9 @@ If and only if this record is ratified:
 
 - `README.md` target-spec table, **Offset sigma** row — **Target** and
   **Stretch** cells byte-unchanged. The **Status** cell gains "stretch
-  disposition re-opened (DR-014)"; the **Basis** cell's "clears the ≤ 15 mV
-  target **1.98×** and the ≤ 8 mV stretch figure **1.06×** — still not
-  re-opened" is superseded by the zero-overdrive reading. (That cell is
-  also the subject of #253 / PR #288; whichever lands second reconciles
-  the other.)
+  disposition re-opened (DR-014)". The **Basis** cell (condensed by DR-009
+  since this record was drafted) points at report §1 and states no stretch
+  multiple, so it needs no other change.
 - `sim/characterization-report.md` already carries the analysis and marks
   the change **proposed**; on ratification its summary row 1 drops
   "awaiting ratification". Both tables should identify the 8.0020–8.1246 mV
@@ -192,8 +214,9 @@ If and only if this record is ratified:
   [#516](https://github.com/2AMLogic/sky130-comparator/issues/516) covers
   the two schematic N = 200 records, adopting the comparison in row 1,
   and reconciling it with DR-012.
-- **#412 must report at G₀**, or the N = 200 and N = 16 figures will sit
-  on two different gains and the pair will not be comparable.
+- **The N = 200 records (#154, #412) state other gains** as their headline
+  figures. Comparing them with the N = 16 G₀ figures requires re-referring
+  them, as report §1 does for the #154 pair.
 - **Cross-pollination** (`CLAUDE.md`): the `offset` method was ported from
   sky130-sar-adc's embedded-comparator bench; any post-layout run there
   with a nonzero control mean carries the same bias. Filed as

@@ -159,6 +159,86 @@ class TestKickbackPointOk(unittest.TestCase):
         self.assertAlmostEqual(point.peak_dev_v, 0.12)
 
 
+class TestDutRecordSnapshot(unittest.TestCase):
+    def setUp(self):
+        stack = contextlib.ExitStack()
+        self.addCleanup(stack.close)
+        self.experiment = Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        self.info = FakePdkInfo()
+        shared = cd_run._shared
+        patch = unittest.mock.patch
+        stack.enter_context(patch.object(shared, "EXPERIMENT_DIR", self.experiment))
+        stack.enter_context(patch.object(shared.pdk, "resolve", return_value=self.info))
+        stack.enter_context(
+            patch.object(
+                shared,
+                "simulation_versions",
+                return_value=("sky130A @ fixture", "ngspice-fixture"),
+            )
+        )
+        stack.enter_context(patch.dict(os.environ, {"RS_SOURCE_COMMIT": "1" * 40}))
+
+    def assert_record_snapshot(self, record, expected):
+        snapshot = self.experiment / "netlist-snapshots" / f"{record.stem}.spice"
+        contents = snapshot.read_bytes()
+        digest = hashlib.sha256(contents).hexdigest()
+        self.assertIn(
+            f"- DUT netlist sha256: `{digest}`", record.read_text().splitlines()
+        )
+        self.assertEqual(contents, expected.encode("utf-8"))
+
+    def test_kickback_snapshots_the_first_read_of_a_changing_fragment(self):
+        fragment = self.experiment / "dut.spice"
+        original = "* original DUT\n.end\n"
+        fragment.write_text(original)
+
+        def read_then_change():
+            text = fragment.read_text()
+            fragment.write_text("* changed DUT\n.end\n")
+            return text
+
+        source = unittest.mock.Mock(spec=Path)
+        source.read_text.side_effect = read_then_change
+        points = [
+            cd_run.KickbackPoint(
+                corner="tt",
+                temp_c=27.0,
+                variant=variant,
+                quiescent_vinp_v=0.9,
+                quiescent_vinn_v=0.9,
+                peak_dev_vinp_v=peak,
+                peak_dev_vinn_v=0.0,
+                log_text="",
+            )
+            for variant, peak in (("loaded", 0.05), ("ideal", 0.0))
+        ]
+        with unittest.mock.patch.object(
+            cd_run._shared, "_dut_fragment", return_value=source
+        ):
+            record = cd_run.kickback.write_kickback_evidence(points)
+        self.assert_record_snapshot(record, original)
+        source.read_text.assert_called_once_with()
+
+    def test_noise_snapshots_the_generated_deck(self):
+        deck = "* generated noise deck\n.end\n"
+        result = cd_run.noise.NoiseResult(
+            single_ended_rms_v=0.00046,
+            differential_rms_v=0.00065,
+            op_tailp_v=0.18,
+            op_outp1_v=1.20,
+            op_outn1_v=1.21,
+            log_text="",
+            corner="ff",
+            temp_c=125.0,
+        )
+        with unittest.mock.patch.object(
+            cd_run.noise, "_noise_deck", return_value=deck
+        ) as generate:
+            record = cd_run.noise.write_noise_evidence(result)
+        generate.assert_called_once_with(self.info, result.corner, result.temp_c)
+        self.assert_record_snapshot(record, deck)
+
+
 class TestNoiseDeckPreampSubModel(unittest.TestCase):
     """`_noise_deck()` -- the DR-004 static-preamp sub-model (issue #34).
 
@@ -973,6 +1053,13 @@ class TestKickbackSubsetJustification(unittest.TestCase):
                 # ...and names the corner it actually ran.
                 self.assertIn(f"{corner}/{temp_c:g}C", text)
 
+    def test_tt_85c_names_the_point_without_claiming_graded_coverage(self):
+        text = cd_run.kickback_subset_justification("tt", 85.0)
+        self.assertIn("tt/85C", text)
+        self.assertIn("sim/comparator-decision/README.md", text)
+        self.assertNotIn("one of the seven PVT points", text)
+        self.assertNotIn("schematic-level counterpart", text)
+
 
 class _FakeNgspiceDecks:
     """Deterministic stand-in for one `ngspice` invocation, wired in by
@@ -1494,6 +1581,12 @@ class TestRegenOutcomeGates(unittest.TestCase):
         self.assertFalse(delta.called)
 
     def test_mixed_sweep_exits_1_but_still_reports_its_valid_reference_delta(self):
+        """A mixed sweep's record carries what was measured -- every
+        wrong-polarity row, the resolved count and the delta against the
+        valid +50 mV reference -- and interprets none of it (issue #532).
+        Here the times FALL from 1 mV to 0.5 mV (3.04 -> 2.66 ns) and both
+        points decided the wrong way, so "the monotonic growth from 50mV to
+        0.5mV above" would contradict the rows it follows."""
         points = [
             self._point(50.0, "resolved", 0.5325),
             self._point(5.0, "resolved", 1.1),
@@ -1504,10 +1597,17 @@ class TestRegenOutcomeGates(unittest.TestCase):
         text, delta = self._record(points)
         self.assertIn("- **Overall**: INCOMPLETE (2/4 points resolved", text)
         self.assertIn("2 WRONG-POLARITY, 0 NON-DECISION", text)
-        self.assertIn(
-            "| +1.00 | 3.0400 (opposite-sign crossing) | WRONG-POLARITY |", text)
+        for row in (
+            "| +1.00 | 3.0400 (opposite-sign crossing) | WRONG-POLARITY |",
+            "| +0.50 | 2.6600 (opposite-sign crossing) | WRONG-POLARITY |",
+        ):
+            self.assertIn(row, text)
         self.assertEqual(delta.call_args.args, ("regen", "tt", 27.0, 0.5325))
         self.assertIn("| 0.4025 ns | 0.5325 ns | +0.1300 ns | 1.323x |", text)
+        narrative = text.split("| +50.00 | 0.5325 | OK |\n\n", 1)[1].split("\n\n", 1)[0]
+        self.assertIn("grows roughly as `ln(V_decided/Vindiff)`", narrative)
+        for observed in ("monotonic", "above"):
+            self.assertNotIn(observed, narrative)
 
     def test_resolved_point_without_a_usable_time_is_not_the_reference(self):
         """A `resolved` label with a non-finite time is not a timing
@@ -1845,6 +1945,183 @@ class TestPowerIntegration(unittest.TestCase):
             with contextlib.redirect_stderr(err):
                 cd_run.main(["regen", "--vdd", "1.62"])
         self.assertIn("--vdd only applies to `power`", err.getvalue())
+
+
+class TestPowerDr015Grading(unittest.TestCase):
+    """DR-015 ratified the Supply / power row at cd_run.power.py's own defaults.
+    A record compares its figures with the bound only when every stated
+    condition matches and the DUT is the extracted netlist the record
+    grades; anything else is a comparison figure, never a compliance claim.
+    """
+
+    P = 10e-9
+    DUTY = 0.5
+    N = 6
+    SETTLE = 2
+
+    def _result(self, current_scale=1.0, period_ns=10.0, **kw):
+        # The same piecewise-constant supply current as TestPowerIntegration,
+        # so the analytic average power is VDD * scale * 125 uA at duty 0.5.
+        p = period_ns * 1e-9
+        eps = 1e-15
+        t, i = [0.0], [-50e-6 * current_scale]
+        for k in range(self.N + 1):
+            a = p * (1 + k)
+            mid = a + self.DUTY * p
+            for tt, v in ((a, 50e-6), (a + eps, 200e-6), (mid, 200e-6), (mid + eps, 50e-6)):
+                t.append(tt)
+                i.append(-v * current_scale)
+        args = dict(corner="ss", temp_c=-40.0, vdd=cd_run.power.POWER_VDD_MAX,
+                    t0_s=p, period_s=p, duty=self.DUTY,
+                    n_periods=self.N, settle=self.SETTLE)
+        args.update(kw)
+        return cd_run.power.analyze_power(t, i, **args)
+
+    def _lines(self, results, provenance="extracted"):
+        cd_run.set_dut_provenance(provenance)
+        try:
+            return TestPowerIntegration()._record_lines(results)
+        finally:
+            cd_run.set_dut_provenance("schematic")
+
+    def test_dr015_defaults_are_the_ratified_conditions(self):
+        # The bound is stated at these exact conditions; a change here is a
+        # spec change, not a driver tweak.
+        self.assertEqual(cd_run.power.POWER_TARGET_UW, 750.0)
+        self.assertEqual(cd_run.power.POWER_STRETCH_UW, 500.0)
+        self.assertEqual((cd_run.power.POWER_VDD_MIN, cd_run.power.POWER_VDD_MAX), (1.62, 1.98))
+        self.assertEqual(cd_run.power.POWER_PERIOD_NS, 10.0)
+        self.assertEqual(cd_run.power.POWER_DUTY, 0.5)
+        self.assertEqual(cd_run.power.POWER_VINDIFF_MV, 10.0)
+        self.assertEqual(cd_run.power.POWER_CLOAD_FF, 10.0)
+
+    def test_dr015_conditions_match_at_the_defaults(self):
+        self.assertEqual(cd_run.power.dr015_mismatches(self._result()), [])
+        # both supply endpoints are inside the graded range
+        self.assertEqual(cd_run.power.dr015_mismatches(self._result(vdd=cd_run.power.POWER_VDD_MIN)), [])
+
+    def _power_cli(self, corner, temp_c, *dut_args):
+        # Feed the real CLI a settled 300 uA waveform covering all eight periods.
+        output = io.StringIO()
+        self.addCleanup(cd_run.set_dut_provenance, cd_run.dut_provenance())
+        with contextlib.redirect_stdout(output), \
+             unittest.mock.patch.object(cd_run.power.pdk, "resolve_or_raise", return_value=FakePdkInfo()), \
+             unittest.mock.patch.object(cd_run._shared, "_run", return_value=""), \
+             unittest.mock.patch.object(cd_run.power.toolchain, "read_wrdata_csv",
+                                        return_value=([0.0, 100e-9], [-300e-6, -300e-6])):
+            rc = cd_run.main(["power", "--corner", corner, "--temp", str(temp_c),
+                              "--vdd", "1.98", *dut_args])
+        self.assertEqual(rc, 0)
+        return output.getvalue()
+
+    def test_only_the_graded_corner_temperature_pairs_are_comparable(self):
+        self.addCleanup(cd_run.set_dut_provenance, cd_run.dut_provenance())
+        cd_run.set_dut_provenance("extracted")
+        for corner, temp_c in cd_run.GRADED_CORNERS:
+            with self.subTest(corner=corner, temp_c=temp_c):
+                self.assertEqual(cd_run.power.dr015_mismatches(
+                    self._result(corner=corner, temp_c=temp_c)), [])
+        result = self._result(corner="tt", temp_c=125.0)
+        self.assertIsNone(cd_run.power.grade_dr015(result))
+        record = "\n".join(self._lines([result]))
+        self.assertIn("tt/125C", record)
+        self.assertIn("NOT compared with the bound", record)
+        self.assertNotIn("Ratified bound comparison", record)
+        self.assertIn("| tt | 125.0C | 1.98V |", record)
+        console = self._power_cli("tt", 125, "--dut", "extracted")
+        self.assertIn("P=594uW", console)
+        self.assertNotIn("DR-015", console)
+
+    def test_cli_reserves_the_verdict_for_the_extracted_dut(self):
+        schematic = self._power_cli("ss", -40)
+        self.assertIn("P=594uW", schematic)
+        self.assertIn("schematic comparison", schematic)
+        self.assertNotIn("meet", schematic.lower())
+        extracted = self._power_cli("ss", -40, "--dut", "extracted")
+        self.assertIn("extracted", extracted)
+        self.assertIn("MEETS the target bound and DOES NOT yet meet the stretch bound", extracted)
+
+    def test_each_condition_outside_dr015_is_named(self):
+        self.assertEqual(cd_run.power.dr015_mismatches(self._result(period_ns=20.0)),
+                         ["clock period 20 ns, not 10 ns"])
+        self.assertEqual(cd_run.power.dr015_mismatches(self._result(duty=0.3)),
+                         ["evaluate duty 0.3, not 0.5"])
+        self.assertEqual(cd_run.power.dr015_mismatches(self._result(vindiff_mv=25.0)),
+                         ["differential input 25 mV, not 10 mV"])
+        self.assertEqual(cd_run.power.dr015_mismatches(self._result(cload_ff=40.0)),
+                         ["load 40 fF per output, not 10 fF"])
+        self.assertEqual(cd_run.power.dr015_mismatches(self._result(vdd=2.5)),
+                         ["supply 2.5 V, outside 1.62-1.98 V"])
+        # several at once, in a stable order
+        self.assertEqual(cd_run.power.dr015_mismatches(self._result(duty=0.7, vdd=1.2)),
+                         ["evaluate duty 0.7, not 0.5", "supply 1.2 V, outside 1.62-1.98 V"])
+
+    def test_grade_separates_target_from_stretch(self):
+        # 1.98 V * 125 uA = 247.5 uW clears both; 2.5x (618.75 uW) clears
+        # the target only; 5x (1237.5 uW) breaches the target.
+        self.addCleanup(cd_run.set_dut_provenance, cd_run.dut_provenance())
+        cd_run.set_dut_provenance("schematic")
+        self.assertIsNone(cd_run.power.grade_dr015(self._result()))
+        cd_run.set_dut_provenance("extracted")
+        self.assertIsNone(cd_run.power.grade_dr015(self._result(-1.0)))
+        self.assertEqual(cd_run.power.grade_dr015(self._result()), (True, True))
+        self.assertEqual(cd_run.power.grade_dr015(self._result(2.5)), (True, False))
+        self.assertEqual(cd_run.power.grade_dr015(self._result(5.0)), (False, False))
+
+    def test_extracted_record_compares_each_point_with_the_bound(self):
+        text = "\n".join(self._lines([self._result(), self._result(2.5)]))
+        self.assertIn(
+            "- **Ratified bound comparison (DR-015)**: the Supply/power row is "
+            "RATIFIED at <= 750 uW average (target) / <= 500 uW average "
+            "(stretch)", text)
+        self.assertIn("ss/-40C@1.98V: 247.5 uW MEETS the target bound and MEETS the stretch bound", text)
+        self.assertIn("ss/-40C@1.98V: 618.75 uW MEETS the target bound and DOES NOT yet meet the stretch bound", text)
+        self.assertIn("graded against the ratified Supply / power row (DR-015)", text)
+        self.assertNotRegex(text, r"\bunmet\b")
+
+    def test_extracted_record_can_report_a_breach(self):
+        text = "\n".join(self._lines([self._result(5.0)]))
+        self.assertIn("ss/-40C@1.98V: 1237.5 uW DOES NOT yet meet the target bound", text)
+        self.assertNotIn("MEETS", text)
+
+    def test_schematic_record_is_reported_beside_the_bound_not_graded(self):
+        text = "\n".join(self._lines([self._result(5.0)], provenance="schematic"))
+        self.assertIn("DR-015 grades the extracted netlist and reports the schematic figure beside it", text)
+        self.assertIn("1237.5 uW", text)
+        self.assertNotIn("DOES NOT yet meet", text)
+        self.assertIn("on the schematic netlist", text)
+        self.assertNotIn("graded against the ratified Supply / power row", text)
+
+    def test_record_outside_dr015_conditions_is_not_compared(self):
+        text = "\n".join(self._lines([self._result(vindiff_mv=25.0, cload_ff=40.0)]))
+        self.assertNotIn("Ratified bound comparison", text)
+        self.assertIn("This run differs", text)
+        self.assertIn("differential input 25 mV, not 10 mV", text)
+        self.assertIn("load 40 fF per output, not 10 fF", text)
+        self.assertIn("NOT compared with the bound", text)
+        self.assertIn("comparison figures, not compliance limits", text)
+        # only the conditions that differ are listed
+        self.assertIn("This run differs -- differential input 25 mV, not 10 mV; "
+                      "load 40 fF per output, not 10 fF -- so it is NOT compared", text)
+
+    def test_clock_line_names_dr015_only_when_the_clock_matches(self):
+        text = "\n".join(self._lines([self._result()]))
+        self.assertIn("evaluate duty 0.5; DR-015's clock and duty", text)
+        self.assertNotIn("NOT a ratified clock rate", text)
+        text = "\n".join(self._lines([self._result(period_ns=20.0)]))
+        self.assertIn("evaluate duty 0.5; not the clock and duty the DR-015 bound states", text)
+
+    def test_failed_self_check_point_is_not_compared(self):
+        text = "\n".join(self._lines([self._result(), self._result(-1.0)]))
+        self.assertIn("MEETS the stretch bound", text)
+        self.assertIn("The 1 point(s) failing a self-check above are not compared", text)
+
+    def test_tstop_is_one_function_for_deck_and_envelope(self):
+        deck = cd_run.power._power_deck(
+            FakePdkInfo(), "tt", 27.0, "x", period_ns=10.0, duty=0.5,
+            vindiff_mv=10.0, cload_ff=10.0, n_periods=8)
+        self.assertIn(f"tran {cd_run.power.POWER_STEP_NS}n {cd_run.power.tstop_ns(10.0, 8)}n", deck)
+        self.assertEqual(cd_run.power.tstop_ns(10.0, 8), 90.1)
 
 
 class TestOffsetResumableCampaign(unittest.TestCase):

@@ -24,12 +24,25 @@ CONDITIONS (also written into every record):
                    figures are still tabulated, but not as a clean result).
   STIMULUS         a fixed differential DC input (default +10 mV about VCM);
                    outputs loaded by `cload_ff` each. Every value is a
-                   recorded experiment condition, NOT a ratified clock rate
-                   or load. This mode selects no spec bound.
+                   recorded experiment condition.
+  SPEC BOUND       The Supply / power row is RATIFIED (DR-015, 2026-12-13):
+                   target <= POWER_TARGET_UW, stretch <= POWER_STRETCH_UW
+                   average power, stated at this driver's defaults -- a
+                   POWER_PERIOD_NS clock at POWER_DUTY evaluate duty, one
+                   decision per period; POWER_VINDIFF_MV about VCM with
+                   POWER_CLOAD_FF per output; POWER_VDD_MIN to
+                   POWER_VDD_MAX supply over the seven graded process and
+                   temperature pairs -- and graded on the extracted
+                   netlist, the schematic figure reported beside it. A run
+                   is compared with the bound only when every condition
+                   matches (`dr015_mismatches`); under any other clock,
+                   duty, input, load, supply or corner the figures are comparison
+                   figures the bound does not cover.
 """
 
 from __future__ import annotations
 
+import math
 import sys
 import tempfile
 from dataclasses import dataclass, field
@@ -53,7 +66,14 @@ from _shared import (  # noqa: E402
 )
 from harness import evidence, pdk, toolchain  # noqa: E402
 
-POWER_PERIOD_NS = 10.0      # 100 MHz -- an experiment condition, not ratified
+# --- DR-015 (2026-12-13): the ratified Supply / power row. The bounds are
+# stated at the conditions below, every one of them part of the bound, and
+# the driver's defaults ARE those conditions. ---
+POWER_TARGET_UW = 750.0     # target: <= 750 uW average (7.5 pJ per decision)
+POWER_STRETCH_UW = 500.0    # stretch: <= 500 uW average (5.0 pJ per decision)
+POWER_VDD_MIN = 1.62        # the graded supply range, 1.8 V +/- 10 %
+POWER_VDD_MAX = 1.98        # (its top, where power peaks)
+POWER_PERIOD_NS = 10.0      # 100 MHz clock, one decision per period
 POWER_DUTY = 0.5            # evaluate fraction of the period
 POWER_VINDIFF_MV = 10.0
 POWER_CLOAD_FF = 10.0       # per output node
@@ -194,6 +214,57 @@ def analyze_power(
     return r
 
 
+def tstop_ns(period_ns: float, n_periods: int) -> float:
+    """The transient stop of a `power` deck: the final window's right edge
+    is t0 + n*P = (n+1)*P, and the extra 1 % of a period keeps the sampled
+    span past it even if the last written sample falls short of tstop, so
+    analyze_power cannot raise out of a run whose record should have named
+    the problem (issue #427). The T1 item-5 envelope runs the same stop."""
+    return period_ns * (n_periods + 1) + 0.01 * period_ns
+
+
+def dr015_mismatches(r: PowerResult) -> list[str]:
+    """How `r`'s recorded conditions differ from the ones DR-015 states the
+    Supply / power bound at; empty means its average power is comparable
+    with the bound."""
+    out = []
+    if not math.isclose(r.period_s * 1e9, POWER_PERIOD_NS, rel_tol=1e-9):
+        out.append(f"clock period {r.period_s * 1e9:g} ns, not {POWER_PERIOD_NS:g} ns")
+    if r.duty != POWER_DUTY:
+        out.append(f"evaluate duty {r.duty:g}, not {POWER_DUTY:g}")
+    if r.vindiff_mv != POWER_VINDIFF_MV:
+        out.append(f"differential input {r.vindiff_mv:g} mV, not {POWER_VINDIFF_MV:g} mV")
+    if r.cload_ff != POWER_CLOAD_FF:
+        out.append(f"load {r.cload_ff:g} fF per output, not {POWER_CLOAD_FF:g} fF")
+    if not POWER_VDD_MIN <= r.vdd <= POWER_VDD_MAX:
+        out.append(f"supply {r.vdd:g} V, outside {POWER_VDD_MIN:g}-{POWER_VDD_MAX:g} V")
+    if (r.corner, r.temp_c) not in _shared.GRADED_CORNERS:
+        out.append(f"{r.corner}/{r.temp_c:g}C is outside the seven graded corners")
+    return out
+
+
+def grade_dr015(r: PowerResult) -> tuple[bool, bool] | None:
+    """Return the target and stretch verdicts for a passing, covered extracted point."""
+    if _shared.dut_provenance() != "extracted" or not r.ok or dr015_mismatches(r):
+        return None
+    uw = r.average_power_w * 1e6
+    return uw <= POWER_TARGET_UW, uw <= POWER_STRETCH_UW
+
+
+def _dr015_comparison(r: PowerResult) -> str:
+    if _shared.dut_provenance() == "schematic":
+        return "schematic comparison only" if r.ok and not dr015_mismatches(r) else ""
+    grade = grade_dr015(r)
+    if grade is None:
+        return ""
+    meets_target, meets_stretch = grade
+    if not meets_target:
+        return "DOES NOT yet meet the target bound"
+    if not meets_stretch:
+        return "MEETS the target bound and DOES NOT yet meet the stretch bound"
+    return "MEETS the target bound and MEETS the stretch bound"
+
+
 def _power_deck(
     info: pdk.PdkInfo, corner: str, temp_c: float, log_name: str, *,
     period_ns: float, duty: float, vindiff_mv: float, cload_ff: float, n_periods: int,
@@ -202,11 +273,7 @@ def _power_deck(
     # Rising edge begins at td = period_ns (one full reset phase first), so
     # period k's window starts at td + k*period.
     pw_ns = duty * period_ns - RESET_TR_NS
-    # The final window's right edge is t0 + n*P = (n+1)*P; the extra 1% of a
-    # period keeps the sampled span past it even if the last written sample
-    # falls short of tstop, so analyze_power cannot raise out of a run whose
-    # record should have named the problem (issue #427).
-    tstop = period_ns * (n_periods + 1) + 0.01 * period_ns
+    tstop = tstop_ns(period_ns, n_periods)
     lines = [
         *_deck_preamble(
             info, corner, temp_c,
@@ -260,11 +327,16 @@ def run_power(
             )
             results.append(r)
             if not quiet:
+                comparison = _dr015_comparison(r)
+                if comparison:
+                    comparison = (f"; DR-015 (target {POWER_TARGET_UW:g} uW, "
+                                  f"stretch {POWER_STRETCH_UW:g} uW): {comparison}")
                 print(
-                    f"  {corner}/{temp_c}C@{vdd:g}V: E/period={r.mean_energy_j * 1e12:.4g}pJ "
+                    f"  {_shared.dut_provenance()} {corner}/{temp_c}C@{vdd:g}V: "
+                    f"E/period={r.mean_energy_j * 1e12:.4g}pJ "
                     f"(reset {r.mean_reset_j * 1e12:.4g} + eval {r.mean_eval_j * 1e12:.4g}) "
                     f"P={r.average_power_w * 1e6:.4g}uW conv={r.convergence:.3g} "
-                    f"-> {'OK' if r.ok else '; '.join(r.problems)}"
+                    f"-> {'OK' if r.ok else '; '.join(r.problems)}{comparison}"
                 )
     return results
 
@@ -272,6 +344,38 @@ def run_power(
 def _distinct(values: list[float]) -> str:
     """Distinct values in first-seen order, joined; one value reads plainly."""
     return "/".join(f"{v:g}" for v in dict.fromkeys(values))
+
+
+def _spec_status(results: list[PowerResult]) -> str:
+    """What a record says about the ratified row: the bounds, whether this
+    run is stated under their conditions, and whether its DUT is the one
+    DR-015 grades."""
+    bounds = (f"the Supply / power row is RATIFIED (DR-015) at <= {POWER_TARGET_UW:g} uW "
+              f"average (target) / <= {POWER_STRETCH_UW:g} uW average (stretch)")
+    mismatches = list(dict.fromkeys(m for r in results for m in dr015_mismatches(r)))
+    if mismatches:
+        return (
+            f"{bounds}, stated at a {POWER_PERIOD_NS:g} ns clock, {POWER_DUTY:g} evaluate "
+            f"duty, {POWER_VINDIFF_MV:g} mV differential input about VCM={VCM}V, "
+            f"{POWER_CLOAD_FF:g} fF per output and a {POWER_VDD_MIN:g}-{POWER_VDD_MAX:g} V "
+            f"supply over the seven graded corners. This run differs -- "
+            f"{'; '.join(mismatches)} -- so it is NOT compared "
+            "with the bound. These are comparison figures, not compliance limits."
+        )
+    if _shared.dut_provenance() == "extracted":
+        return (
+            f"{bounds}: this record's clock, duty, input, load, supply and corners are the bound's "
+            "own conditions, and the DUT is the extracted netlist DR-015 grades, so its "
+            "figures are graded against the ratified Supply / power row (DR-015). The "
+            "bound covers the seven graded PVT corners; the comparison below is this "
+            "record's points alone."
+        )
+    return (
+        f"{bounds}: this record's clock, duty, input, load, supply and corners are the bound's "
+        "own conditions, but DR-015 grades the extracted netlist and reports the "
+        "schematic figure beside it, so the comparison below is reported, not the "
+        "row's grade."
+    )
 
 
 def write_power_evidence(
@@ -298,8 +402,12 @@ def write_power_evidence(
     a(f"- **Corner matrix run**: " + ", ".join(f"{r.corner}/{r.temp_c}C" for r in results)
       + f" at supply_v=[{supply_v}] ({len(results)} PVT point(s) run; "
       f"coverage is exactly the points listed, not the full graded matrix)")
+    dr015_clock = all(
+        math.isclose(r.period_s * 1e9, POWER_PERIOD_NS, rel_tol=1e-9)
+        and r.duty == POWER_DUTY for r in results)
     a(f"- **Clock**: period {period_ns}ns ({freq_mhz} MHz), evaluate duty {duty}; "
-      f"an experiment condition, NOT a ratified clock rate")
+      + ("DR-015's clock and duty" if dr015_clock
+         else "not the clock and duty the DR-015 bound states"))
     a(f"- **Stimulus / load**: differential DC input {vindiff_mv}mV about VCM={VCM}V; "
       f"{cload_ff}fF on each of OUTP/OUTN")
     a("- **Integration window and sign**: delivered energy E = -VDD * integral(i(Vdd) dt) "
@@ -311,8 +419,30 @@ def write_power_evidence(
         conv_tol = _distinct([r.conv_tol for r in results])
         a(f"- **Settling exclusion**: first {settle} of {n_sim} periods excluded; "
           f"convergence = max retained-period spread / mean, tolerance {conv_tol}")
-    a("- **Spec status**: no bound selected or changed; DRAFT/OPEN power row remains "
-      "unratified. These are comparison figures, not compliance limits.")
+    a(f"- **Spec status**: {_spec_status(results)}")
+    if all(not dr015_mismatches(r) for r in results):
+        compared = [r for r in results if r.ok]
+        skipped = len(results) - len(compared)
+        points = "; ".join(
+            f"{r.corner}/{r.temp_c:g}C@{r.vdd:g}V: {r.average_power_w * 1e6:.5g} uW "
+            f"{_dr015_comparison(r)}" for r in compared)
+        a(
+            f"- **Ratified bound comparison (DR-015)**: the Supply/power row is "
+            f"RATIFIED at <= {POWER_TARGET_UW:g} uW average (target) / "
+            f"<= {POWER_STRETCH_UW:g} uW average (stretch), on the extracted netlist. "
+            + (f"This record's figures -- {points}." if compared
+               else "No point passes its self-checks, so none is compared.")
+            + (f" The {skipped} point(s) failing a self-check above are not compared."
+               if skipped else "")
+            + " The comparison holds for the PVT point(s) this record runs (see "
+            "Corner matrix run above) and for this record's DUT provenance alone"
+            + (""
+               if _shared.dut_provenance() == "extracted" else
+               "; this record ran on the schematic netlist, and that figure is "
+               "reported beside the row's grade, which DR-015 takes from the "
+               "extracted netlist")
+            + "."
+        )
     if note:
         a(f"- **Note**: {note}")
     a(f"- **Overall**: {'PASS' if all(r.ok for r in results) else 'FAIL'} "

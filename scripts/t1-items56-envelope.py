@@ -26,6 +26,13 @@ What it emits, and why each piece is the shape it is:
   with the ratified target bound copied into `measurements[].limits` and the
   row id in `measurements[].spec_row`, so `klt signoff` derives (not merely
   asserts) each row's coverage from the envelope itself.
+* **The power request** (DR-015) is `run.py power`'s own deck over the
+  extracted DUT at the top of the ratified supply range. Its one card
+  averages the delivered power over the window of retained periods
+  `[t0 + settle*P, t0 + n*P)`, which is `power.py`'s mean period energy
+  per period; `--check` reads the committed report against the committed
+  `run.py power` records (`_check_power_report`), so an envelope that
+  graded a different circuit, window or corner set fails the gate.
 * **The offset calibration request** re-derives the pick-off gain the same
   way `run.py offset` does (the driver's own ideal-device vindiff sweep at
   the plain `tt` corner, zero-intercept least squares) through
@@ -65,7 +72,8 @@ Usage:
         print the manifest citation pins (content_hash per cited artifact).
     python3 scripts/t1-items56-envelope.py --check
         verify every committed artifact this script owns regenerates
-        byte-for-byte, the body fragment hashes still match, and the
+        byte-for-byte, the body fragment hashes still match, the power
+        report agrees with the committed power records, and the
         manifest's item-5/6 citation pins match the committed artifacts.
     python3 scripts/t1-items56-envelope.py --selftest
         hermetic negative-control suite for --check (each case stages the
@@ -81,6 +89,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import re
 import shutil
 import subprocess
@@ -92,8 +101,8 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SIM_DIR = REPO_ROOT / "sim"
 EXPERIMENT_DIR = SIM_DIR / "comparator-decision"
 KLT_T1_DIR = EXPERIMENT_DIR / "klt-t1"
-YIELD_DIR = KLT_T1_DIR / "yield"
 FRAGMENT = EXPERIMENT_DIR / "testbench" / "comparator_core.spice"
+PEX_FRAGMENT = REPO_ROOT / "layout" / "comparator.pex.spice"
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(EXPERIMENT_DIR))
@@ -103,12 +112,14 @@ import _shared  # noqa: E402
 import kickback  # noqa: E402
 import noise  # noqa: E402
 import offset  # noqa: E402
+import power  # noqa: E402
 import regen  # noqa: E402
 from _gate_common import report_cases  # noqa: E402
 
 # The bodies are schematic-level decks: pin `_shared`'s DUT-provenance switch
 # (the one `run.py --dut extracted` flips) so a body can never follow the
-# post-layout fragment.
+# post-layout fragment. The one exception is the extracted offset body, which
+# `_extracted_offset_body()` builds with the switch flipped and then restored.
 _shared.set_dut_provenance("schematic")
 
 #: Row ids as declared in the manifest's `spec_rows`. Kept in one place so
@@ -117,14 +128,36 @@ ROW_T_DEC = "t_dec"
 ROW_KICKBACK = "kickback"
 ROW_NOISE_AC = "noise_ir_ac"
 ROW_OFFSET = "offset_sigma"
+ROW_OFFSET_EXTRACTED = "offset_sigma_extracted"
+ROW_POWER = "power"
 
-#: DR-002/DR-005 ratified *target* bounds (the stretch figures are not
-#: compliance requirements and are stated in klt-t1/README.md instead).
+#: DR-002/DR-005/DR-015 ratified *target* bounds (the stretch figures are
+#: not compliance requirements and are stated in klt-t1/README.md instead).
+#: The power bound is power.py's own constant, so the driver's grading and
+#: the envelope cannot drift apart.
 T_DEC_MAX_S = 1.5e-9
 KICKBACK_MAX_MV = 5.0
 NOISE_MAX_MV = 1.0
 OFFSET_WINDOW_MV = 15.0
 OFFSET_TARGET_SIGMA = 3.0
+
+#: The item-5 power body and report (DR-015), and the `run.py power`
+#: records `--check` holds the report to: the relative agreement required
+#: of their average power is power.py's own convergence tolerance.
+POWER_BODY = "power-body-extracted.spice"
+POWER_RECORDS_REL = "sim/comparator-decision/records"
+# Extracted, 1.98 V references from DR-015's evidence table. Subsequent
+# experiments can use the same corner and supply with a different stimulus.
+POWER_RECORD_IDS = {
+    ("tt", 27): "20261214-071745-df5881a",
+    ("ss", -40): "20261214-071749-df5881a",
+    ("ff", 125): "20261214-071753-df5881a",
+    ("sf", -40): "20261214-071757-df5881a",
+    ("sf", 125): "20261214-071801-df5881a",
+    ("fs", -40): "20261214-071804-df5881a",
+    ("fs", 125): "20261214-071808-df5881a",
+}
+POWER_RECORD_REL_TOL = power.POWER_CONV_TOL
 
 #: Offset MC campaign shape -- the committed N=200 campaigns' own
 #: convention (DR-005): seed 1, sequential per-draw seeds, 27 C, at the two
@@ -133,6 +166,19 @@ MC_N = 200
 MC_SEED = 1
 MC_CORNERS = ["tt_mm", "ss_mm"]
 MC_TEMP_C = 27
+#: The extracted-DUT legs (issue #412): tt_mm plus the largest measured
+#: post-layout cell of the N=16 evidence (ff_mm), not the schematic pair.
+EXTRACTED_MC_CORNERS = ["tt_mm", "ff_mm"]
+#: The calibration leg ran before the fleet's post-layout runtime was known,
+#: so it allowed offset.py's 35-285 s worker figure; it measured 3.4 s a deck.
+EXTRACTED_CALIB_TIMEOUT_S = 900
+EXTRACTED_MC_TIMEOUT_S = 120
+EXTRACTED_BODY = "offset-pickoff-extracted-body.spice"
+# Divisor in the archived ff_mm nominal and 4x-control measurement cards.
+# Those fleet reports are immutable. Recover their output mV before applying
+# the interpolated ff calibration in --yield-step.
+FF_ARCHIVED_GAIN = 32.367273
+FF_CALIB_REPORT = "report-offset-extracted-calib-ff.json"
 #: Known-bad leg: 4x nominal per-instance mismatch sigma, independently
 #: seeded. 4x is the smallest round scale that degrades the +/-15 mV window
 #: far enough for N=200 to separate the control's Clopper-Pearson interval
@@ -151,9 +197,14 @@ ITEM5_REPORTS = {
     ROW_T_DEC: "report-regen.json",
     ROW_KICKBACK: "report-kickback.json",
     ROW_NOISE_AC: "report-noise.json",
+    ROW_POWER: "report-power.json",
 }
-ITEM6_REPORTS = {c: f"yield/report-{c}.json" for c in MC_CORNERS}
-ITEM6_SAMPLES = {c: f"yield/samples-{c}.json" for c in MC_CORNERS}
+_ITEM6_LEGS = [*MC_CORNERS, *(f"extracted-{c}" for c in EXTRACTED_MC_CORNERS)]
+ITEM6_REPORTS = {leg: f"yield/report-{leg}.json" for leg in _ITEM6_LEGS}
+ITEM6_SAMPLES = {leg: f"yield/samples-{leg}.json" for leg in _ITEM6_LEGS}
+# Keep the first ff_mm yield artifacts alongside their source reports.
+ITEM6_REPORTS["extracted-ff_mm"] = "yield/report-extracted-ff_mm-calibrated.json"
+ITEM6_SAMPLES["extracted-ff_mm"] = "yield/samples-extracted-ff_mm-calibrated.json"
 
 
 def _sha256_file(path: Path) -> str:
@@ -195,18 +246,85 @@ def _dump_json(obj: object) -> str:
     return json.dumps(obj, indent=2) + "\n"
 
 
-def _body_header(provenance_line: str, fragment: Path = FRAGMENT) -> list[str]:
+def _body_header(provenance_line: str, fragment: Path = FRAGMENT,
+                 fragment_name: str = "testbench/comparator_core.spice") -> list[str]:
     frag_sha = _sha256_file(fragment)
     return [
         f"* {provenance_line}",
         "* Generated by scripts/t1-items56-envelope.py --write from run.py's own deck",
-        f"* builders; DUT fragment testbench/comparator_core.spice sha256 {frag_sha[7:]}.",
+        f"* builders; DUT fragment {fragment_name} sha256 {frag_sha[7:]}.",
         "* Do not hand-edit: regenerate, or the --check gate fails.",
         "* .lib/.temp/.control/.end omitted -- klt sim writes its own per corner.",
     ]
 
 
-def _emit_bodies(fragment: Path = FRAGMENT) -> dict[str, str]:
+def _offset_body_lines(info: _StubPdkInfo) -> list[str]:
+    """The pick-off deck of the DUT `_shared` currently selects, with the
+    differential input parametrized so one calibration request can sweep
+    vindiff through corners.params: the two literal source values become
+    {expr} over one .param. This is the one deliberate divergence from
+    _pickoff_deck's text, stated here and checked by --check."""
+    vcm = _shared.VCM
+    out: list[str] = []
+    for line in _strip_deck_machinery(offset._pickoff_deck(info, "tt_mm", 27.0, 0.0, "x")):
+        if line == f"Vinp VINP 0 dc {vcm}":
+            out.append(f"Vinp VINP 0 dc {{{vcm} + vind_diff_mv/2000}}")
+        elif line == f"Vinn VINN 0 dc {vcm}":
+            out.append(f"Vinn VINN 0 dc {{{vcm} - vind_diff_mv/2000}}")
+        else:
+            out.append(line)
+        if line.startswith(".param vdd_val"):
+            out.append(".param vind_diff_mv = 0")
+    return out
+
+
+def _power_deck(info: _StubPdkInfo) -> str:
+    """The deck `run.py power` runs, from its own builder at its own
+    defaults -- which are DR-015's conditions -- on the top of the ratified
+    supply range, where power peaks and so where the row is graded."""
+    return power._power_deck(
+        info, "tt", 27.0, "x", period_ns=power.POWER_PERIOD_NS,
+        duty=power.POWER_DUTY, vindiff_mv=power.POWER_VINDIFF_MV,
+        cload_ff=power.POWER_CLOAD_FF, n_periods=power.POWER_N_PERIODS,
+        vdd=power.POWER_VDD_MAX)
+
+
+def _extracted_power_body(info: _StubPdkInfo, pex_fragment: Path) -> str:
+    """That deck over the post-layout DUT, the netlist DR-015 grades."""
+    _shared.set_dut_provenance("extracted")
+    try:
+        lines = _strip_deck_machinery(_power_deck(info))
+    finally:
+        _shared.set_dut_provenance("schematic")
+    return "\n".join(
+        _body_header(
+            "t1 item-5 supply-power body -- run.py _power_deck (--dut extracted) "
+            f"at the top of DR-015's supply range, {power.POWER_VDD_MAX:g} V",
+            pex_fragment, "layout/comparator.pex.spice",
+        )
+        + lines
+    ) + "\n"
+
+
+def _extracted_offset_body(info: _StubPdkInfo, pex_fragment: Path) -> str:
+    """The same body over the post-layout DUT (issue #412)."""
+    _shared.set_dut_provenance("extracted")
+    try:
+        lines = _offset_body_lines(info)
+    finally:
+        _shared.set_dut_provenance("schematic")
+    return "\n".join(
+        _body_header(
+            "t1 item-6 post-layout offset pick-off body -- run.py _pickoff_deck "
+            "(--dut extracted) at vindiff=0, input sources parametrized over "
+            ".param vind_diff_mv for the calibration sweep",
+            pex_fragment, "layout/comparator.pex.spice",
+        )
+        + lines
+    ) + "\n"
+
+
+def _emit_bodies(fragment: Path = FRAGMENT, pex_fragment: Path = PEX_FRAGMENT) -> dict[str, str]:
     """One body per testbench family, as text."""
     info = _StubPdkInfo()
     bodies: dict[str, str] = {}
@@ -234,33 +352,16 @@ def _emit_bodies(fragment: Path = FRAGMENT) -> dict[str, str]:
         + noise_lines
     ) + "\n"
 
-    # The offset body parametrizes the differential input so one calibration
-    # request can sweep vindiff through corners.params: the two literal
-    # source values become {expr} over one .param. This is the one deliberate
-    # divergence from _pickoff_deck's text, stated here and checked by --check.
-    pick_lines = _strip_deck_machinery(offset._pickoff_deck(info, "tt_mm", 27.0, 0.0, "x"))
-    vcm = _shared.VCM
-    src_p = f"Vinp VINP 0 dc {vcm}"
-    src_n = f"Vinn VINN 0 dc {vcm}"
-    param_line = f".param vind_diff_mv = 0"
-    out: list[str] = []
-    for line in pick_lines:
-        if line == src_p:
-            out.append(f"Vinp VINP 0 dc {{{vcm} + vind_diff_mv/2000}}")
-        elif line == src_n:
-            out.append(f"Vinn VINN 0 dc {{{vcm} - vind_diff_mv/2000}}")
-        else:
-            out.append(line)
-        if line.startswith(".param vdd_val"):
-            out.append(param_line)
     bodies["offset-pickoff-body.spice"] = "\n".join(
         _body_header(
             "t1 item-6 offset pick-off body -- run.py _pickoff_deck at vindiff=0, "
             "input sources parametrized over .param vind_diff_mv for the calibration sweep",
             fragment,
         )
-        + out
+        + _offset_body_lines(info)
     ) + "\n"
+    bodies[EXTRACTED_BODY] = _extracted_offset_body(info, pex_fragment)
+    bodies[POWER_BODY] = _extracted_power_body(info, pex_fragment)
     return bodies
 
 
@@ -306,7 +407,8 @@ def _request(netlist: str, corner_block: dict, **tail) -> str:
     })
 
 
-def _offset_mc_request(corner: str, meas: dict, seed: int, mismatch_scale=None) -> str:
+def _offset_mc_request(corner: str, meas: dict, seed: int, mismatch_scale=None,
+                       body: str = "offset-pickoff-body.spice", timeout_s: int = 300) -> str:
     """One offset Monte Carlo leg at an `_mm` corner in the committed
     campaigns' shape; `mismatch_scale` appears only where a leg sets one."""
     monte_carlo = {
@@ -315,16 +417,17 @@ def _offset_mc_request(corner: str, meas: dict, seed: int, mismatch_scale=None) 
     if mismatch_scale is not None:
         monte_carlo["mismatch_scale"] = mismatch_scale
     return _request(
-        "bodies/offset-pickoff-body.spice",
+        f"bodies/{body}",
         {"corners": {"process": [corner], "temperature_c": [MC_TEMP_C]},
          "monte_carlo": monte_carlo},
         analysis={"kind": "tran", "args": f"0.002n {offset.PICKOFF_TSTOP_NS}n"},
         measurements=[meas],
-        options={"timeout_s": 300, "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
+        options={"timeout_s": timeout_s, "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
     )
 
 
-def _emit_requests(gain_v_per_v: float | None) -> dict[str, str]:
+def _emit_requests(gain_v_per_v: float | None,
+                   extracted_gain: float | None = None) -> dict[str, str]:
     requests: dict[str, str] = {}
 
     # -- item 5: decision time ------------------------------------------------
@@ -395,6 +498,34 @@ def _emit_requests(gain_v_per_v: float | None) -> dict[str, str]:
         },
     )
 
+    # -- item 5: supply power (DR-015, extracted DUT, top of supply) --------
+    # One card over [t0 + settle*P, t0 + n*P), the union of the retained
+    # periods: t0 is the first rising edge's start, one period in (the
+    # driver's window), and an average of the delivered power -VDD*i(Vdd)
+    # over that span is power.py's mean period energy / period, since the
+    # integral is additive across periods. power.py's per-period self-checks
+    # live in the records `--check` holds this report to; its SIGN check is
+    # the plausibility bound (a delivering supply reads positive, so a sign
+    # error grades inconclusive against the one-sided maximum).
+    period = power.POWER_PERIOD_NS
+    requests["power-request.json"] = _request(
+        f"bodies/{POWER_BODY}",
+        _graded_corner_block(),
+        analysis={"kind": "tran", "args": (
+            f"{power.POWER_STEP_NS}n "
+            f"{power.tstop_ns(period, power.POWER_N_PERIODS):g}n")},
+        measurements=[{
+            "name": "power", "unit": "uW",
+            "limits": {"max": power.POWER_TARGET_UW},
+            "plausible_range": {"min": 0},
+            "spec_row": ROW_POWER,
+            "spice": (".meas tran power AVG par('-vdd_val*i(vdd)*1e6') "
+                      f"FROM={period * (power.POWER_SETTLE_PERIODS + 1):g}n "
+                      f"TO={period * (power.POWER_N_PERIODS + 1):g}n"),
+        }],
+        options={"timeout_s": 450, "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
+    )
+
     # -- item 6: offset calibration -----------------------------------------
     # The sweep, the transient stop and the pick-off time all come from the
     # offset driver, so a change there moves every request that reads the
@@ -404,45 +535,71 @@ def _emit_requests(gain_v_per_v: float | None) -> dict[str, str]:
     calib_points = [float(v) for v in offset.VINDIFF_GAIN_CAL_MV]
     tstop = f"0.002n {offset.PICKOFF_TSTOP_NS}n"
     pickoff_at = f"AT={offset.pickoff_time_ns()}n"
-    requests["offset-calib-request.json"] = _request(
-        "bodies/offset-pickoff-body.spice",
-        {"corners": {
-            "process": ["tt"],
-            "temperature_c": [MC_TEMP_C],
-            "params": {"vind_diff_mv": calib_points},
-        }},
-        analysis={"kind": "tran", "args": tstop},
-        measurements=[
-            {
-                "name": "pkdiff_mv", "unit": "mV",
-                "spice": f".meas tran pkdiff_mv FIND par('(v(OUTP) - v(OUTN))*1000') {pickoff_at}",
-            },
-        ],
-        options={"timeout_s": 300, "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
-    )
+    pkdiff_meas = {
+        "name": "pkdiff_mv", "unit": "mV",
+        "spice": f".meas tran pkdiff_mv FIND par('(v(OUTP) - v(OUTN))*1000') {pickoff_at}",
+    }
 
-    if gain_v_per_v is not None:
-        gain_txt = f"{gain_v_per_v:.6f}"
-        meas = {
+    def calib(body: str, timeout_s: int, process: str = "tt") -> str:
+        return _request(
+            f"bodies/{body}",
+            {"corners": {
+                "process": [process],
+                "temperature_c": [MC_TEMP_C],
+                "params": {"vind_diff_mv": calib_points},
+            }},
+            analysis={"kind": "tran", "args": tstop},
+            measurements=[pkdiff_meas],
+            options={"timeout_s": timeout_s,
+                     "ngspice_init": ["set measureprec=12", "set numdgt=12"]},
+        )
+
+    def offset_meas(gain: float, row: str) -> dict:
+        return {
             "name": "vos_ir_mv", "unit": "mV",
-            "spec_row": ROW_OFFSET,
-            "spice": f".meas tran vos_ir_mv FIND par('(v(OUTP) - v(OUTN))*1000/{gain_txt}') {pickoff_at}",
+            "spec_row": row,
+            "spice": f".meas tran vos_ir_mv FIND par('(v(OUTP) - v(OUTN))*1000/{gain:.6f}') {pickoff_at}",
         }
+
+    # Determinism control (both DUTs): same seed sequence as the nominal tt_mm
+    # run, per-instance mismatch off -- the committed campaigns' negative
+    # control (stdev must be exactly 0 across draws).
+    requests["offset-calib-request.json"] = calib("offset-pickoff-body.spice", 300)
+    if gain_v_per_v is not None:
+        meas = offset_meas(gain_v_per_v, ROW_OFFSET)
         for corner in MC_CORNERS:
             requests[f"offset-mc-{corner}-request.json"] = _offset_mc_request(
                 corner, meas, MC_SEED)
             requests[f"offset-ctl-{corner}-request.json"] = _offset_mc_request(
                 corner, meas, MC_CONTROL_SEED, MC_CONTROL_SCALE)
-        # Determinism control: same seed sequence as the nominal tt_mm run,
-        # per-instance mismatch off -- the committed campaigns' negative
-        # control (stdev must be exactly 0 across draws).
         requests["offset-det-tt_mm-request.json"] = _offset_mc_request(
             "tt_mm", meas, MC_SEED, 0)
+
+    # -- item 6: the same legs over the extracted DUT (issue #412) -----------
+    # Its own calibration: parasitics change the pick-off gain.
+    requests["offset-extracted-calib-request.json"] = calib(EXTRACTED_BODY, EXTRACTED_CALIB_TIMEOUT_S)
+    requests["offset-extracted-calib-ff-request.json"] = calib(
+        EXTRACTED_BODY, EXTRACTED_CALIB_TIMEOUT_S, "ff")
+    # Measure output mV directly so this control can run alongside the ff
+    # calibration. Divide by its fitted slope when reporting the input mean.
+    requests["offset-extracted-det-ff_mm-request.json"] = _offset_mc_request(
+        "ff_mm", pkdiff_meas, MC_SEED, 0, EXTRACTED_BODY, EXTRACTED_MC_TIMEOUT_S)
+    if extracted_gain is not None:
+        for corner in EXTRACTED_MC_CORNERS:
+            card_gain = FF_ARCHIVED_GAIN if corner == "ff_mm" else extracted_gain
+            meas = offset_meas(card_gain, ROW_OFFSET_EXTRACTED)
+            requests[f"offset-extracted-mc-{corner}-request.json"] = _offset_mc_request(
+                corner, meas, MC_SEED, None, EXTRACTED_BODY, EXTRACTED_MC_TIMEOUT_S)
+            requests[f"offset-extracted-ctl-{corner}-request.json"] = _offset_mc_request(
+                corner, meas, MC_CONTROL_SEED, MC_CONTROL_SCALE, EXTRACTED_BODY, EXTRACTED_MC_TIMEOUT_S)
+        requests["offset-extracted-det-tt_mm-request.json"] = _offset_mc_request(
+            "tt_mm", offset_meas(extracted_gain, ROW_OFFSET_EXTRACTED), MC_SEED, 0,
+            EXTRACTED_BODY, EXTRACTED_MC_TIMEOUT_S)
     return requests
 
 
-def _emit_yield_inputs() -> dict[str, str]:
-    spec_limits = {
+def _yield_limits(row: str) -> str:
+    return _dump_json({
         "confidence": 0.95,
         "target_ci_halfwidth": 0.01,
         "measurements": {
@@ -450,17 +607,24 @@ def _emit_yield_inputs() -> dict[str, str]:
                 "min": -OFFSET_WINDOW_MV,
                 "max": OFFSET_WINDOW_MV,
                 "target_sigma": OFFSET_TARGET_SIGMA,
-                "spec_row": ROW_OFFSET,
+                "spec_row": row,
             }
         },
+    })
+
+
+def _emit_yield_inputs() -> dict[str, str]:
+    # One limits file per DUT: the bound is the same ratified one, the row
+    # each report covers is not.
+    return {
+        "yield/spec-limits.json": _yield_limits(ROW_OFFSET),
+        "yield/spec-limits-extracted.json": _yield_limits(ROW_OFFSET_EXTRACTED),
     }
-    return {"yield/spec-limits.json": _dump_json(spec_limits)}
 
 
-def _fit_gain_from_calib_report(report: dict) -> float:
-    """Zero-intercept least squares of pkdiff_mv over vindiff_mv, from the
-    calibration report's per-corner values -- the same fit run.py offset
-    applies to its configured sweep."""
+def _calib_points(report: dict) -> tuple[list[float], list[float]]:
+    """(vindiff_mv, pkdiff_mv) pairs of a calibration report, refused unless
+    they are exactly the configured sweep."""
     xs: list[float] = []
     ys: list[float] = []
     for corner in report.get("corners", []):
@@ -478,35 +642,69 @@ def _fit_gain_from_calib_report(report: dict) -> float:
             "pkdiff_mv measurements do not match the configured sweep: "
             f"expected vind_diff_mv {expected}, found {measured}"
         )
-    denom = sum(x * x for x in xs)
-    if denom <= 0:
-        raise SystemExit("calibration sweep degenerate")
-    return sum(x * y for x, y in zip(xs, ys)) / denom
+    return xs, ys
 
 
-def _recorded_gain(t1_dir: Path) -> float | None:
-    """The pick-off gain a committed offset-gain.json recorded, else None."""
-    gain_file = t1_dir / "offset-gain.json"
+def _fit_gain_from_calib_report(report: dict) -> float:
+    """Zero-intercept least squares of pkdiff_mv over vindiff_mv, from the
+    calibration report's per-corner values -- the same fit run.py offset
+    applies to its configured sweep."""
+    xs, ys = _calib_points(report)
+    return sum(x * y for x, y in zip(xs, ys)) / sum(x * x for x in xs)
+
+
+def _fit_slope_from_calib_report(report: dict, process: str = "tt") -> float:
+    """Least-squares slope with a free intercept. The extracted DUT has a
+    systematic offset, so a fit forced through zero overstates its gain and
+    understates every input-referred sigma derived from it."""
+    if Path(report["netlist"]["path"]).name != EXTRACTED_BODY:
+        raise ValueError("calibration must use the extracted pick-off body")
+    if report.get("status") != "pass" or any(
+        c.get("process") != process or c.get("temperature_c") != MC_TEMP_C
+        or c.get("status") != "pass" for c in report["corners"]
+    ):
+        raise ValueError(f"expected a passing extracted {process}/{MC_TEMP_C} C calibration")
+    xs, ys = _calib_points(report)
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    slope = (sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+             / sum((x - mx) ** 2 for x in xs))
+    if not math.isfinite(slope) or slope <= 0:
+        raise ValueError(f"invalid extracted {process} pick-off gain: {slope}")
+    return slope
+
+
+def _recorded_gain(t1_dir: Path, name: str = "offset-gain.json") -> float | None:
+    """The pick-off gain a committed gain file recorded, else None."""
+    gain_file = t1_dir / name
     if not gain_file.exists():
         return None
     return json.loads(gain_file.read_text())["gain_v_per_v"]
 
 
-def _generated_files(gain_v_per_v: float | None, fragment: Path = FRAGMENT) -> dict[str, str]:
+def _generated_files(gain_v_per_v: float | None, fragment: Path = FRAGMENT,
+                     extracted_gain: float | None = None,
+                     pex_fragment: Path = PEX_FRAGMENT) -> dict[str, str]:
     files = {}
-    files.update({f"bodies/{k}": v for k, v in _emit_bodies(fragment).items()})
-    files.update(_emit_requests(gain_v_per_v))
+    files.update({f"bodies/{k}": v for k, v in _emit_bodies(fragment, pex_fragment).items()})
+    files.update(_emit_requests(gain_v_per_v, extracted_gain))
     files.update(_emit_yield_inputs())
-    if gain_v_per_v is not None:
-        files["offset-gain.json"] = _dump_json({
-            "gain_v_per_v": round(gain_v_per_v, 6),
-            "fit": "zero-intercept least squares of pkdiff_mv over vindiff_mv",
-            "source": "report-offset-calib.json",
-        })
+    for name, gain, source, fit in (
+        ("offset-gain.json", gain_v_per_v, "report-offset-calib.json",
+         "zero-intercept least squares of pkdiff_mv over vindiff_mv"),
+        ("offset-extracted-gain.json", extracted_gain, "report-offset-extracted-calib.json",
+         "least-squares slope (free intercept) of pkdiff_mv over vindiff_mv"),
+    ):
+        if gain is not None:
+            files[name] = _dump_json({
+                "gain_v_per_v": round(gain, 6),
+                "fit": fit,
+                "source": source,
+            })
     return files
 
 
-def cmd_write(update: bool, calib_report: str | None) -> int:
+def cmd_write(update: bool, calib_report: str | None,
+              extracted_calib_report: str | None = None) -> int:
     gain = _recorded_gain(KLT_T1_DIR)
     if calib_report is not None:
         report = json.loads(Path(calib_report).read_text())
@@ -515,7 +713,14 @@ def cmd_write(update: bool, calib_report: str | None) -> int:
     if gain is None:
         print("note: no gain recorded yet; Monte Carlo requests deferred "
               "(run the calibration leg, then --write --calib-report)")
-    files = _generated_files(gain)
+    extracted_gain = _recorded_gain(KLT_T1_DIR, "offset-extracted-gain.json")
+    source = KLT_T1_DIR / "report-offset-extracted-calib.json"
+    if extracted_calib_report:
+        source = Path(extracted_calib_report)
+    if extracted_calib_report or source.is_file():
+        extracted_gain = _fit_slope_from_calib_report(json.loads(source.read_text()))
+        print(f"fitted post-layout pick-off gain: {extracted_gain:.6f} V/V")
+    files = _generated_files(gain, extracted_gain=extracted_gain)
     KLT_T1_DIR.mkdir(parents=True, exist_ok=True)
     (KLT_T1_DIR / "bodies").mkdir(exist_ok=True)
     (KLT_T1_DIR / "yield").mkdir(exist_ok=True)
@@ -533,13 +738,101 @@ def cmd_write(update: bool, calib_report: str | None) -> int:
     return 0
 
 
+def _power_record_uw(path: Path, corner: str, temp_c: float) -> float:
+    """Read the passing point from a single-point DR-015 campaign record."""
+    lines = path.read_text().splitlines()
+    if "- **Overall**: PASS (1/1 corners pass all self-checks)" not in lines:
+        raise ValueError("record self-checks did not pass")
+    table = [[cell.strip() for cell in line.strip("|").split("|")]
+             for line in lines if line.startswith("|")]
+    if len(table) != 3 or len(table[0]) != len(table[2]):
+        raise ValueError("expected one power measurement row")
+    row = dict(zip(table[0], table[2]))
+    if (row.get("Corner"), row.get("Temp"), row.get("Supply")) != (
+        corner, f"{temp_c:.1f}C", f"{power.POWER_VDD_MAX:g}V",
+    ):
+        raise ValueError("measurement row has the wrong corner, temperature or supply")
+    if row.get("Result") != "OK":
+        raise ValueError(f"point self-checks did not pass ({row.get('Result')})")
+    uw = float(row.get("P_avg (uW)", "nan"))
+    if not math.isfinite(uw) or uw <= 0:
+        raise ValueError("average power must be finite and positive")
+    return uw
+
+
+def _check_power_report(root: Path) -> list[str]:
+    """`report-power.json` must measure what the committed `run.py power`
+    records measured -- every graded corner, of the same extracted deck
+    over the same retained periods -- or its grade describes another run.
+    Returns the problems (empty == in agreement)."""
+    rel = ITEM5_REPORTS[ROW_POWER]
+    path = root / "sim/comparator-decision/klt-t1" / rel
+    if not path.is_file():
+        return [f"missing: {rel}"]
+    report = json.loads(path.read_text())
+    problems: list[str] = []
+    seen = {(c["process"], float(c["temperature_c"])) for c in report["corners"]}
+    if seen != set(_shared.GRADED_CORNERS):
+        problems.append(f"{rel} covers {sorted(seen)}, not the seven graded corners")
+    for corner in report["corners"]:
+        point = (corner["process"], float(corner["temperature_c"]))
+        where = f"{rel} {corner['corner_id']}"
+        value = next((m["value"] for m in corner["measurements"]
+                      if m["name"] == ROW_POWER), None)
+        if not isinstance(value, (int, float)) or not math.isfinite(value):
+            problems.append(f"{where}: no finite {ROW_POWER} value")
+            continue
+        record_id = POWER_RECORD_IDS.get(point)
+        record = root / POWER_RECORDS_REL / f"{record_id}.md"
+        if record_id is None or not record.is_file():
+            problems.append(f"{where}: no extracted power record at {point[0]}/{point[1]:.1f}C")
+            continue
+        try:
+            recorded = _power_record_uw(record, *point)
+        except ValueError as exc:
+            problems.append(f"{where}: record {record_id}: {exc}")
+            continue
+        if abs(value / recorded - 1) > POWER_RECORD_REL_TOL:
+            problems.append(
+                f"{where}: {value:g} uW disagrees with record {record.stem} ({recorded} uW)")
+    return problems
+
+
+def _power_check_files() -> list[str]:
+    """The repo-relative files `_check_power_report` reads: the report and
+    the records it is held to."""
+    return [
+        f"sim/comparator-decision/klt-t1/{ITEM5_REPORTS[ROW_POWER]}",
+        *(f"{POWER_RECORDS_REL}/{record_id}.md" for record_id in POWER_RECORD_IDS.values()),
+    ]
+
+
 def _check_tree(root: Path) -> list[str]:
     """The --check core, over a tree root: regenerate everything and compare.
     Returns a list of problems (empty == clean)."""
     t1_dir = root / "sim/comparator-decision/klt-t1"
     fragment = root / "sim/comparator-decision/testbench/comparator_core.spice"
     problems: list[str] = []
-    files = _generated_files(_recorded_gain(t1_dir), fragment)
+    pex_fragment = root / "layout/comparator.pex.spice"
+    manifest = json.loads((root / "manifests/sky130-comparator.json").read_text())
+    evidence = manifest.get("evidence", {})
+    citations = evidence.get("6", [])
+    if isinstance(citations, dict):
+        citations = [citations]
+    extracted_gain = _recorded_gain(t1_dir, "offset-extracted-gain.json")
+    if any(ROW_OFFSET_EXTRACTED in entry.get("rows", []) for entry in citations):
+        # Refit the source sweep independently of the optional --write inputs.
+        # Losing both the gain and all its derived files must fail closed.
+        source = t1_dir / "report-offset-extracted-calib.json"
+        if source.is_file():
+            try:
+                extracted_gain = _fit_slope_from_calib_report(json.loads(source.read_text()))
+            except (ValueError, KeyError, SystemExit) as error:
+                problems.append(f"invalid {source.name}: {error}")
+        else:
+            problems.append(f"missing: {source.name}")
+    files = _generated_files(
+        _recorded_gain(t1_dir), fragment, extracted_gain, pex_fragment)
     for rel, text in sorted(files.items()):
         path = t1_dir / rel
         if not path.exists():
@@ -549,18 +842,17 @@ def _check_tree(root: Path) -> list[str]:
     # Fragment hash binding: each body header names the fragment sha it
     # was generated against; a changed fragment shows up as body drift
     # above, but say which anchor moved when it does.
-    for name in ["regen-body.spice", "kickback-body-loaded.spice",
-                 "noise-body.spice", "offset-pickoff-body.spice"]:
+    for name, anchor in [("regen-body.spice", fragment), ("kickback-body-loaded.spice", fragment),
+                         ("noise-body.spice", fragment), ("offset-pickoff-body.spice", fragment),
+                         (EXTRACTED_BODY, pex_fragment), (POWER_BODY, pex_fragment)]:
         path = t1_dir / "bodies" / name
         if not path.exists():
             continue
         m = re.search(r"sha256 ([0-9a-f]{64})", path.read_text())
-        if m and m.group(1) != _sha256_file(fragment)[7:]:
+        if m and m.group(1) != _sha256_file(anchor)[7:]:
             problems.append(f"stale fragment anchor: bodies/{name}")
     # Report/pin agreement: every manifest item-5/6 citation's
     # content_hash must match the pinned artifact as it reads today.
-    manifest = json.loads((root / "manifests/sky130-comparator.json").read_text())
-    evidence = manifest.get("evidence", {})
     for item in ("5", "6"):
         entries = evidence.get(item, [])
         if isinstance(entries, dict):
@@ -580,6 +872,23 @@ def _check_tree(root: Path) -> list[str]:
             # recorded input hash.
             doc = json.loads(path.read_text())
             samples = doc.get("samples") if isinstance(doc, dict) else None
+            if path == t1_dir / "yield/report-extracted-ff_mm.json":
+                problems.append("uncalibrated ff_mm yield citation (archived tt gain)")
+            if path == t1_dir / ITEM6_REPORTS["extracted-ff_mm"]:
+                corrected = t1_dir / ITEM6_SAMPLES["extracted-ff_mm"]
+                if samples != str(corrected.relative_to(root)):
+                    problems.append("ff_mm yield report must cite the corner-calibrated samples")
+                calibration = t1_dir / FF_CALIB_REPORT
+                control = t1_dir / "report-offset-extracted-det-ff_mm.json"
+                original = t1_dir / "yield/samples-extracted-ff_mm.json"
+                for required in (calibration, control, original):
+                    if not required.is_file():
+                        problems.append(f"missing: {required.name}")
+                if corrected.is_file() and calibration.is_file() and original.is_file():
+                    expected = json.loads(original.read_text())
+                    _calibrate_ff_samples(expected, calibration)
+                    if json.loads(corrected.read_text()) != expected:
+                        problems.append("drifted: calibrated ff_mm samples or derivation")
             if isinstance(samples, str):
                 samples_path = root / samples
                 if not samples_path.exists():
@@ -595,6 +904,7 @@ def _check_tree(root: Path) -> list[str]:
                 problems.append(
                     f"citation pin mismatch: {rel} pinned {pin}, artifact reads {actual}"
                 )
+    problems += _check_power_report(root)
     return problems
 
 
@@ -613,20 +923,44 @@ def cmd_pins() -> int:
         pins[rel] = report["provenance"]["input"]["content_hash"]
     for corner, rel in ITEM6_REPORTS.items():
         samples = ITEM6_SAMPLES[corner]
+        if corner == "extracted-ff_mm" and not (KLT_T1_DIR / samples).exists():
+            continue  # pins are only available after the ff calibration
         pins[rel] = _sha256_file(KLT_T1_DIR / samples)
     print(json.dumps(pins, indent=2))
     return 0
 
 
-def cmd_yield_step(corner: str) -> int:
-    if corner not in MC_CORNERS:
-        raise SystemExit(f"corner must be one of {MC_CORNERS}")
-    nominal = KLT_T1_DIR / f"report-offset-mc-{corner}.json"
-    control = KLT_T1_DIR / f"report-offset-ctl-{corner}.json"
+def _calibrate_ff_samples(doc: dict, calibration: Path) -> None:
+    """Recover the archived output differences, then refer them to the ff input."""
+    if not calibration.is_file():
+        raise SystemExit(f"missing {calibration.name}: run the interpolated ff sweep first")
+    gain = _fit_slope_from_calib_report(json.loads(calibration.read_text()), "ff")
+    measurement, = doc["measurements"]
+    if measurement["name"] != "vos_ir_mv" or measurement["unit"] != "mV":
+        raise ValueError("expected archived input-referred offset in mV")
+    for population in (measurement, measurement["negative_control"]):
+        population["samples"] = [v * FF_ARCHIVED_GAIN / gain for v in population["samples"]]
+    doc["derivation"]["input_referral"] = {
+        "formula": "sample_mV * archived_gain / ff_gain",
+        "archived_gain": FF_ARCHIVED_GAIN,
+        "ff_gain": gain,
+        "fit": "least-squares slope with free intercept",
+        "calibration": calibration.name,
+        "calibration_sha256": _sha256_file(calibration),
+    }
+
+
+def cmd_yield_step(corner: str, extracted: bool = False) -> int:
+    corners = EXTRACTED_MC_CORNERS if extracted else MC_CORNERS
+    tag = "extracted-" if extracted else ""
+    if corner not in corners:
+        raise SystemExit(f"corner must be one of {corners}")
+    nominal = KLT_T1_DIR / f"report-offset-{tag}mc-{corner}.json"
+    control = KLT_T1_DIR / f"report-offset-{tag}ctl-{corner}.json"
     for p in (nominal, control):
         if not p.exists():
             raise SystemExit(f"missing {p.name}: run both Monte Carlo legs first")
-    out = YIELD_DIR / f"samples-{corner}.json"
+    out = KLT_T1_DIR / ITEM6_SAMPLES[tag + corner]
     # Repo-relative paths from the repo root, the convention committed
     # artifacts follow (klt yield's report echoes the samples path as given,
     # and the signoff grader resolves it against its own working directory;
@@ -645,6 +979,8 @@ def cmd_yield_step(corner: str) -> int:
         sys.stderr.write(proc.stdout + proc.stderr)
         raise SystemExit(f"klt yield-samples exited {proc.returncode}")
     doc = json.loads(proc.stdout)
+    if extracted and corner == "ff_mm":
+        _calibrate_ff_samples(doc, KLT_T1_DIR / FF_CALIB_REPORT)
     # Run provenance, the block the yield report records on its own source:
     # seed/N from the campaign, the corner matrix the row's MC basis covers,
     # and the RNG identity (sky130 AGAUSS per-instance terms via the
@@ -654,7 +990,7 @@ def cmd_yield_step(corner: str) -> int:
         "rng": "ngspice AGAUSS per-instance mismatch (sky130 mc_mm_switch)",
         "draws_per_population": MC_N,
         "common_random_numbers": False,
-        "corner_matrix": MC_CORNERS,
+        "corner_matrix": corners,
     }
     out.write_text(_dump_json(doc))
     print(f"wrote {out}")
@@ -668,9 +1004,16 @@ def _selftest_files() -> list[str]:
     cited = (*ITEM5_REPORTS.values(), *ITEM6_REPORTS.values(), *ITEM6_SAMPLES.values())
     return [
         "sim/comparator-decision/testbench/comparator_core.spice",
+        "layout/comparator.pex.spice",
         "manifests/sky130-comparator.json",
-        *(f"{t1}/{rel}" for rel in _generated_files(_recorded_gain(KLT_T1_DIR))),
-        *(f"{t1}/{rel}" for rel in cited),
+        *(f"{t1}/{rel}" for rel in _generated_files(
+            _recorded_gain(KLT_T1_DIR),
+            extracted_gain=_recorded_gain(KLT_T1_DIR, "offset-extracted-gain.json"))),
+        *(f"{t1}/{rel}" for rel in (*cited, "yield/samples-extracted-ff_mm.json",
+                                    "report-offset-extracted-calib.json",
+                                    FF_CALIB_REPORT, "report-offset-extracted-det-ff_mm.json")
+          if (KLT_T1_DIR / rel).is_file()),
+        *_power_check_files(),
     ]
 
 
@@ -712,6 +1055,19 @@ def run_selftest() -> int:
         doc.setdefault("evidence", {})[item] = [entry]
         path.write_text(_dump_json(doc))
 
+    def inflate_power_report(root: Path) -> None:
+        # The report's own figure moves past power.py's convergence
+        # tolerance while the committed record stays: the envelope would
+        # grade a run the records do not support.
+        path = root / f"{t1}/{ITEM5_REPORTS['power']}"
+        doc = json.loads(path.read_text())
+        doc["corners"][0]["measurements"][0]["value"] *= 1 + 2 * POWER_RECORD_REL_TOL
+        path.write_text(_dump_json(doc))
+
+    def drop_power_records(root: Path) -> None:
+        for rel in _power_check_files()[1:]:
+            (root / rel).unlink()
+
     def plant_wrong_pin(root: Path) -> None:
         # Plant a citation of a real-shaped report with a wrong pin: the
         # report needs only the provenance.input.content_hash --check reads.
@@ -724,8 +1080,49 @@ def run_selftest() -> int:
         cite(root, "6", {"file": f"{t1}/yield/report-fs_mm.json",
                          "rows": ["offset_sigma"], "content_hash": "sha256:" + "2" * 64})
 
+    extracted_files = {"offset-extracted-gain.json"}
+    extracted_files.update(
+        f"offset-extracted-{leg}-{corner}-request.json"
+        for corner in EXTRACTED_MC_CORNERS for leg in ("mc", "ctl", "det"))
+
+    def remove_extracted_files(root: Path) -> None:
+        for name in extracted_files:
+            (root / t1 / name).unlink()
+
+    def remove_calibration_report(root: Path) -> None:
+        remove_extracted_files(root)
+        (root / t1 / "report-offset-extracted-calib.json").unlink()
+
     cases = [("untouched tree checks clean", check() == [])]
+    missing = check(remove_extracted_files)
+    cases.append(("a cited campaign requires the gain and every MC/control request",
+                  all(f"missing: {name}" in missing for name in extracted_files)))
+    # A known four-point line with a nonzero intercept makes both a forced-zero
+    # fit and use of the tt slope observable in each population.
+    with tempfile.TemporaryDirectory() as tmp:
+        calibration = Path(tmp) / FF_CALIB_REPORT
+        sweep = json.loads((KLT_T1_DIR / "report-offset-extracted-calib.json").read_text())
+        calibration.write_text(_dump_json(sweep))
+        try:
+            _calibrate_ff_samples({}, calibration)
+        except ValueError:
+            cases.append(("the ff correction rejects a tt sweep", True))
+        else:
+            cases.append(("the ff correction rejects a tt sweep", False))
+        for point in sweep["corners"]:
+            point["process"] = "ff"
+            point["measurements"][0]["value"] = 17 + 40 * point["params"]["vind_diff_mv"]
+        calibration.write_text(_dump_json(sweep))
+        measurement = {"name": "vos_ir_mv", "unit": "mV", "samples": [-2.0, 1.0],
+                       "negative_control": {"samples": [4.0, -8.0]}}
+        _calibrate_ff_samples({"measurements": [measurement], "derivation": {}}, calibration)
+        cases.append(("both archived ff populations use the ff slope",
+                      measurement["samples"] == [v * FF_ARCHIVED_GAIN / 40 for v in (-2, 1)]
+                      and measurement["negative_control"]["samples"]
+                      == [v * FF_ARCHIVED_GAIN / 40 for v in (4, -8)]))
     for name, expected, mutate in [
+        ("a cited campaign requires its source calibration after all derived files vanish",
+         "missing: report-offset-extracted-calib.json", remove_calibration_report),
         ("an edited body is reported as drifted",
          "drifted: bodies/regen-body.spice", edit_body),
         ("a moved DUT fragment is reported as body drift",
@@ -736,6 +1133,10 @@ def run_selftest() -> int:
          "citation pin mismatch", plant_wrong_pin),
         ("a citation of a missing artifact is reported",
          "citation missing artifact", cite_missing_artifact),
+        ("a power report that disagrees with the committed power records is reported",
+         "disagrees with record", inflate_power_report),
+        ("a power report with no committed record behind a corner is reported",
+         "no extracted power record", drop_power_records),
     ]:
         cases.append((name, any(expected in p for p in check(mutate))))
     return report_cases(cases)
@@ -749,20 +1150,23 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--selftest", action="store_true")
     mode.add_argument("--pins", action="store_true")
     mode.add_argument("--yield-step", metavar="CORNER")
+    parser.add_argument("--extracted", action="store_true",
+                        help="--yield-step: the post-layout legs")
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--calib-report", metavar="JSON")
+    parser.add_argument("--extracted-calib-report", metavar="JSON")
     args = parser.parse_args(argv)
 
     if args.selftest:
         return run_selftest()
     if args.write:
-        return cmd_write(args.update, args.calib_report)
+        return cmd_write(args.update, args.calib_report, args.extracted_calib_report)
     if args.check:
         return cmd_check()
     if args.pins:
         return cmd_pins()
     if args.yield_step:
-        return cmd_yield_step(args.yield_step)
+        return cmd_yield_step(args.yield_step, args.extracted)
     return 2
 
 

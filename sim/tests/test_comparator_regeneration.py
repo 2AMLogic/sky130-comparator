@@ -11,6 +11,7 @@ import io
 import json
 import tempfile
 import unittest
+from itertools import product
 from pathlib import Path
 from unittest import mock
 
@@ -116,6 +117,45 @@ class RequestShape(unittest.TestCase):
             self.assertLessEqual(len(r["corners"]["process"]) * len(r["corners"]["temperature_c"])
                                  * len(r["corners"]["supply_v"]["vsup"]), 5)
             self.assertTrue(GF180_FORWARD <= {x["name"] for x in r["measurements"]})
+
+    def test_requests_and_spreads_use_first_corner_when_typical_is_absent(self):
+        manifest = ladder.load_manifest()
+        manifest.update(process_corners=["ss", "ff"], temperatures_c=[0, 85])
+        with mock.patch.object(ladder, "load_manifest", return_value=manifest):
+            requests = ladder.build_requests()
+
+        for axis, processes, temps, supplies in (
+            ("process", ["ss", "ff"], [0], [1.8]),
+            ("temperature", ["ss"], [0, 85], [1.8]),
+            ("supply", ["ss"], [0], [1.62, 1.8, 1.98]),
+        ):
+            with self.subTest(axis=axis):
+                self.assertEqual(
+                    requests[axis]["corners"],
+                    {
+                        "process": processes,
+                        "temperature_c": temps,
+                        "supply_v": {"vsup": supplies, "vsupa": supplies},
+                    },
+                )
+
+        # Give each requested corner a synthetic measurement equal to its supply.
+        grid = set()
+        for request in requests.values():
+            corners = request["corners"]
+            grid.update(
+                product(
+                    corners["process"],
+                    corners["temperature_c"],
+                    corners["supply_v"]["vsup"],
+                )
+            )
+        points = [
+            {"process": proc, "temp": temp, "supply": v, "vals": {"vsup_v": v}}
+            for proc, temp, v in grid
+        ]
+        spreads = ladder.axis_spreads(points, ["vsup_v"], manifest)
+        self.assertAlmostEqual(spreads["vsup_v"]["supply"], 20.0)
 
     def test_every_measurement_is_one_meas_card_and_tran(self):
         req = ladder.build_requests()["process"]

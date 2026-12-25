@@ -11,7 +11,7 @@
     ],
     "report": {
       "path": "sim/characterization-report.md",
-      "content_hash": "sha256:f614d57c29eadd2cf9eb9996df501fb655d7a9c46907fc4d6d54997b0a9c49c7"
+      "content_hash": "sha256:73e2b4acafec1bd28593233597d1f04da7c0623986e6699851269a4557d594ed"
     },
     "artifacts": [
       {
@@ -63,6 +63,42 @@
         "content_hash": "sha256:4b96853fe9aadc43ba8c80d37d010f89e9ffdd5b7185a211c38746814c2323b9"
       },
       {
+        "path": "sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json",
+        "content_hash": "sha256:f4fb3b11b17e3012a10be7f91a1fdb5c5e4adcb09640233680286b2618705753"
+      },
+      {
+        "path": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json",
+        "content_hash": "sha256:41dce70c85e4191449ea1af18f4f24fc093658b198fcfa89fb0b60a11d50c78d"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-072500-ea548ea3.md",
+        "content_hash": "sha256:a340fe62cf3169015d7a0976e3fdcb7bd55ab80bc67abc2dfb95e0e7c56b2ab3"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-061708-d59849e7.md",
+        "content_hash": "sha256:9a0914bb7741ba69bb101250c147c7e38add850f59865813c0a4413929b2db5c"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261221-151613-2559549.md",
+        "content_hash": "sha256:b1659eb9b99931d3adb162536ed4bce10a09684f8f822841c48b3973f1613e93"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261222-082236-c0e772d3.md",
+        "content_hash": "sha256:8acda2168af4a62a08cf7a067a6352c391bf8a73115ee57c5f1993bc4f75d43a"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261222-100752-bdaf73c.md",
+        "content_hash": "sha256:81fd3dd30b4f3e5b287f9e221a80c72815bcd454355342cf719f8139395c9efd"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261222-101211-4004b412.md",
+        "content_hash": "sha256:81d1c690ee72e3b5b46b26d1179af61e04c9e6eeee74fc7c3d3120fd55cc97b8"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261002-000502-e2b808c.md",
+        "content_hash": "sha256:6d3afd7e1912a246a1b50a41cdd82282dfcdcc3d760457728af96b013baedc75"
+      },
+      {
         "path": "sim/comparator-decision/records/20261121-080004-4d73da9.md",
         "content_hash": "sha256:dfcc6937df9b228ff0a03757b9da54a2ab29074b5972b07e50bc3f429761109a"
       },
@@ -95,6 +131,10 @@
         "content_hash": "sha256:3653bacb18896af286f63f1da01514f98ea6c02e358dc17c95ea7fb321f62e88"
       },
       {
+        "path": "sim/comparator-decision/corners/20261122-083656-0e27f80/noise.log",
+        "content_hash": "sha256:6efd1bc0bc758544242822373b657aade8175ce21729fe76ec871e6ff0e1ef2d"
+      },
+      {
         "path": "sim/comparator-decision/records/20261122-123607-a22c816.md",
         "content_hash": "sha256:62c9098b67ff450b263b40f8bbda5cd205764067d8786d4b04784d7a9f0dc8e6"
       },
@@ -121,6 +161,14 @@
       {
         "path": "sim/comparator-decision/records/20261121-100659-4d73da9.md",
         "content_hash": "sha256:95eaed5fb87831861451579dbb8fd42dbebba829a99c5e5f3cbcbd590f81a800"
+      },
+      {
+        "path": "sim/comparator-decision/records/20260925-214740-81f594b.md",
+        "content_hash": "sha256:79fdb29dabc886e03912ee9bbefcfb7e18e2e034856c7346d4377fe5f7a42ee1"
+      },
+      {
+        "path": "sim/comparator-decision/records/20260926-102605-b64004b.md",
+        "content_hash": "sha256:a4ddc4d21ab71f2e63370085fa85d3c7b18dc011efd1f6af900f1764dcf871cc"
       },
       {
         "path": "sim/comparator-decision/records/20261122-123625-a22c816.md",
@@ -181,6 +229,10 @@
       {
         "path": "sim/comparator-decision/records/20261122-123611-a22c816.md",
         "content_hash": "sha256:17edabcaf7b8d5849f6fda9dd2d9e6542b7fda89fc9181c4f97ef4aabaf6d0e7"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261001-232341-e2b808c.md",
+        "content_hash": "sha256:4dc189cea1cc42d7ed37005817fea0add19a080ee622425d0c01cfdb772e3725"
       },
       {
         "path": "sim/comparator-decision/records/20261122-123612-a22c816.md",
@@ -319,6 +371,74 @@
         "content_hash": "sha256:9601972aea9bd8932b395f317fb64fce44f55fe7139d5b5540e9f4dfea27d37d"
       },
       {
+        "path": "sim/comparator-decision/records/20261214-071745-df5881a.md",
+        "content_hash": "sha256:7fdf4a29ba974cdaf2edf2c74d36edaf521b6fdbdb3a798ce5de98bc01bc8f12"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071749-df5881a.md",
+        "content_hash": "sha256:84011803eb39645bc47c6c18740db63b48cc27331028964868b9c9b2577d19f2"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071753-df5881a.md",
+        "content_hash": "sha256:69d36c4ee5d79d610332ecc85f76823b994e4a6c1fbe660b2008840721795306"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071757-df5881a.md",
+        "content_hash": "sha256:4ddc0ee0be44033e9b148e1d1803379256c172aa300e6d61a5365d3f3acbb876"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071801-df5881a.md",
+        "content_hash": "sha256:09a50f384a2ee2ce919a6d6b1c25bb58659ed8502724568506dca652bb38fda2"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071804-df5881a.md",
+        "content_hash": "sha256:87fa8618d46ae723e2299fe5f51f7d455f4a04a409548943fb22f66c4c0a9cb9"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071808-df5881a.md",
+        "content_hash": "sha256:750efa9632df3a6e51b449dbf601e0085e4967fa0129eb24f14e481ba2118292"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071812-df5881a.md",
+        "content_hash": "sha256:1f6e68a7a2c1b8355768bd47964a7375c5c1fddace5d77d6468c04b977046d56"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071815-df5881a.md",
+        "content_hash": "sha256:f0c9b9139a7b9ffda8249169f66d6980a23b7e7a58d70c8d3f19ff060204bea8"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071819-df5881a.md",
+        "content_hash": "sha256:c9465a569512ebfe1a027242b1f07344cd35a9fd06da1de75ad72e6c81dec3ad"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071822-df5881a.md",
+        "content_hash": "sha256:af25119e62969281fbe3e555b0a61611a4116aacc5476168c188d9ed7128a91d"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071826-df5881a.md",
+        "content_hash": "sha256:e149f999a0e212aa53863b1b01972be71553fe0410cb4272bdf6bb72a09a6a7b"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071829-df5881a.md",
+        "content_hash": "sha256:3ecc39623824b3478bef73bf0c60514484d81c765f5c4c40c115ea01a829d8ea"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071833-df5881a.md",
+        "content_hash": "sha256:c542e39a02f74dd138cc46200aafd6dad1bf3f75981ea3717e3fc55eaccf92eb"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071836-df5881a.md",
+        "content_hash": "sha256:0763f7d9b6a26b79457b0b6fb0f20ff98793a42a80345906e1e726f8685d86c0"
+      },
+      {
+        "path": "sim/comparator-decision/records/20261214-071840-df5881a.md",
+        "content_hash": "sha256:e1d0a5a7a97bdbb55f78abcf46e1dea5e52cb7984998f53fcf687f405b80af62"
+      },
+      {
+        "path": "spec/decision-records/DR-015-supply-power-at-100mhz.md",
+        "content_hash": "sha256:1bb187b7bc63feec72ae3bc0bf89478cf2370557629015527bb93e362c3cb2cc"
+      },
+      {
         "path": "spec/decision-records/DR-002-target-spec-ratification.md",
         "content_hash": "sha256:8f949b86659b46904b5939c032de182e9d64485943fcbef11f54676e878d6e5c"
       },
@@ -348,7 +468,7 @@
       },
       {
         "path": "spec/decision-records/DR-014-zero-overdrive-offset-gain.md",
-        "content_hash": "sha256:6cf90f3a8ab8168b2db619ae05e3fb95af2054661b16e3b705cc6cc9405aeb20"
+        "content_hash": "sha256:51c2aec45e10d62942a5d7829c26630cf144e60ce7ee324aa5258425d68948b5"
       }
     ]
   }

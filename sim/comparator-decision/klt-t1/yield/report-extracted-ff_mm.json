@@ -1,0 +1,165 @@
+{
+  "samples": "sim/comparator-decision/klt-t1/yield/samples-extracted-ff_mm.json",
+  "limits": "sim/comparator-decision/klt-t1/yield/spec-limits-extracted.json",
+  "source": {
+    "kind": "sample-set",
+    "netlist": null,
+    "monte_carlo": null,
+    "provenance": {
+      "seed": 1,
+      "rng": "ngspice AGAUSS per-instance mismatch (sky130 mc_mm_switch)",
+      "draws_per_population": 200,
+      "common_random_numbers": false,
+      "corner_matrix": [
+        "tt_mm",
+        "ff_mm"
+      ]
+    },
+    "sample_count": 200,
+    "native": {
+      "module": "klt_yield_native",
+      "version": "0.1.0"
+    }
+  },
+  "schema_version": 1,
+  "confidence": 0.95,
+  "target_ci_halfwidth": 0.01,
+  "min_samples": 2,
+  "status": "pass",
+  "measurement_count": 1,
+  "measurements": [
+    {
+      "name": "vos_ir_mv",
+      "unit": "mV",
+      "n": 200,
+      "errored": 0,
+      "failed_unmeasurable": 0,
+      "censored": 0,
+      "inconclusive": 0,
+      "limits": {
+        "min": -15.0,
+        "max": 15.0,
+        "target_sigma": 3.0
+      },
+      "source_corners": [
+        "ff_mm/novdd/27C"
+      ],
+      "distribution": {
+        "model": "normal",
+        "mean": 0.5297151356417635,
+        "stddev": 2.4913938255665458,
+        "min": -7.343154444837,
+        "max": 9.194084937979,
+        "median": 0.7392018091000501,
+        "skewness": -0.06948715370992706,
+        "excess_kurtosis": 0.4919220512340061,
+        "normality": {
+          "test": "anderson-darling",
+          "statistic": 0.48992655308400096,
+          "critical_value": 0.787,
+          "significance": 0.05,
+          "verdict": "consistent"
+        }
+      },
+      "yield": {
+        "empirical": {
+          "method": "clopper-pearson",
+          "estimate": 1.0,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.9817246596448637,
+            "high": 1.0
+          },
+          "n": 200
+        },
+        "normal": {
+          "method": "normal-delta",
+          "estimate": 0.9999999966125748,
+          "confidence": 0.95,
+          "confidence_interval": {
+            "low": 0.999999984737157,
+            "high": 1.0
+          },
+          "n": 200
+        },
+        "variance_reduced": null
+      },
+      "capability": {
+        "cp": 2.00690872261554,
+        "cpk": 1.936036060867478,
+        "cpk_confidence_interval": {
+          "low": 1.7403021498109843,
+          "high": 2.1317699719239718
+        },
+        "sigma_to_spec": 5.808108182602434,
+        "sigma_to_spec_confidence_interval": {
+          "low": 5.2209064494329525,
+          "high": 6.395309915771915
+        },
+        "limiting_side": "upper"
+      },
+      "sample_size": {
+        "n": 200,
+        "observed_ci_halfwidth": 0.009137670177568169,
+        "target_ci_halfwidth": 0.01,
+        "required_n": 183,
+        "required_n_for_target": null,
+        "verdict": "sufficient",
+        "method": "clopper-pearson-zero-failures",
+        "variance_reduced": null
+      },
+      "negative_control": {
+        "description": "per-instance mismatch sigma scaled 4x (monte_carlo.mismatch_scale), seed 424242",
+        "n": 200,
+        "errored": 0,
+        "failed_unmeasurable": 0,
+        "censored": 0,
+        "yield": {
+          "empirical": {
+            "method": "clopper-pearson",
+            "estimate": 0.905,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.8556233600231451,
+              "high": 0.9418303902748812
+            },
+            "n": 200
+          },
+          "normal": {
+            "method": "normal-delta",
+            "estimate": 0.8997640872109405,
+            "confidence": 0.95,
+            "confidence_interval": {
+              "low": 0.8664721417425628,
+              "high": 0.9330560326793181
+            },
+            "n": 200
+          },
+          "variance_reduced": null
+        },
+        "nominal_empirical_estimate": 1.0,
+        "degradation_detected": true,
+        "verdict": "detected"
+      },
+      "analytic_cross_check": null,
+      "sampling": {
+        "strategy": "plain_random",
+        "replicates": null,
+        "effective_sample_size": null
+      },
+      "sigma_target": {
+        "k": 3.0,
+        "sigma_to_spec": 5.808108182602434,
+        "lower_bound": 5.2209064494329525,
+        "gate": "lower_bound",
+        "met": true
+      },
+      "status": "pass",
+      "warnings": [
+        "measurement 'vos_ir_mv': no sample fell outside the limits, so the empirical yield is bounded only from below -- \"at least 98.1725% at 95% confidence, N = 200\" is the honest statement, not \"100% yield\""
+      ],
+      "spec_row": "offset_sigma_extracted"
+    }
+  ],
+  "warnings": []
+}

@@ -36,6 +36,7 @@ class RunResult:
     points: list[CornerPointResult]
     record_id: str
     netlist_sha256: str
+    netlist_text: str
     overall_ok: bool
 
 
@@ -70,12 +71,14 @@ def run(
     tol = manifest.supply_tolerance if supply_tolerance is None else supply_tolerance
     supply_points = corners_mod.supply_points(manifest.nominal_supply_v, tol)
 
-    baseline_process = "tt" if "tt" in process_corners else process_corners[0]
-    baseline_temp = 27 if 27 in temperatures_c else temperatures_c[0]
+    baseline_process, baseline_temp = corners_mod.baseline_process_temp(
+        process_corners, temperatures_c
+    )
     baseline_supply = manifest.nominal_supply_v
 
     record_id = evidence.new_record_id()
-    netlist_sha = evidence.sha256_file(manifest.netlist_fragment)
+    netlist_text = manifest.netlist_fragment.read_text()
+    netlist_sha = evidence.sha256_text(netlist_text)
 
     corners_out_dir = manifest.experiment_dir / "corners" / record_id
     points: list[CornerPointResult] = []
@@ -160,6 +163,7 @@ def run(
         points=points,
         record_id=record_id,
         netlist_sha256=netlist_sha,
+        netlist_text=netlist_text,
         overall_ok=overall_ok,
     ), axis_spreads
 

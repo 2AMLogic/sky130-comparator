@@ -385,6 +385,22 @@ class TestReportAgreement(unittest.TestCase):
         self.assertIn(f"{worst.three_sigma_mv['zero']:.4f} mV", row)
         self.assertIn(f"{worst.three_sigma_mv['to']:.4f} mV", row)
 
+    def test_sampling_sensitivity_is_not_transferred_to_extracted_g0(self):
+        calib = (_REPORT.parent / "comparator-decision/klt-t1/report-offset-calib.json"
+                 ).read_text(encoding="utf-8")
+        self.assertIn("67.4943894", calib)
+        schematic = self.mod.analyze(self.mod.load_record(
+            self.mod.SCHEMATIC_N16_RECORDS[0][1]))
+        nearest_mv = schematic.gains["zero"]  # f(0) = 0, so G_0 = f(+1 mV)
+        self.assertAlmostEqual(100 * (1 - 67.4943894 / nearest_mv), 0.82, delta=5e-3)
+        record = next(_DECISION_RECORDS.glob("DR-*-zero-overdrive-offset-gain.md"))
+        for text in (self._section_1(), record.read_text(encoding="utf-8")):
+            flat = " ".join(text.split())
+            self.assertIn("0.82 %", flat)
+            self.assertNotIn("inside the 0.6 %", flat)
+            self.assertNotIn("2.6× it", flat)
+            self.assertIn("27 °C and 1.8 V", flat.replace("**", ""))
+
     def test_evidence_index_pins_the_analysis_script_and_the_record(self):
         index = self.report[self.report.index("## Evidence index"):].splitlines()
         for rel in (

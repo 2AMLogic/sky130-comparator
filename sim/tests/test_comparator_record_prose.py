@@ -45,6 +45,11 @@ LIVE_REPORTS = (
     "manifests/t1-signoff-report.json",
 )
 
+# No row of the target-spec table is unratified since DR-015 (2026-12-13),
+# so a live driver that calls one "DRAFT/OPEN" states a status the table
+# no longer carries (issue #568).
+UNRATIFIED_ROW_RE = re.compile(r"\bDRAFT\s*/\s*OPEN\b")
+
 FULL_CORNER_POINTER = (
     "See `manifests/t1-signoff-report.json`, T1 sign-off item 5 "
     "(full corner verification vs a ratified spec), for full-corner "
@@ -101,7 +106,8 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
             text,
         )
         self.assertIn("Supply/power", text)
-        self.assertIn("no ratified bound", text)
+        self.assertIn("all five of the target-spec table's rows are RATIFIED", text)
+        self.assertNotRegex(text, UNRATIFIED_ROW_RE)
         self.assertIn(FULL_CORNER_POINTER, text)
         # issue #486: no unguarded project-status claim survives, and the
         # record points to the two live reports for aggregate results.
@@ -119,6 +125,16 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
         ):
             self.assertRegex(retired, SOURCE_STALE_CLAIM_RE)
             self.assertRegex(retired, STALE_CLAIM_RE)
+        # DR-015 left no unratified row: the retired "one DRAFT/OPEN row"
+        # wording is now caught by its own guard, in every module.
+        for retired in (
+            "Supply/power coverage (the one DRAFT/OPEN row -- no ratified "
+            "bound and no measurement yet)",
+            "only Supply/power stays DRAFT/OPEN",
+            "DRAFT/OPEN power row remains unratified",
+            "the target-spec table's Supply/power row is still DRAFT / OPEN",
+        ):
+            self.assertRegex(retired, UNRATIFIED_ROW_RE)
 
         for retired in (
             "a full ratified PVT corner sweep and Monte Carlo campaign "
@@ -147,6 +163,12 @@ class TestSubsetCornerCampaignReason(unittest.TestCase):
                 text, SOURCE_STALE_CLAIM_RE,
                 msg=f"{path.name} re-asserts a stale power / sign-off "
                     f"claim (issue #486): {text!r}",
+            )
+            self.assertNotRegex(
+                text, UNRATIFIED_ROW_RE,
+                msg=f"{path.name} calls a target-spec row unratified; "
+                    f"every row has been RATIFIED since DR-015 (issue #568): "
+                    f"{text!r}",
             )
 
     def test_no_live_module_reintroduces_the_stale_claims(self):
@@ -571,17 +593,18 @@ class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
     `TestSubsetCornerCampaignReason`, keys on the retired *wording*, not
     on the *status facts* the replacement prose asserts).
 
-    The seven live sites, all correct against the committed table today:
+    The eight live sites, all correct against the committed table today
+    (no row is DRAFT / OPEN since DR-015 ratified Supply/power, 2026-12-13):
 
     - `_shared.CLAIM_TEXT` -- names Offset sigma, Input-referred noise,
       and Kickback RATIFIED (DR-002), Decision time vs. overdrive
-      RATIFIED (DR-005), Supply/power the one DRAFT/OPEN row;
-    - `_shared.subset_corner_campaign_reason()` -- "four of the ... five
-      rows are RATIFIED ...", Supply/power "the one DRAFT/OPEN row";
-    - `reset.py`'s corner-matrix clause -- Supply/power "still
-      DRAFT/OPEN", "the table's other four rows are RATIFIED";
-    - `offset.py`, `noise.py`, `noise_tran.py`, `kickback.py` -- one
-      "Ratified bound comparison" line each, claiming its own row
+      RATIFIED (DR-005), Supply/power RATIFIED (DR-015);
+    - `_shared.subset_corner_campaign_reason()` -- "all five of the ...
+      rows are RATIFIED ...";
+    - `reset.py`'s corner-matrix clause -- "the target-spec table's five
+      rows are all RATIFIED (DR-002, DR-005, DR-015)";
+    - `offset.py`, `noise.py`, `noise_tran.py`, `kickback.py`, `power.py`
+      -- one "Ratified bound comparison" line each, claiming its own row
       RATIFIED.
 
     This test parses each table row's leading bold status token
@@ -590,11 +613,11 @@ class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
     COMPLIANT clause are ignored) and asserts the prose agrees: the
     multi-row sites name exactly the table's RATIFIED row set and its
     DRAFT/OPEN row set, and each per-row site's row is RATIFIED in the
-    table. A future status change -- Supply/power ratified by a DR, or
-    a DR-006-style re-open of a RATIFIED row -- now fails here instead
-    of silently falsifying every record written afterwards. The
-    negative tests mutate a COPY of the table text (never the README)
-    to prove the guard bites.
+    table. A future status change -- a DR un-ratifying a row, or a
+    DR-006-style re-open of a RATIFIED row -- now fails here instead of
+    silently falsifying every record written afterwards. The negative
+    tests mutate a COPY of the table text (never the README) to prove
+    the guard bites on every row.
 
     Test-only change: no README, record, or decision-record content is
     modified (issue #290's acceptance criteria)."""
@@ -622,26 +645,24 @@ class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
          "RATIFIED", ("Offset sigma", "Input-referred noise", "Kickback")),
         (r"Decision time vs\. overdrive is RATIFIED",
          "RATIFIED", ("Decision time vs. overdrive",)),
-        (r"only Supply/power stays DRAFT/OPEN",
-         "DRAFT/OPEN", ("Supply / power",)),
+        (r"per DR-015 \(2026-12-13\) Supply/power is RATIFIED",
+         "RATIFIED", ("Supply / power",)),
     )
 
     # subset_corner_campaign_reason()'s status clauses, same shape.
     SUBSET_REASON_CLAUSES = (
-        (r"four of the target-spec table's five rows are RATIFIED "
+        (r"all five of the target-spec table's rows are RATIFIED "
          r"\(DR-002: Offset sigma, Input-referred noise, Kickback; "
-         r"DR-005: Decision time vs\. overdrive\)",
+         r"DR-005: Decision time vs\. overdrive; DR-015: Supply/power\)",
          "RATIFIED", ("Offset sigma", "Input-referred noise", "Kickback",
-                      "Decision time vs. overdrive")),
-        (r"Supply/power coverage \(the one DRAFT/OPEN row",
-         "DRAFT/OPEN", ("Supply / power",)),
+                      "Decision time vs. overdrive", "Supply / power")),
     )
 
-    # reset.py's clause is a complement claim: Supply/power DRAFT/OPEN,
-    # every OTHER table row RATIFIED -- checked as such below.
+    # reset.py's clause is a whole-table claim: every row RATIFIED --
+    # checked as such below.
     RESET_CLAUSE_PATTERNS = (
-        r"the target-spec table's Supply/power row is still DRAFT/OPEN",
-        r"the table's other four rows are RATIFIED \(DR-002, DR-005\)",
+        r"the target-spec table's five rows are all RATIFIED "
+        r"\(DR-002, DR-005, DR-015\)",
     )
 
     # Per-row "Ratified bound comparison" sites: (module file, table row).
@@ -650,6 +671,7 @@ class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
         ("noise.py", "Input-referred noise"),
         ("noise_tran.py", "Input-referred noise"),
         ("kickback.py", "Kickback"),
+        ("power.py", "Supply / power"),
     )
 
     def _readme_row_statuses(self, readme_text=None):
@@ -695,7 +717,7 @@ class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
             self.ROW_NAMES[r] for r, s in statuses.items()
             if s == "DRAFT / OPEN"}
 
-        # (a) the three multi-row sites must name exactly the table's
+        # (a) the multi-row sites must name exactly the table's
         # RATIFIED row set and its DRAFT/OPEN row set.
         for text, clauses, what in (
             (" ".join(cd_run._shared.CLAIM_TEXT.split()),
@@ -728,11 +750,9 @@ class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
                 f"(issue #290)",
             )
 
-        # (b) reset.py's complement claim: its clause must still say
-        # Supply/power "still DRAFT/OPEN" and "the table's other four
-        # rows are RATIFIED", and the table must agree with that
-        # complement -- exactly Supply/power DRAFT/OPEN, every other
-        # row RATIFIED.
+        # (b) reset.py's whole-table claim: its clause must still say
+        # every row is RATIFIED, and the table must agree -- no row
+        # DRAFT/OPEN, every row RATIFIED.
         reset_texts = _string_constants(
             SIM_DIR / "comparator-decision" / "reset.py")
         clause = [t for t in reset_texts if "full ratified PVT matrix" in t]
@@ -749,16 +769,14 @@ class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
                 f"{pattern!r}",
             )
         self.assertEqual(
-            prose_draft, {"Supply/power"},
-            f"reset.py's clause claims Supply/power as the only "
-            f"DRAFT/OPEN row but the table says {sorted(prose_draft)} "
-            f"(issue #290)",
+            prose_draft, set(),
+            f"reset.py's clause claims every row RATIFIED but the table "
+            f"says {sorted(prose_draft)} are DRAFT/OPEN (issue #290)",
         )
         self.assertEqual(
-            prose_ratified,
-            set(self.ROW_NAMES.values()) - {"Supply/power"},
-            f"reset.py's clause claims the other four rows RATIFIED but "
-            f"the table says {sorted(prose_ratified)} (issue #290)",
+            prose_ratified, set(self.ROW_NAMES.values()),
+            f"reset.py's clause claims every row RATIFIED but the table "
+            f"says {sorted(prose_ratified)} are (issue #290)",
         )
 
         # (c) each per-row site claims its own row, and the table agrees.
@@ -808,46 +826,43 @@ class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
         )
         self._assert_prose_agrees_with(statuses)
 
-    def test_guard_bites_when_a_draft_row_flips_to_ratified(self):
-        """Negative case, on a mutated COPY of the table: flipping the
-        one DRAFT/OPEN row (Supply/power today) to RATIFIED without
-        touching the prose must fail the cross-check (issue #290
-        acceptance criterion 1). This is the DR-ratifies-Supply/power
-        scenario the issue names as the likeliest trigger."""
+    def test_no_row_is_draft(self):
+        """The committed table leaves no row DRAFT / OPEN: DR-015
+        (2026-12-13) ratified Supply/power, the last open row. The
+        cross-check asserts it through the prose -- every site claims
+        the RATIFIED set and none claims a DRAFT/OPEN row -- and the
+        parsed table is checked directly so the fact is stated, not
+        inferred (issue #568)."""
         statuses = self._readme_row_statuses()
-        draft_rows = [r for r, s in statuses.items() if s == "DRAFT / OPEN"]
         self.assertEqual(
-            len(draft_rows), 1,
-            f"expected exactly one DRAFT/OPEN row, got {draft_rows}")
-        mutated = self._flip_leading_status(
-            self.README.read_text(encoding="utf-8"),
-            draft_rows[0], "RATIFIED")
-        # The parse runs OUTSIDE the assertRaises block: the parser
-        # itself raises AssertionError on an unrecognized status token,
-        # and letting that satisfy the block would prove nothing about
-        # the guard biting.
-        mutated_statuses = self._readme_row_statuses(mutated)
-        with self.assertRaisesRegex(AssertionError, "issue #290"):
-            self._assert_prose_agrees_with(mutated_statuses)
+            {r for r, s in statuses.items() if s == "DRAFT / OPEN"}, set(),
+            "a target-spec row is DRAFT / OPEN again; the prose sites "
+            "and this test must be re-cut together (issue #290)",
+        )
+        self._assert_prose_agrees_with(statuses)
 
-    def test_guard_bites_when_a_ratified_row_flips_to_draft(self):
-        """Negative case, on a mutated COPY of the table: flipping a
-        RATIFIED row (Offset sigma today, first in table order) to
-        DRAFT/OPEN without touching the prose must fail the cross-check
-        (issue #290 acceptance criterion 1). This is the DR-006-style
-        re-open scenario the issue names as the other trigger."""
+    def test_guard_bites_when_any_row_flips_to_draft(self):
+        """Negative case, on a mutated COPY of the table: flipping ANY
+        row to DRAFT / OPEN without touching the prose must fail the
+        cross-check (issue #290 acceptance criterion 1) -- the
+        DR-006-style re-open, and the un-ratification of the row DR-015
+        ratified last. Every row is flipped in turn, so no row's
+        RATIFIED status can quietly stop being checked."""
         statuses = self._readme_row_statuses()
         ratified_rows = sorted(
             r for r, s in statuses.items() if s == "RATIFIED")
-        mutated = self._flip_leading_status(
-            self.README.read_text(encoding="utf-8"),
-            ratified_rows[0], "DRAFT / OPEN")
-        # Same hoist as the draft->RATIFIED case: only the cross-check
-        # may raise inside the block, so a parse failure of the mutated
-        # copy cannot satisfy the test.
-        mutated_statuses = self._readme_row_statuses(mutated)
-        with self.assertRaisesRegex(AssertionError, "issue #290"):
-            self._assert_prose_agrees_with(mutated_statuses)
+        self.assertEqual(len(ratified_rows), len(self.ROW_NAMES))
+        for row in ratified_rows:
+            with self.subTest(row=row):
+                mutated = self._flip_leading_status(
+                    self.README.read_text(encoding="utf-8"),
+                    row, "DRAFT / OPEN")
+                # Only the cross-check may raise inside the block: the
+                # parse of the mutated copy runs outside it, so a parse
+                # failure cannot satisfy the test.
+                mutated_statuses = self._readme_row_statuses(mutated)
+                with self.assertRaisesRegex(AssertionError, "issue #290"):
+                    self._assert_prose_agrees_with(mutated_statuses)
 
 
 if __name__ == "__main__":
