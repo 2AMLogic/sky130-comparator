@@ -272,7 +272,20 @@ jobs:
       # harness-selftest job's sim/selftest.sh --require-pdk (issue #592).
       # (The pin checks only record attest/item9.json's pins; klt does not
       # compare them against the installed tools.)
+      #
+      # SELFTEST_ITEM9_REENTRY=1 (issue #604) tells the cold_start command
+      # below that it is the attestation's own cold start. Without it, that
+      # command reaches sim/selftest.sh's item-9 freshness gate, which starts
+      # the SAME cold start a second time (setting this guard itself, as the
+      # documented re-mint command does). The nested cold start still runs
+      # unit discovery, the characterization and item-10 checks and the plan
+      # and environment checks, so its exit status stays meaningful; only the
+      # item-9 gate -- this very step -- is skipped inside it. The guard is
+      # scoped to this step so harness-selftest's item-9 re-check through
+      # sim/selftest.sh --require-pdk is still reached.
       - name: Re-check the item-9 attestation envelope (hash currency; PDK-free)
+        env:
+          SELFTEST_ITEM9_REENTRY: "1"
         run: klt signoff --attest 9 --inventory attest/item9.json --check evidence/item9.json
 
   # Layout device-count assertion (issue #44, T1 item 2's evidence):
