@@ -96,9 +96,11 @@ figures are not compliance requirements and are compared in prose only.
   transient stop are read from `power.py`, never spelled in the generator.
   **What the card does not re-check.** `power.py`'s per-period convergence
   and reset + evaluate = period self-checks live in the committed records;
-  `--check` holds this report to them (`_check_power_report`: every graded
-  corner must have an extracted `run.py power` record, and the two figures
-  must agree within `power.py`'s 1 % convergence tolerance). A
+  both the envelope check and the T1 signoff gate open the report cited by
+  the manifest. Its measured netlist hash and provenance pin must match
+  the staged power body. Each of the seven corner records must identify
+  the current extracted DUT and agree with the report within `power.py`'s
+  1 % convergence tolerance. A
   `plausible_range` floor of 0 stands in for `power.py`'s SIGN check, so a
   sign error grades inconclusive instead of passing a one-sided maximum.
   Worst corner `ss`/−40 °C: **461.816 µW** against ≤ 750 µW (1.62× margin).

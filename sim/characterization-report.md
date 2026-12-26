@@ -78,10 +78,11 @@ the [measurement runner](comparator-decision/run.py).
 | Simulator | ngspice-47 (the campaign records' own environment; [`sim/toolchain.json`](toolchain.json) pins the ≥ 46 floor) |
 | Harness | `sim/harness` 0.1.0 |
 | Schematic DUT | `design/comparator.sch` → `./design/netlist.sh` → `sim/comparator-decision/testbench/comparator_core.spice` |
-| Post-layout DUT | `layout/comparator.gds` → `klt extract --parasitics` → `layout/comparator.pex.spice`, extracted under **`klayout-tools==0.8.0` on `klayout==0.30.12`** at the **0.35 µm** `res_high_po` geometry (issue #123), on the `f6eeac7` PDK install — the pins `docs/environment-setup.md` records, CI installs, and `layout/extract_pex.py` asserts (extracted per-net series R is **not** stable across klt/klayout builds — up to 2.30× apart on this block) |
+| Post-layout DUT, power (§5) | `layout/comparator.pex.spice` SHA-256 `187f848a…`, extracted from GDS `db54d1fa…` with klt 0.10.10 / KLayout 0.30.14 (#594) |
+| Post-layout DUT, earlier extraction | Full DUT `0230b069…`, klt 0.8.0 / KLayout 0.30.12, 0.35 µm `res_high_po` resistors and open_pdks `f6eeac7`. Sections 1–4 and the reset screen report this generation. Noise records also identify their per-corner deck snapshots. |
 | Topology | DR-004 static preamplifier + StrongARM latch, with DR-003's soft-clock shaper on the clock port |
 
-**The re-qualification campaign changed three things at once on the extracted
+**The November re-qualification campaign changed three things at once on the extracted
 side** — geometry (0.42 µm → 0.35 µm resistors, issue #123), extraction pins
 (klt 0.6.0/0.30.10 → 0.8.0/0.30.12) and the PDK/ngspice environment — so the
 old→new post-layout movement is the bundle, not any one term. On the schematic,
@@ -101,7 +102,7 @@ sampling is not a PVT axis; the reset-integrity screen behind the Supply/power
 row's current column uses its own five-point set (`tt`/27 °C, `ss`/−40 °C,
 `ss`/125 °C, `ff`/−40 °C, `ff`/125 °C). Each row states which set it used.
 
-**Post-layout parasitic model, where it is coarse.** The extraction is a single
+**Post-layout parasitic model, where it is coarse.** The November extraction uses a single
 lumped star R per net. `GND` (6.56 kΩ) and `VDD` (2.13 kΩ) together carry 48.7 %
 of the block's 17.81 kΩ total series R, where the real drawn supply is a wide
 low-impedance shape. The lumped-star model is a **limitation**: this report
@@ -111,6 +112,9 @@ offset, noise, delay or kickback, and no controlled comparison bounds it. See
 "Parasitic model, and where it is coarse".
 
 ## Summary — the five target-spec rows
+
+Rows 1–4 give the margins measured on the klt 0.8.0 extraction. Row 5
+gives the power measured on the klt 0.10.10 extraction.
 
 | # | Row | Status | Target | Stretch | Worst measured (post-layout unless noted) | Target met? | Stretch met? |
 |---|---|---|---|---|---|---|---|
@@ -545,7 +549,7 @@ unresolved trials. All 64 decisions were negative, so the run yielded no
 decision σ. Only [`ff`/125 °C](comparator-decision/records/20260926-102605-b64004b.md)
 yielded a numerical decision σ (0.2175 mV, compared with 0.1956 mV from the pick-off).
 
-**Final decisions on the current layout.** At `tt`/27 °C the 64-seed
+**Final decisions on the klt 0.8.0 layout.** At `tt`/27 °C the 64-seed
 fixed-time pick-off gave 0.1420 mV. The decision cross-check used 16 seeds
 per sign per overdrive. At ±0.1065 mV the positive-decision counts were
 14/16 and 10/16 (+ and − respectively). At ±0.2129 mV they were 14/16 and
@@ -580,7 +584,7 @@ across corners.
 
 **DR-006 Amendment 1 uses the fixed-time transient pick-off at the designated
 closure corner to grade the ≤ 1.0 mV target.**
-DR-006's disposition and its Amendment 1, restated against the current records:
+DR-006's disposition and its Amendment 1, applied to the November records:
 
 1. The **bounds are unchanged** — target ≤ 1.0 mV rms differential, stretch
    ≤ 0.6 mV rms differential, as DR-002 ratified them.
@@ -596,10 +600,10 @@ DR-006's disposition and its Amendment 1, restated against the current records:
    historical scaled AC estimate and assumes independent contributions.
 3. **The evidence DR-006 named as what would close it again** — the
    transient noise measurement on the extracted netlist at **`fs`/125 °C**,
-   the corner with the largest scaled AC estimate — exists on the
-   current pins
+   the corner with the largest scaled AC estimate — was measured on the
+   klt 0.8.0 extraction
    ([#83](https://github.com/2AMLogic/sky130-comparator/issues/83) made the
-   first one; the campaign re-minted it at `f6eeac7`). The current record,
+   first one; the campaign re-minted it at `f6eeac7`). The November record,
    `sim/comparator-decision/records/20261122-123628-a22c816.md`, measures
    a fixed-time input-referred σ of **0.1951 mV rms**, which clears the target
    by **5.13×** with the recorded injections. Each independent steering-gate
@@ -645,7 +649,7 @@ statistic preclude transferring either the total or the increment to SKY130.
 
 ### All seven graded corners, both provenances
 
-| Corner | Schematic @ 50 mV | Post-layout @ 50 mV | Ratio | Correct decisions out of 8 (schematic / previous extracted / current extracted) | Post-layout record |
+| Corner | Schematic @ 50 mV | Post-layout @ 50 mV | Ratio | Correct decisions out of 8 (schematic / 0.42 µm extracted / klt 0.8.0 extracted) | Post-layout record |
 |---|---|---|---|---|---|
 | `tt`/27 °C | 0.4025 ns | 0.5825 ns | 1.447× | 8 / 6 / 8 | `sim/comparator-decision/records/20261122-123611-a22c816.md` |
 | `ss`/−40 °C | 0.3575 ns | 0.5225 ns | 1.462× | 7 / 3 / 6 | `sim/comparator-decision/records/20261122-123612-a22c816.md` |
@@ -665,7 +669,7 @@ Schematic-level records, in the same corner order:
 `sim/comparator-decision/records/20261121-034048-4d73da9.md`.
 
 For the previous extracted counts, follow the two `Supersedes` links from
-each current record to the corresponding 0.42 µm sweep. Only `ff`/125 °C
+each November record to the corresponding 0.42 µm sweep. Only `ff`/125 °C
 already had eight correct decisions. Six corners now resolve all eight.
 
 At +50 mV, the schematic times reproduce the previous campaign at the
@@ -686,13 +690,13 @@ extracted-to-schematic timing ratios narrowed from 1.273–1.437× to
   against that of the other rows.
 - **Low-overdrive polarity at `ss`/−40 °C.** The earlier polarity-aware
   extracted rerun recorded three correct decisions and five non-decisions
-  (+0.5, +1, +2, +5 and +10 mV). The current sweep records six correct
+  (+0.5, +1, +2, +5 and +10 mV). The November sweep records six correct
   decisions and two wrong-polarity crossings, at +0.5 mV (3.2425 ns) and
   +1 mV (3.8425 ns). The current schematic sweep has one non-decision at
-  +0.5 mV. At the graded +50 mV input the current extracted decision has
+  +0.5 mV. At the graded +50 mV input the November extracted decision has
   the correct sign at 0.5225 ns.
   [Earlier polarity-aware rerun](comparator-decision/records/20261001-232341-e2b808c.md) ·
-  [Current extracted sweep](comparator-decision/records/20261122-123612-a22c816.md)
+  [November extracted sweep](comparator-decision/records/20261122-123612-a22c816.md)
 
 ---
 
@@ -979,6 +983,9 @@ The record IDs below refer to the [SAR-ADC measurement archive at
 
 ## Coverage — what is and is not measured post-layout
 
+The power row uses the klt 0.10.10 extraction. All other rows give coverage
+on the earlier klt 0.8.0 extraction.
+
 | Sub-command | Row(s) it feeds | Post-layout corner coverage | Gap |
 |---|---|---|---|
 | `kickback` | 4 | **7 of 7** graded corners | none |
@@ -1000,7 +1007,7 @@ Two coverage facts that apply to every row above:
   claim would need a controlled comparison or a justified bound per observable.
 - **Superseded post-layout sets.** Two superseded generations of extracted
   records remain in the archive. The timing comparison in §3 cites the older
-  layout for context. The current grades use the re-qualified records. The first (`20260925-065137-87f0013` …
+  layout for context. Sections 1–4 grade the klt 0.8.0 measurements. The first (`20260925-065137-87f0013` …
   `20260925-072817-2e2ef84`) was extracted on an **off-pin** klt/klayout build
   whose per-net series resistances differ from the pinned build's by up to
   2.30×. The second (the set this report cited before the 2026-11-23 rebuild —
@@ -1180,7 +1187,7 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20260925-214740-81f594b.md` | 2 | Superseded extracted `tt`/27 °C noise cross-check. All 64 trials decided negative. |
 | `sim/comparator-decision/records/20260926-102605-b64004b.md` | 2 | Superseded extracted `ff`/125 °C noise cross-check. Decision σ was 0.2175 mV. |
 | `sim/comparator-decision/records/20261122-123625-a22c816.md` | 2 | `noise-tran` `tt`/27 °C, post-layout — 64 pick-off seeds and 16 decision seeds per sign per overdrive |
-| `sim/comparator-decision/records/20261122-123628-a22c816.md` | 2 | `noise-tran` **`fs`/125 °C, post-layout** — corrected reissue; DR-006's closure condition on the current pins |
+| `sim/comparator-decision/records/20261122-123628-a22c816.md` | 2 | `noise-tran` **`fs`/125 °C, post-layout** — corrected reissue; DR-006's closure condition on the klt 0.8.0 extraction |
 | `sim/comparator-decision/records/20261122-123626-a22c816.md` | 2 | `noise-tran` **`ss`/−40 °C, post-layout** — corrected reissue (N=32/4); the schematic counterpart now sits above its CI |
 | `sim/comparator-decision/records/20261122-123627-a22c816.md` | 2 | `noise-tran` **`ff`/125 °C, post-layout** — corrected reissue; fell past its superseded record's CI |
 | `sim/comparator-decision/records/20261122-123629-a22c816.md` | 2 | `noise-tran` **`sf`/−40 °C, post-layout** — corrected reissue; no schematic-level counterpart exists |

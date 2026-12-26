@@ -30,9 +30,8 @@ What it emits, and why each piece is the shape it is:
   extracted DUT at the top of the ratified supply range. Its one card
   averages the delivered power over the window of retained periods
   `[t0 + settle*P, t0 + n*P)`, which is `power.py`'s mean period energy
-  per period; `--check` reads the committed report against the committed
-  `run.py power` records (`_check_power_report`), so an envelope that
-  graded a different circuit, window or corner set fails the gate.
+  per period. The freshness and signoff gates check the manifest's cited
+  report against the staged power body and the seven `run.py power` records.
 * **The offset calibration request** re-derives the pick-off gain the same
   way `run.py offset` does (the driver's own ideal-device vindiff sweep at
   the plain `tt` corner, zero-intercept least squares) through
@@ -115,6 +114,9 @@ import offset  # noqa: E402
 import power  # noqa: E402
 import regen  # noqa: E402
 from _gate_common import report_cases  # noqa: E402
+from _t1_power_evidence import (  # noqa: E402
+    POWER_BODY, POWER_RECORD_IDS, POWER_RECORDS_REL, ROW_POWER, check_power_citations,
+)
 
 # The bodies are schematic-level decks: pin `_shared`'s DUT-provenance switch
 # (the one `run.py --dut extracted` flips) so a body can never follow the
@@ -129,7 +131,6 @@ ROW_KICKBACK = "kickback"
 ROW_NOISE_AC = "noise_ir_ac"
 ROW_OFFSET = "offset_sigma"
 ROW_OFFSET_EXTRACTED = "offset_sigma_extracted"
-ROW_POWER = "power"
 
 #: DR-002/DR-005/DR-015 ratified *target* bounds (the stretch figures are
 #: not compliance requirements and are stated in klt-t1/README.md instead).
@@ -141,28 +142,11 @@ NOISE_MAX_MV = 1.0
 OFFSET_WINDOW_MV = 15.0
 OFFSET_TARGET_SIGMA = 3.0
 
-#: The item-5 power body and report (DR-015), and the `run.py power`
-#: records `--check` holds the report to: the relative agreement required
-#: of their average power is power.py's own convergence tolerance.
-POWER_BODY = "power-body-extracted.spice"
-POWER_RECORDS_REL = "sim/comparator-decision/records"
-# Extracted, 1.98 V references from DR-015's evidence table. Subsequent
-# experiments can use the same corner and supply with a different stimulus.
-POWER_RECORD_IDS = {
-    ("tt", 27): "20261226-051454-9ed3d26",
-    ("ss", -40): "20261226-051458-9ed3d26",
-    ("ff", 125): "20261226-051502-9ed3d26",
-    ("sf", -40): "20261226-051506-9ed3d26",
-    ("sf", 125): "20261226-051510-9ed3d26",
-    ("fs", -40): "20261226-051514-9ed3d26",
-    ("fs", 125): "20261226-051518-9ed3d26",
-}
 #: The power row's report generation. The layout changed under the klt 0.10.10
 #: pin (issue #594), so the row was re-measured and the klt 0.8.0-era
 #: report-power.json stays committed, uncited, at its old name (this
 #: directory's append-only convention for reports).
 POWER_REPORT = "report-power-klt-0.10.10.json"
-POWER_RECORD_REL_TOL = power.POWER_CONV_TOL
 
 #: Offset MC campaign shape -- the committed N=200 campaigns' own
 #: convention (DR-005): seed 1, sequential per-draw seeds, 27 C, at the two
@@ -749,75 +733,6 @@ def cmd_write(update: bool, calib_report: str | None,
     return 0
 
 
-def _power_record_uw(path: Path, corner: str, temp_c: float) -> float:
-    """Read the passing point from a single-point DR-015 campaign record."""
-    lines = path.read_text().splitlines()
-    if "- **Overall**: PASS (1/1 corners pass all self-checks)" not in lines:
-        raise ValueError("record self-checks did not pass")
-    table = [[cell.strip() for cell in line.strip("|").split("|")]
-             for line in lines if line.startswith("|")]
-    if len(table) != 3 or len(table[0]) != len(table[2]):
-        raise ValueError("expected one power measurement row")
-    row = dict(zip(table[0], table[2]))
-    if (row.get("Corner"), row.get("Temp"), row.get("Supply")) != (
-        corner, f"{temp_c:.1f}C", f"{power.POWER_VDD_MAX:g}V",
-    ):
-        raise ValueError("measurement row has the wrong corner, temperature or supply")
-    if row.get("Result") != "OK":
-        raise ValueError(f"point self-checks did not pass ({row.get('Result')})")
-    uw = float(row.get("P_avg (uW)", "nan"))
-    if not math.isfinite(uw) or uw <= 0:
-        raise ValueError("average power must be finite and positive")
-    return uw
-
-
-def _check_power_report(root: Path) -> list[str]:
-    """`report-power.json` must measure what the committed `run.py power`
-    records measured -- every graded corner, of the same extracted deck
-    over the same retained periods -- or its grade describes another run.
-    Returns the problems (empty == in agreement)."""
-    rel = ITEM5_REPORTS[ROW_POWER]
-    path = root / "sim/comparator-decision/klt-t1" / rel
-    if not path.is_file():
-        return [f"missing: {rel}"]
-    report = json.loads(path.read_text())
-    problems: list[str] = []
-    seen = {(c["process"], float(c["temperature_c"])) for c in report["corners"]}
-    if seen != set(_shared.GRADED_CORNERS):
-        problems.append(f"{rel} covers {sorted(seen)}, not the seven graded corners")
-    for corner in report["corners"]:
-        point = (corner["process"], float(corner["temperature_c"]))
-        where = f"{rel} {corner['corner_id']}"
-        value = next((m["value"] for m in corner["measurements"]
-                      if m["name"] == ROW_POWER), None)
-        if not isinstance(value, (int, float)) or not math.isfinite(value):
-            problems.append(f"{where}: no finite {ROW_POWER} value")
-            continue
-        record_id = POWER_RECORD_IDS.get(point)
-        record = root / POWER_RECORDS_REL / f"{record_id}.md"
-        if record_id is None or not record.is_file():
-            problems.append(f"{where}: no extracted power record at {point[0]}/{point[1]:.1f}C")
-            continue
-        try:
-            recorded = _power_record_uw(record, *point)
-        except ValueError as exc:
-            problems.append(f"{where}: record {record_id}: {exc}")
-            continue
-        if abs(value / recorded - 1) > POWER_RECORD_REL_TOL:
-            problems.append(
-                f"{where}: {value:g} uW disagrees with record {record.stem} ({recorded} uW)")
-    return problems
-
-
-def _power_check_files() -> list[str]:
-    """The repo-relative files `_check_power_report` reads: the report and
-    the records it is held to."""
-    return [
-        f"sim/comparator-decision/klt-t1/{ITEM5_REPORTS[ROW_POWER]}",
-        *(f"{POWER_RECORDS_REL}/{record_id}.md" for record_id in POWER_RECORD_IDS.values()),
-    ]
-
-
 def _check_extracted_offset_reports(t1_dir: Path) -> list[str]:
     """Bind each cited campaign's measured reports to the current staged body."""
     body = t1_dir / "bodies" / EXTRACTED_BODY
@@ -912,6 +827,8 @@ def _check_tree(root: Path) -> list[str]:
         if isinstance(entries, dict):
             entries = [entries]
         for entry in entries:
+            if item == "5" and ROW_POWER in entry.get("rows", []):
+                continue  # check_power_citations verifies the pin, measured body and records.
             rel = entry.get("file", "")
             pin = entry.get("content_hash")
             path = root / rel
@@ -966,7 +883,7 @@ def _check_tree(root: Path) -> list[str]:
                 problems.append(
                     f"citation pin mismatch: {rel} pinned {pin}, artifact reads {actual}"
                 )
-    problems += _check_power_report(root)
+    problems += check_power_citations(root, manifest)
     return problems
 
 
@@ -1074,7 +991,7 @@ def _selftest_files() -> list[str]:
         *(f"{t1}/{rel}" for rel in (*cited, "yield/samples-extracted-ff_mm.json",
                                     *EXTRACTED_OFFSET_REPORTS)
           if (KLT_T1_DIR / rel).is_file()),
-        *_power_check_files(),
+        *(f"{POWER_RECORDS_REL}/{record_id}.md" for record_id in POWER_RECORD_IDS.values()),
     ]
 
 
@@ -1122,12 +1039,12 @@ def run_selftest() -> int:
         # grade a run the records do not support.
         path = root / f"{t1}/{ITEM5_REPORTS['power']}"
         doc = json.loads(path.read_text())
-        doc["corners"][0]["measurements"][0]["value"] *= 1 + 2 * POWER_RECORD_REL_TOL
+        doc["corners"][0]["measurements"][0]["value"] *= 1 + 2 * power.POWER_CONV_TOL
         path.write_text(_dump_json(doc))
 
     def drop_power_records(root: Path) -> None:
-        for rel in _power_check_files()[1:]:
-            (root / rel).unlink()
+        for record_id in POWER_RECORD_IDS.values():
+            (root / POWER_RECORDS_REL / f"{record_id}.md").unlink()
 
     def plant_wrong_pin(root: Path) -> None:
         # Plant a citation of a real-shaped report with a wrong pin: the

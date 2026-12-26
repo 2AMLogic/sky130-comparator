@@ -16,9 +16,12 @@ window of retained periods and its transient stop are the driver's, and
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 import unittest.mock
@@ -30,6 +33,7 @@ _spec = importlib.util.spec_from_file_location(
     "t1_items56_envelope", REPO_ROOT / "scripts" / "t1-items56-envelope.py")
 env = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(env)
+from _t1_power_evidence import power_record_uw  # noqa: E402
 
 CALIB = "offset-calib-request.json"
 NOMINAL = ("offset-mc-tt_mm-request.json", "offset-mc-ss_mm-request.json")
@@ -208,27 +212,55 @@ class PowerRequestTests(unittest.TestCase):
         schematic = (env.FRAGMENT).read_text()
         self.assertNotIn(next(l for l in schematic.splitlines() if l.startswith("XM_")), body)
 
-    def test_committed_report_measures_what_the_records_measured(self):
-        self.assertEqual(env._check_power_report(env.REPO_ROOT), [])
-
     def _staged(self, mutate):
-        problems = None
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            for rel in env._power_check_files():
+            for rel in env._selftest_files():
                 dest = root / rel
                 dest.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(env.REPO_ROOT / rel, dest)
             mutate(root)
-            problems = env._check_power_report(root)
-        return problems
+            return env._check_tree(root)
+
+    def test_committed_report_measures_what_the_records_measured(self):
+        self.assertEqual(env._check_tree(env.REPO_ROOT), [])
+
+    def test_archived_power_report_with_its_own_pin_is_stale(self):
+        def cite_archive(root: Path):
+            manifest_path = root / "manifests/sky130-comparator.json"
+            manifest = json.loads(manifest_path.read_text())
+            entry = next(e for e in manifest["evidence"]["5"] if "power" in e["rows"])
+            archive = Path(entry["file"]).with_name("report-power.json")
+            shutil.copy2(REPO_ROOT / archive, root / archive)
+            report = json.loads((root / archive).read_text())
+            entry.update(file=str(archive), content_hash=report["provenance"]["input"]["content_hash"])
+            manifest_path.write_text(json.dumps(manifest))
+
+            # Even a tier report that graded item 5 met must not certify this citation.
+            tier_report = REPO_ROOT / "manifests/t1-signoff-report.json"
+            gate = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "scripts/check-t1-signoff.py"), "gate",
+                 "--repo-root", str(root), "--committed", str(tier_report),
+                 "--fresh-report", str(tier_report)], capture_output=True, text=True)
+            self.assertEqual(gate.returncode, 1, gate.stderr)
+            self.assertIn(f"stale power report: {archive}", gate.stdout)
+
+        problems = self._staged(cite_archive)
+        self.assertTrue(any("stale power report" in p and "report-power.json" in p
+                            for p in problems), problems)
 
     def test_report_check_bites_on_a_value_the_records_do_not_support(self):
         def inflate(root: Path):
-            path = root / f"sim/comparator-decision/klt-t1/{env.ITEM5_REPORTS['power']}"
+            manifest_path = root / "manifests/sky130-comparator.json"
+            manifest = json.loads(manifest_path.read_text())
+            entry = next(e for e in manifest["evidence"]["5"] if "power" in e["rows"])
+            path = root / entry["file"]
             doc = json.loads(path.read_text())
-            doc["corners"][0]["measurements"][0]["value"] *= 1 + 2 * env.POWER_RECORD_REL_TOL
-            path.write_text(json.dumps(doc))
+            doc["corners"][0]["measurements"][0]["value"] *= 1 + 2 * env.power.POWER_CONV_TOL
+            alternate = path.with_name("alternate-power.json")
+            alternate.write_text(json.dumps(doc))
+            entry["file"] = str(alternate.relative_to(root))
+            manifest_path.write_text(json.dumps(manifest))
         problems = self._staged(inflate)
         self.assertEqual(len(problems), 1, problems)
         self.assertRegex(problems[0], r"disagrees with record 2026\d{4}-\d{6}-[0-9a-f]+ \(")
@@ -243,14 +275,15 @@ class PowerRequestTests(unittest.TestCase):
             later = path.with_name(f"{later_stamp:%Y%m%d-%H%M%S}-{commit}.md")
             self.assertGreater(later.stem, record_id)
 
-            measured = env._power_record_uw(path, *point)
+            dut_hash = hashlib.sha256((root / "layout/comparator.pex.spice").read_bytes()).hexdigest()
+            measured = power_record_uw(path, *point, dut_hash)
             different = measured * 1.3
             text = path.read_text().replace(record_id, later.stem)
             text = text.replace(f"| {measured:g} |", f"| {different:g} |")
             later.write_text(text)
             self.assertGreater(
-                abs(env._power_record_uw(later, *point) / measured - 1),
-                env.POWER_RECORD_REL_TOL,
+                abs(power_record_uw(later, *point, dut_hash) / measured - 1),
+                env.power.POWER_CONV_TOL,
             )
             self.assertIn("evaluate duty 0.5", text)
             later.write_text(text.replace("evaluate duty 0.5", "evaluate duty 0.7"))
@@ -266,6 +299,26 @@ class PowerRequestTests(unittest.TestCase):
                 (problem,) = self._staged(fail_check)
                 self.assertIn("20261226-051458-9ed3d26", problem)
                 self.assertIn("self-check", problem)
+
+    def test_report_must_identify_the_measured_body_even_when_the_pin_matches(self):
+        def change_measured_body(root: Path):
+            path = root / "sim/comparator-decision/klt-t1" / env.POWER_REPORT
+            report = json.loads(path.read_text())
+            report["environment"]["netlist_sha256"] = "0" * 64
+            path.write_text(json.dumps(report))
+
+        (problem,) = self._staged(change_measured_body)
+        self.assertIn("stale power report", problem)
+
+    def test_record_on_a_different_extraction_cannot_support_the_power_report(self):
+        def change_dut(root: Path):
+            record_id = env.POWER_RECORD_IDS["ss", -40]
+            path = root / env.POWER_RECORDS_REL / f"{record_id}.md"
+            dut_hash = hashlib.sha256((root / "layout/comparator.pex.spice").read_bytes()).hexdigest()
+            path.write_text(path.read_text().replace(dut_hash, "0" * 64))
+
+        (problem,) = self._staged(change_dut)
+        self.assertIn("record measured a different DUT netlist", problem)
 
     def test_report_check_bites_on_a_missing_record_and_a_missing_corner(self):
         def drop_record(root: Path):
