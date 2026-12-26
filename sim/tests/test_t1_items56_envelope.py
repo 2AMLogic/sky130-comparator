@@ -34,6 +34,7 @@ _spec = importlib.util.spec_from_file_location(
 env = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(env)
 from _t1_power_evidence import power_record_uw  # noqa: E402
+from harness import evidence_store  # noqa: E402
 
 CALIB = "offset-calib-request.json"
 NOMINAL = ("offset-mc-tt_mm-request.json", "offset-mc-ss_mm-request.json")
@@ -453,6 +454,44 @@ class PowerRequestTests(unittest.TestCase):
 
     def test_committed_report_measures_what_the_records_measured(self):
         self.assertEqual(env._check_tree(env.REPO_ROOT), [])
+
+    def test_power_record_with_stored_evidence_passes_both_gates(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _stage_inputs(root)
+            rid = env.POWER_RECORD_IDS["tt", 27]
+            path = root / env.POWER_RECORDS_REL / f"{rid}.md"
+            manifest = evidence_store.manifest_path(root, "comparator-decision", rid)
+            entries = [
+                {"name": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                for name, data in (("power.log", b"log"), ("deck.spice", b"deck"))
+            ]
+            with path.open("a") as record:
+                record.write(evidence_store.summary_section(
+                    str(manifest.relative_to(root)), {"entries": entries}, []))
+            self.assertEqual(env._check_tree(root), [])
+            gate = _signoff_gate(root)
+            self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+
+    def test_power_record_requires_one_point_in_one_power_table(self):
+        rid = env.POWER_RECORD_IDS["tt", 27]
+        record = (REPO_ROOT / env.POWER_RECORDS_REL / f"{rid}.md").read_text()
+        dut_hash = hashlib.sha256((REPO_ROOT / "layout/comparator.pex.spice").read_bytes()).hexdigest()
+        table = next(block for block in record.split("\n\n") if block.startswith("| Corner |"))
+        _, divider, point = table.splitlines()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / f"{rid}.md"
+            for case, text in (("missing row", record.replace(point, "")),
+                               ("two rows", record.replace(point, point + "\n" + point)),
+                               ("two tables", record + "\n" + table)):
+                with self.subTest(case=case):
+                    path.write_text(text)
+                    with self.assertRaisesRegex(ValueError, "expected one power measurement row"):
+                        power_record_uw(path, "tt", 27, dut_hash)
+            # Without the divider, two data rows must not look like one point.
+            path.write_text(record.replace(divider, point))
+            with self.assertRaisesRegex(ValueError, "malformed power measurement table"):
+                power_record_uw(path, "tt", 27, dut_hash)
 
     def test_archived_power_report_with_its_own_pin_is_stale(self):
         def cite_archive(root: Path):

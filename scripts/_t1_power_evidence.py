@@ -2,7 +2,9 @@
 
 import hashlib
 import math
+import re
 import sys
+from itertools import groupby
 from pathlib import Path
 
 from _gate_common import analog_citations, load_json
@@ -27,6 +29,32 @@ POWER_RECORD_IDS = {
 }
 
 
+def _power_measurement_row(lines: list[str]) -> dict[str, str]:
+    """Select the single-point power table among the record's Markdown tables."""
+    required = {"Corner", "Temp", "Supply", "P_avg (uW)", "Result"}
+    points = []
+    for is_table, block in groupby(lines, key=lambda line: line.startswith("|")):
+        if not is_table:
+            continue
+        rows = ([cell.strip() for cell in line.strip("|").split("|")] for line in block)
+        header = next(rows)
+        if not required.issubset(header):
+            continue
+        body = list(rows)
+        if len(body) != 2:
+            raise ValueError("expected one power measurement row")
+        divider, values = body
+        columns = len(header)
+        if len(set(header)) != columns or len(divider) != columns or len(values) != columns:
+            raise ValueError("malformed power measurement table")
+        if not all(re.fullmatch(r":?-+:?", cell) for cell in divider):
+            raise ValueError("malformed power measurement table")
+        points.append(dict(zip(header, values)))
+    if len(points) != 1:
+        raise ValueError("expected one power measurement row")
+    return points[0]
+
+
 def power_record_uw(path: Path, corner: str, temp_c: float, dut_hash: str) -> float:
     """Read the passing point from a single-point DR-015 campaign record."""
     lines = path.read_text().splitlines()
@@ -34,11 +62,7 @@ def power_record_uw(path: Path, corner: str, temp_c: float, dut_hash: str) -> fl
         raise ValueError("record measured a different DUT netlist")
     if "- **Overall**: PASS (1/1 corners pass all self-checks)" not in lines:
         raise ValueError("record self-checks did not pass")
-    table = [[cell.strip() for cell in line.strip("|").split("|")]
-             for line in lines if line.startswith("|")]
-    if len(table) != 3 or len(table[0]) != len(table[2]):
-        raise ValueError("expected one power measurement row")
-    row = dict(zip(table[0], table[2]))
+    row = _power_measurement_row(lines)
     if (row.get("Corner"), row.get("Temp"), row.get("Supply")) != (
         corner, f"{temp_c:.1f}C", f"{power.POWER_VDD_MAX:g}V",
     ):
