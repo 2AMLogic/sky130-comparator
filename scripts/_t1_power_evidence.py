@@ -5,7 +5,7 @@ import math
 import sys
 from pathlib import Path
 
-from _gate_common import load_json
+from _gate_common import analog_citations, load_json
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "sim/comparator-decision"))
 import _shared  # noqa: E402
@@ -82,13 +82,8 @@ def _check_power_corners(root: Path, rel: str, report: dict, dut_hash: str) -> l
 
 def check_power_citations(root: Path, manifest: dict) -> list[str]:
     """Bind each graded power report to the staged body and the seven campaign records."""
-    # klt gives an analog-qualified citation precedence over the bare item.
-    evidence = manifest.get("evidence", {})
-    entries = evidence.get("5.analog", evidence.get("5", []))
-    if not isinstance(entries, list):
-        entries = [entries]
-    citations = [entry for entry in entries if isinstance(entry, dict)
-                 and ROW_POWER in (entry.get("rows") or [])]
+    citations = [entry for entry in analog_citations(manifest, "5")
+                 if ROW_POWER in (entry.get("rows") or [])]
     if not citations:
         spec_rows = manifest.get("spec_rows", {})
         rows = spec_rows.get("5.analog", spec_rows.get("5", []))

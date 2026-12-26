@@ -130,6 +130,70 @@ def _power_card(request_text: str) -> dict:
     return json.loads(request_text)["measurements"][0]
 
 
+def _stage_inputs(root: Path):
+    for rel in env._selftest_files():
+        dest = root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO_ROOT / rel, dest)
+
+
+def _signoff_gate(root: Path):
+    tier_report = REPO_ROOT / "manifests/t1-signoff-report.json"
+    return subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts/check-t1-signoff.py"), "gate",
+         "--repo-root", str(root), "--committed", str(tier_report),
+         "--fresh-report", str(tier_report)], capture_output=True, text=True)
+
+
+class OffsetCitationTests(unittest.TestCase):
+    def test_qualified_citations_take_precedence_in_both_gates(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _stage_inputs(root)
+            t1 = env.KLT_T1_DIR.relative_to(REPO_ROOT)
+            path = root / "manifests/sky130-comparator.json"
+            manifest = json.loads(path.read_text())
+            evidence = manifest["evidence"]
+            schematic = [entry for entry in evidence["6"] if "offset_sigma" in entry["rows"]]
+            extracted = []
+            for corner in env.EXTRACTED_MC_CORNERS:
+                leg = f"extracted-{corner}"
+                samples = root / t1 / env.ITEM6_SAMPLES[leg]
+                extracted.append({"file": str(t1 / env.ITEM6_REPORTS[leg]),
+                                  "content_hash": env.sha256_file(samples),
+                                  "rows": [env.ROW_OFFSET_EXTRACTED]})
+
+            # Re-pin the yields to their real samples, but give the eight
+            # measured legs an obsolete body. The sample pins alone still pass.
+            for name in env.EXTRACTED_OFFSET_REPORTS:
+                measured = root / t1 / name
+                doc = json.loads(measured.read_text())
+                doc["environment"]["netlist_sha256"] = "0" * 64
+                measured.write_text(json.dumps(doc))
+
+            manifest["spec_rows"]["6.analog"] = [
+                {"id": env.ROW_OFFSET}, {"id": env.ROW_OFFSET_EXTRACTED}]
+            evidence["6"] = schematic
+            evidence["6.analog"] = schematic + extracted
+            path.write_text(json.dumps(manifest))
+            gate = _signoff_gate(root)
+            self.assertEqual(gate.returncode, 1, gate.stdout + gate.stderr)
+            for result in ("\n".join(env._check_tree(root)), gate.stdout):
+                for name in env.EXTRACTED_OFFSET_REPORTS:
+                    self.assertIn(f"stale extracted offset report: {name} ", result)
+                for corner in env.EXTRACTED_MC_CORNERS:
+                    for source in ("nominal", "negative_control"):
+                        self.assertIn(f"stale {source} source for samples-extracted-{corner}", result)
+
+            # The same archive under the shadowed bare key is inert.
+            evidence["6"], evidence["6.analog"] = evidence["6.analog"], schematic
+            manifest["spec_rows"]["6.analog"] = [{"id": env.ROW_OFFSET}]
+            path.write_text(json.dumps(manifest))
+            self.assertEqual(env._check_tree(root), [])
+            gate = _signoff_gate(root)
+            self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+
+
 class PowerRequestTests(unittest.TestCase):
     """The item-5 power request (DR-015). One `klt sim` card over the
     extracted DUT integrates the way `run.py power` does -- the deck, the
@@ -215,10 +279,7 @@ class PowerRequestTests(unittest.TestCase):
     def _staged(self, mutate):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            for rel in env._selftest_files():
-                dest = root / rel
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(env.REPO_ROOT / rel, dest)
+            _stage_inputs(root)
             mutate(root)
             return env._check_tree(root)
 
@@ -237,11 +298,7 @@ class PowerRequestTests(unittest.TestCase):
             manifest_path.write_text(json.dumps(manifest))
 
             # Even a tier report that graded item 5 met must not certify this citation.
-            tier_report = REPO_ROOT / "manifests/t1-signoff-report.json"
-            gate = subprocess.run(
-                [sys.executable, str(REPO_ROOT / "scripts/check-t1-signoff.py"), "gate",
-                 "--repo-root", str(root), "--committed", str(tier_report),
-                 "--fresh-report", str(tier_report)], capture_output=True, text=True)
+            gate = _signoff_gate(root)
             self.assertEqual(gate.returncode, 1, gate.stderr)
             self.assertIn(f"stale power report: {archive}", gate.stdout)
 

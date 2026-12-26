@@ -52,6 +52,7 @@ from _gate_common import (  # noqa: E402
     reset,
     warn,
 )
+from _t1_offset_evidence import check_offset_citations  # noqa: E402
 from _t1_power_evidence import check_power_citations  # noqa: E402
 
 REPO_DEFAULTS = {
@@ -340,11 +341,11 @@ def run_gate(args: argparse.Namespace) -> int:
     committed = load_json(committed_path, "committed")
     validate_report(committed, "committed")
 
-    # klt verifies the cited input pin against the report. Also bind its
-    # measured netlist and corner values to this checkout and campaign.
-    power_problems = check_power_citations(repo, manifest)
-    if power_problems:
-        for problem in power_problems:
+    # klt checks citation pins. Verify the underlying power and offset
+    # measurements against this checkout as well.
+    problems = check_power_citations(repo, manifest) + check_offset_citations(repo, manifest)
+    if problems:
+        for problem in problems:
             fail(problem)
         return 1
     compare(manifest, committed, fresh)
