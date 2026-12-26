@@ -49,7 +49,7 @@ interpolated pick-off behind item 6's 64.052698 V/V gain; the item-5 power
 card's retained-period window), and the gap
 rationale under its `gaps/` directory. Item 6's **`offset_sigma_extracted`**
 row needs the new extracted body measured on the shared fleet
-([#594](https://github.com/2AMLogic/sky130-comparator/issues/594)).
+([#603](https://github.com/2AMLogic/sky130-comparator/issues/603)).
 The **`noise_ir_tran`** gap is waiting on
 [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762).
 The transient-noise MC has no `klt sim` expression and its per-draw values
@@ -245,7 +245,7 @@ re-draw representation, 16 drawn vs 18 extracted device cards), and
 caller-supplied adapter, not by `klt sim` testbenches. Offset sigma and
 `noise-tran` are **not** rows of this envelope (Monte Carlo / chunked
 campaigns that cannot fit one `--measure-timeout-s` invocation). Item 6
-has gaps for the current extraction's offset sigma (#594) and `noise_ir_tran`.
+has gaps for the current extraction's offset sigma (#603) and `noise_ir_tran`.
 
 **Item 11 ("Power delivery (structural)")** is cited as the compound entry
 `layout/erc-report.json` + `layout/lvs-report.json`. The ERC half is clean:
@@ -291,7 +291,7 @@ ratified supply range, one card averaging the delivered power over the
 retained periods, and `scripts/t1-items56-envelope.py --check` holds its
 figures to the committed `run.py power` records; with every row derived the
 item grades `met`. Item 6 grades `unmet`/`partial_coverage` while
-`offset_sigma_extracted` (#594) and `noise_ir_tran` (klayout-tools#7762)
+`offset_sigma_extracted` (#603) and `noise_ir_tran` (klayout-tools#7762)
 remain open.
 
 Item 7 renders `met` from the `pex`-kind envelope above (#187); item 6 is
@@ -349,56 +349,17 @@ opt-in `"kind": "generic"` envelope, whose pass predicate is literally
 [`sim/characterization-report.md`](../sim/characterization-report.md), checks
 that it covers five rows, or checks that anything in it is true.
 
-So the `met` row is a **claimant assertion**, and this file states its exact
-scope. It asserts two things:
+The item 8 verdict records the existence and freshness of the aggregated
+report. It lists the ratified bounds for all five rows, the schematic
+measurements and each post-layout result measured on the current extraction.
+Only power has post-layout measurements for klt 0.10.10. Its worst corner
+is 461.78 µW at ss/−40 °C against the 750 µW target. The report identifies
+the pending measurements for offset, noise, decision time, kickback and the
+reset screen. [Re-qualification tracker](https://github.com/2AMLogic/sky130-comparator/issues/603)
 
-1. **Aggregation** — one artifact exists that covers all five target-spec rows
-   (Offset sigma, Input-referred noise, Decision time vs. overdrive, Kickback,
-   Supply/power), each with its ratification status, its bounds, the measured
-   figure at every condition that has one — schematic and post-layout, across
-   the seven graded PVT corners with the schematic→post-layout ratio per row —
-   and the `sim/comparator-decision/records/*.md` record each figure rests on.
-2. **Currency** — that report and every artifact its "Evidence index" names are
-   byte-for-byte the ones the citation was generated against. This half is
-   mechanically enforced; see "How freshness is enforced" below.
-
-It asserts **nothing whatsoever about whether any bound is met**, and the rows
-below are live counter-examples that a reader must not smooth over:
-
-- **Input-referred noise.** The bound is RATIFIED, every measured figure clears
-  it, and for a while the row was still **not** compliant-as-read:
-  [DR-006](../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md)
-  moved its *compliance basis* from RATIFIED-and-clear to **RATIFIED, basis
-  OPEN**, because the post-layout worst corner (`fs`/125 °C, 0.9423 mV rms
-  against a ≤ 1.0 mV target, on a figure the methodology states is a **lower**
-  bound) leaves only 0.335 mV rms of quadrature headroom for the excluded
-  regeneration-phase term, where DR-002 ratified the row on an argument that
-  ~0.90 mV would be needed. **DR-006's closure condition has since run**
-  ([#83](https://github.com/2AMLogic/sky130-comparator/issues/83)): post-layout
-  `noise-tran` at `fs`/125 °C measures 0.2540 mV rms differential
-  regeneration-inclusive (3.94× under the target; 3.32× at its 95% CI's upper
-  bound), and **DR-006 Amendment 1 closes the target-bound basis**. What
-  remains recorded rather than closed: the ≤ 0.6 mV **stretch** figure is still
-  breached at four of seven corners on the AC basis, and five graded corners are
-  still unmeasured post-layout for `noise-tran`. The point for *this* document
-  is unchanged either way — a `met` item 8 never closed that basis, weakened
-  it, or implied it away; the measurement did.
-- **Supply / power.** Ratified by DR-015 at ≤ 750 µW average (stretch
-  ≤ 500 µW), and the design meets the target on both netlists — but the
-  stretch holds only on the extracted netlist, which clears it only because
-  the extractor's lumped wire resistance limits the latch current; the
-  schematic netlist breaches it at five of seven corners. A `met` item 8
-  says a report covers this row honestly, not that every figure of the row
-  is met or that its basis is settled.
-
-This is the same register as the item-4, item-7 and item-11 paragraphs above,
-reached from the other direction. There, real passing evidence is **not** cited
-because citing it would tell a fleet integrator something untrue. Here the
-citation *is* made, because the thing it asserts — "an aggregated, current
-characterization artifact exists" — is exactly what item 8 asks for and is
-exactly true. What must not happen is the two being conflated: a `met` item 8
-next to an open item 6 does not mean the characterization is signed off, it
-means the aggregation exists.
+The [archived klt 0.8.0 report](../sim/characterization-report-klt-0.8.0.md)
+retains the previous layout’s per-corner tables and comparisons. The active
+item 8 evidence index contains only the sources for the current report.
 
 ### How freshness is enforced
 
@@ -412,7 +373,10 @@ Item 8's manifest entry is **command-backed**, not file-backed:
 stdout. The script re-hashes the report and every artifact its Evidence index
 names against the pins committed in
 [`sim/characterization-envelope.json`](../sim/characterization-envelope.json),
-and emits `status: "pass"` only when everything matches — so an edited report,
+and compares each indexed extracted record’s measured DUT hash to the current
+netlist. Noise records hash a corner-specific deck, so the runner also records
+the source extraction and partition hashes. The command emits `status: "pass"`
+only when everything matches — so an edited report,
 a regenerated evidence record, a vanished record, or an index that has drifted
 out of step with the pins each render item 8 `unmet`/`check_failed` rather than
 grading a stale document. Regenerate with

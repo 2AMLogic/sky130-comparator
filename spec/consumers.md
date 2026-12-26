@@ -42,8 +42,10 @@ and its limitations. Evidence-stage vocabulary used throughout:
   the earlier campaign.
 - **Current layout** — klt 0.10.10 / KLayout 0.30.14, GDS `db54d1fa…`
   and extracted DUT `187f848a…`. The Rails row gives the power measured
-  on this extraction. Speed, offset, noise and kickback await new
-  measurements under [#594](https://github.com/2AMLogic/sky130-comparator/issues/594).
+  on this extraction. The new speed, offset, noise and kickback measurements
+  are pending. Use the [current report](../sim/characterization-report.md) for
+  this DUT and the [archived report](../sim/characterization-report-klt-0.8.0.md)
+  for the November comparisons. [Measurement tracker](https://github.com/2AMLogic/sky130-comparator/issues/603)
   The consumer registry and requirements retain their October snapshot.
 
 The machine-readable half of this record — what an integrator takes, as

@@ -231,12 +231,21 @@ class TestDutRecordSnapshot(unittest.TestCase):
             corner="ff",
             temp_c=125.0,
         )
-        with unittest.mock.patch.object(
-            cd_run.noise, "_noise_deck", return_value=deck
-        ) as generate:
-            record = cd_run.noise.write_noise_evidence(result)
-        generate.assert_called_once_with(self.info, result.corner, result.temp_c)
-        self.assert_record_snapshot(record, deck)
+        shared = cd_run._shared
+        for provenance in ("schematic", "extracted"):
+            with self.subTest(provenance=provenance), contextlib.ExitStack() as stack:
+                stack.enter_context(unittest.mock.patch.object(shared, "_DUT_PROVENANCE", provenance))
+                generate = stack.enter_context(
+                    unittest.mock.patch.object(cd_run.noise, "_noise_deck", return_value=deck)
+                )
+                record = cd_run.noise.write_noise_evidence(result)
+                generate.assert_called_once_with(self.info, result.corner, result.temp_c)
+                self.assert_record_snapshot(record, deck)
+        extracted = record.read_text().splitlines()
+        for source in (shared.PEX_FRAGMENT, shared.PEX_PREAMP_FRAGMENT):
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            self.assertIn(f"- Extraction input {source.name} sha256: `{digest}`",
+                          extracted)
 
 
 class TestNoiseDeckPreampSubModel(unittest.TestCase):

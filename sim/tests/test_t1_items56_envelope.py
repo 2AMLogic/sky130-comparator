@@ -230,6 +230,21 @@ class OffsetReplacementTests(unittest.TestCase):
         gate = _signoff_gate(self.root)
         self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
 
+    def test_characterization_cannot_repin_an_archived_yield(self):
+        report = self.root / "sim/characterization-report.md"
+        archived = (self.t1 / env.ITEM6_REPORTS["extracted-tt_mm"]).relative_to(self.root)
+        for source, expected in [(self.citations[0]["file"], 0), (archived, 1)]:
+            with self.subTest(source=source):
+                report.write_text(f"## Evidence index\n\n| `{source}` | 1 | offset |\n")
+                result = subprocess.run(
+                    [sys.executable, str(REPO_ROOT / "scripts/characterization-envelope.py"),
+                     "--repo-root", str(self.root), "--update"],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, expected, result.stderr)
+                if expected:
+                    self.assertIn("stale", result.stderr)
+
     def test_coverage_requires_both_distinct_measured_corners(self):
         schematic = self.manifest["evidence"]["6"]
         tt, ff = self.citations

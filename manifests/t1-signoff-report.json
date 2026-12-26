@@ -141,7 +141,7 @@
       "id": "offset_sigma_extracted",
       "item": 6,
       "state": "gap",
-      "gap": "2AMLogic/sky130-comparator#594: the archived calibration, Monte Carlo and control reports measure the klt 0.8.0 extracted body; the klt 0.10.10 body needs a fresh fleet campaign and derived yields",
+      "gap": "2AMLogic/sky130-comparator#603 tracks the two calibrations, six Monte Carlo legs and two derived yields on the klt 0.10.10 extraction. The archived reports measured the klt 0.8.0 body.",
       "limits": null,
       "unit": null,
       "worst": null,
@@ -660,7 +660,7 @@
         "declared_gaps": [
           {
             "id": "offset_sigma_extracted",
-            "gap": "2AMLogic/sky130-comparator#594: the archived calibration, Monte Carlo and control reports measure the klt 0.8.0 extracted body; the klt 0.10.10 body needs a fresh fleet campaign and derived yields"
+            "gap": "2AMLogic/sky130-comparator#603 tracks the two calibrations, six Monte Carlo legs and two derived yields on the klt 0.10.10 extraction. The archived reports measured the klt 0.8.0 body."
           },
           {
             "id": "noise_ir_tran",

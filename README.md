@@ -12,7 +12,7 @@ open-source xschem + ngspice flow.
 ratified (Supply / power by
 [DR-015](spec/decision-records/DR-015-supply-power-at-100mhz.md), 2026-12-13).
 Post-layout re-qualification for the klt 0.10.10 extraction is tracked in
-[#594](https://github.com/2AMLogic/sky130-comparator/issues/594). Characterization runs
+[#603](https://github.com/2AMLogic/sky130-comparator/issues/603). Characterization runs
 via the [`repo-script` batch route on the fleet's `sim`
 image](sim/comparator-decision/README.md#supported-execution-route-issue-127).
 See the [decision records](spec/decision-records/) (latest ratified:
@@ -137,8 +137,8 @@ klt/klayout builds — up to 2.30× apart on this block.
 [#361](https://github.com/2AMLogic/sky130-comparator/issues/361)).** Every
 post-layout figure named above was re-measured with the November campaign
 pins — open_pdks `f6eeac7`, ngspice-47, the 0.35 µm layout extracted under
-klt 0.8.0 / klayout 0.30.12 — and the Basis cells below link to the
-re-qualified figures. Schematic regeneration times at +50 mV, kickback peaks,
+klt 0.8.0 / klayout 0.30.12. The [archived campaign report](sim/characterization-report-klt-0.8.0.md)
+retains the measured figures. Schematic regeneration times at +50 mV, kickback peaks,
 AC noise estimates and reset currents matched at the reported precision. At
 `tt`/27 °C the mismatch-disabled schematic bisection midpoint moved from
 −0.0391 to +0.0391 mV, within the 0.1 mV tolerance.
@@ -147,7 +147,7 @@ corners at N=16. At N=200 it rose 6.1 % at `tt_mm` and 6.4 % at `ss_mm`.
 The PDK and ngspice changed together, so the cause of the shift is unresolved.
 Extracted kickback peaks fell 13–15 % across the seven graded corners.
 DR-012 compares the campaigns under the existing bounds, tolerances and
-status decisions. The report identifies the extraction used for each campaign.
+status decisions. The current report lists the measured power and the outstanding post-layout rows.
 [DR-012](spec/decision-records/DR-012-requalification.md) ·
 [Characterization report](sim/characterization-report.md)
 

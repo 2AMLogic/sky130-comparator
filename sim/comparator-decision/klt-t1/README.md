@@ -26,7 +26,7 @@ manifest citation moves with it.
 | `noise_ir_ac` | Input-referred noise, AC corner-spread basis (DR-002) | 5 | covered by `report-noise.json` |
 | `power` | Supply / power (DR-015) | 5 | covered by `report-power-klt-0.10.10.json` (extracted DUT at 1.98 V, the top of the ratified supply range) |
 | `offset_sigma` | Offset sigma, schematic-DUT MC (DR-002/DR-005) | 6 | covered by `yield/report-tt_mm.json` + `yield/report-ss_mm.json` |
-| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | gap until the new extracted body is measured ([#594](https://github.com/2AMLogic/sky130-comparator/issues/594)); [#412](https://github.com/2AMLogic/sky130-comparator/issues/412) measured the previous extraction |
+| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | gap until the new extracted body is measured ([#603](https://github.com/2AMLogic/sky130-comparator/issues/603)); [#412](https://github.com/2AMLogic/sky130-comparator/issues/412) measured the previous extraction |
 | `noise_ir_tran` | Input-referred noise, regeneration-inclusive basis (DR-006 Amdt 1) | 6 | **justified gap**: waiting on [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762) — see [`gaps/noise-tran.md`](gaps/noise-tran.md) |
 
 The Input-referred noise row is deliberately split across the two items the

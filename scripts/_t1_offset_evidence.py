@@ -252,8 +252,10 @@ def _check_yield_summary(result: dict, measurement: dict, limits: dict) -> list[
     return []
 
 
-def _check_yield(root: Path, t1_dir: Path, entry: dict, report: dict, body_hash: str) -> tuple[str, list[str]]:
-    rel = entry["file"]
+def check_offset_yield(root: Path, report: dict) -> tuple[str, list[str]]:
+    """Verify the yield against its samples and their measured extraction."""
+    t1_dir = root / "sim/comparator-decision/klt-t1"
+    body_hash = sha256_file(t1_dir / "bodies" / EXTRACTED_BODY).removeprefix("sha256:")
     result, = report["measurements"]
     origin, = result["source_corners"]
     corner = origin.split("/")[0]
@@ -264,8 +266,6 @@ def _check_yield(root: Path, t1_dir: Path, entry: dict, report: dict, body_hash:
 
     samples = _repo_path(root, root, report["samples"])
     problems = []
-    if entry.get("content_hash") != sha256_file(samples):
-        problems.append(f"citation pin mismatch: {rel} must pin its campaign samples")
     doc = load_json(samples, "offset samples")
     measurement, = doc["measurements"]
     if (measurement["source_corners"] != [origin] or measurement["name"] != "vos_ir_mv"
@@ -311,7 +311,6 @@ def _check_yield(root: Path, t1_dir: Path, entry: dict, report: dict, body_hash:
 
 def check_offset_citations(root: Path, manifest: dict) -> list[str]:
     """Follow the graded yield to its samples and their measured inputs."""
-    t1_dir = root / "sim/comparator-decision/klt-t1"
     problems = []
     measured_corners = set()
     for entry in analog_citations(manifest, "6"):
@@ -322,8 +321,9 @@ def check_offset_citations(root: Path, manifest: dict) -> list[str]:
                     and not any(m.get("spec_row") == ROW_OFFSET_EXTRACTED
                                 for m in report.get("measurements", []))):
                 continue
-            body_hash = sha256_file(t1_dir / "bodies" / EXTRACTED_BODY).removeprefix("sha256:")
-            corner, errors = _check_yield(root, t1_dir, entry, report, body_hash)
+            corner, errors = check_offset_yield(root, report)
+            if entry.get("content_hash") != sha256_file(_repo_path(root, root, report["samples"])):
+                errors.append(f"citation pin mismatch: {rel} must pin its campaign samples")
             problems.extend(errors)
             if not errors:
                 measured_corners.add(corner)
