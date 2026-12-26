@@ -22,6 +22,7 @@ import shutil
 import tempfile
 import unittest
 import unittest.mock
+from datetime import datetime, timedelta
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -234,11 +235,25 @@ class PowerRequestTests(unittest.TestCase):
 
     def test_later_record_at_another_duty_does_not_replace_campaign_evidence(self):
         def add_record(root: Path):
-            path = root / env.POWER_RECORDS_REL / "20261226-051458-9ed3d26.md"
-            later = path.with_name("20261215-071749-df5881a.md")
-            later.write_text(path.read_text().replace(path.stem, later.stem)
-                             .replace("evaluate duty 0.5", "evaluate duty 0.7")
-                             .replace("| 463.32 |", "| 600 |"))
+            point = ("ss", -40)
+            record_id = env.POWER_RECORD_IDS[point]
+            path = root / env.POWER_RECORDS_REL / f"{record_id}.md"
+            stamp, commit = record_id.rsplit("-", 1)
+            later_stamp = datetime.strptime(stamp, "%Y%m%d-%H%M%S") + timedelta(seconds=1)
+            later = path.with_name(f"{later_stamp:%Y%m%d-%H%M%S}-{commit}.md")
+            self.assertGreater(later.stem, record_id)
+
+            measured = env._power_record_uw(path, *point)
+            different = measured * 1.3
+            text = path.read_text().replace(record_id, later.stem)
+            text = text.replace(f"| {measured:g} |", f"| {different:g} |")
+            later.write_text(text)
+            self.assertGreater(
+                abs(env._power_record_uw(later, *point) / measured - 1),
+                env.POWER_RECORD_REL_TOL,
+            )
+            self.assertIn("evaluate duty 0.5", text)
+            later.write_text(text.replace("evaluate duty 0.5", "evaluate duty 0.7"))
         self.assertEqual(self._staged(add_record), [])
 
     def test_reference_requires_passing_record_and_point_self_checks(self):

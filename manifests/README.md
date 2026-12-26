@@ -20,7 +20,7 @@ move.
 
 **T1 is not awarded and no catalog tier is claimed. One row is open:
 item 6 "Statistical claims carry Monte Carlo evidence", `unmet` with
-`reason: partial_coverage` over a declared gap. Every other T1 item is
+`reason: partial_coverage` over declared gaps. Every other T1 item is
 `met`: item 1 "Design sources", item 2 "Layout", item 3 "DRC clean", item
 4 "LVS clean", item 5 "Full corner verification vs a ratified spec" (since
 DR-015; see below), item 7 "Post-layout verification" (cited from
@@ -47,11 +47,14 @@ convention difference
 (the item-5 decision-time measurement's 50 ps trigger convention; the
 interpolated pick-off behind item 6's 64.052698 V/V gain; the item-5 power
 card's retained-period window), and the gap
-rationale under its `gaps/` directory. The open gap: **`noise_ir_tran`** (item 6 — waiting on
-[klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762);
-the transient-noise MC has no `klt sim` expression and its per-draw values
+rationale under its `gaps/` directory. Item 6's **`offset_sigma_extracted`**
+row needs the new extracted body measured on the shared fleet
+([#594](https://github.com/2AMLogic/sky130-comparator/issues/594)).
+The **`noise_ir_tran`** gap is waiting on
+[klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762).
+The transient-noise MC has no `klt sim` expression and its per-draw values
 are not committed, so no `klt yield` report can be derived without inventing
-numbers).
+numbers.
 
 The count of record is the report's own `t1_met_count`/`t1_item_count`; this
 file states the per-item verdicts but deliberately does not restate the tally
@@ -242,7 +245,7 @@ re-draw representation, 16 drawn vs 18 extracted device cards), and
 caller-supplied adapter, not by `klt sim` testbenches. Offset sigma and
 `noise-tran` are **not** rows of this envelope (Monte Carlo / chunked
 campaigns that cannot fit one `--measure-timeout-s` invocation). Item 6
-covers extracted offset sigma (#412); `noise_ir_tran` remains a gap there.
+has gaps for the current extraction's offset sigma (#594) and `noise_ir_tran`.
 
 **Item 11 ("Power delivery (structural)")** is cited as the compound entry
 `layout/erc-report.json` + `layout/lvs-report.json`. The ERC half is clean:
@@ -272,7 +275,7 @@ the grader derives coverage from the envelope's own `spec_row`-tagged,
 say-so). The envelopes live in
 [`sim/comparator-decision/klt-t1/`](../sim/comparator-decision/klt-t1/README.md):
 `report-regen.json` / `report-kickback.json` / `report-noise.json` /
-`report-power.json` are
+`report-power-klt-0.10.10.json` are
 `klt sim` runs over the seven graded PVT corners with the ratified target
 bounds as graded limits, and `yield/report-{tt_mm,ss_mm}.json` are `klt
 yield` reports over a fresh N=200 offset Monte Carlo run as `klt sim`
@@ -282,15 +285,14 @@ campaigns' own convention — plus a 4×-sigma known-bad leg that grades
 old premise — "the `sim/` harness records evidence as append-only Markdown
 records, not `klt` JSON envelopes, so nothing gradeable can be cited" — is
 what #188 retired, by making the envelope-producing runs themselves klt-native.
-Item 5's `power` gap closed when DR-015 ratified the row. `report-power.json`
+Item 5's `power` gap closed when DR-015 ratified the row. `report-power-klt-0.10.10.json`
 is `run.py power`'s own deck over the extracted DUT at the top of the
 ratified supply range, one card averaging the delivered power over the
 retained periods, and `scripts/t1-items56-envelope.py --check` holds its
 figures to the committed `run.py power` records; with every row derived the
-item grades `met`. Item 6 stays `unmet`/`partial_coverage` because of its
-declared gap (`noise_ir_tran` →
-klayout-tools#7762): a gap blocks the tier by design, and it names
-the issue that would close it.
+item grades `met`. Item 6 grades `unmet`/`partial_coverage` while
+`offset_sigma_extracted` (#594) and `noise_ir_tran` (klayout-tools#7762)
+remain open.
 
 Item 7 renders `met` from the `pex`-kind envelope above (#187); item 6 is
 the open row. Item 8 is the one exception to the "no hand-assembled

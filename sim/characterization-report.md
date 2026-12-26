@@ -26,6 +26,11 @@ by how much, and past which stated tolerance — is recorded in
 campaign's 16 records (one batch job at `df5881aa`, issue #568), which
 graded the row for the first time.
 
+**Extracted power was re-qualified on 2026-12-26** for the klt 0.10.10
+layout (issue #594). The extracted results in §5 use that DUT. The other
+extracted measurements in this report use the previous 0.8.0 extraction
+and are historical pending re-qualification.
+
 **§1's resumable-runner subsection gained its second anchor 2026-12-22** from
 the `ff_mm`/27 °C N=200 post-layout campaign the operator authorized that day
 (issue #154), measured on the #127 route as two chunks with a stop and a
@@ -113,7 +118,7 @@ offset, noise, delay or kickback, and no controlled comparison bounds it. See
 | 2 | Input-referred noise | RATIFIED (DR-002); compliance basis re-opened (DR-006), **RE-CLOSED** (DR-006 Amendment 1, #83) | ≤ 1.0 mV rms diff | ≤ 0.6 mV rms diff | 0.1951 mV rms fixed-time transient pick-off (`fs`/125 °C) and 0.9372 mV rms scaled AC estimate at the same corner | **yes** for the modeled fixed-time pick-off (5.13×). The margin is 4.21× at the 95th bootstrap percentile for the injected sources. The model omits regenerative and reset PMOS noise | no (4 of 7 with the recorded √2 scaling, 3 of 7 using the unscaled AC logs) |
 | 3 | Decision time vs. overdrive | RATIFIED (DR-005) | ≤ 1.5 ns @ 50 mV | ≤ 0.8 ns @ 50 mV | 0.7575 ns (`fs`/125 °C) | **yes** (1.98×) | yes, but 1.06× |
 | 4 | Kickback | RATIFIED (DR-002 bound; DR-004 first compliant design) | ≤ 5 mV into 1 kΩ | ≤ 2 mV | 2.7204 mV (`sf`/−40 °C) | **yes** (1.84×) | no (breached at 5 of 7 — down from 6 of 7; `ff`/125 °C now clears at 1.9604 mV) |
-| 5 | Supply / power | RATIFIED (DR-015) | ≤ 750 µW avg | ≤ 500 µW avg | **463.32 µW** extracted (`ss`/−40 °C, 1.98 V); 671.64 µW schematic at the same point. 100 MHz, 50 % evaluate duty, +10 mV, 10 fF per output, 1.62–1.98 V. [§5](#5-supply--power) | **yes** (1.62× extracted; 1.12× schematic) | yes on the extracted netlist (1.08×); no on the schematic (breached at 5 of 7) |
+| 5 | Supply / power | RATIFIED (DR-015) | ≤ 750 µW avg | ≤ 500 µW avg | **461.78 µW** extracted (`ss`/−40 °C, 1.98 V); 671.64 µW schematic at the same point. 100 MHz, 50 % evaluate duty, +10 mV, 10 fF per output, 1.62–1.98 V. [§5](#5-supply--power) | **yes** (1.62× extracted; 1.12× schematic) | yes on the extracted netlist (1.08×); no on the schematic (breached at 5 of 7) |
 
 DR-006 Amendment 1 re-closed row 2 on the transient pick-off at `fs`/125 °C.
 The historical scaled AC estimate gives 1.07× margin there, and the unscaled
@@ -781,10 +786,13 @@ peaks fell 13–15 % across all seven corners. At `sf`/−40 °C the peak fell f
 
 ### Grading against DR-015 (issue #568)
 
-Sixteen records from one batch job (`sim/comparator-decision/power-batch.sh`)
-at repository commit `df5881aa`, on ngspice 47 and sky130A `f6eeac7dad08`:
-the seven graded corners at 1.98 V on both netlists, then the extracted
-netlist at `tt`/27 °C at 1.8 V and 1.62 V. Every point runs at DR-015's
+The schematic column uses the seven 1.98 V points from issue #568
+(`df5881aa`). The extracted column and the two lower supply points use
+the re-qualified runs at `9ed3d26c`. Both batches used
+`sim/comparator-decision/power-batch.sh`, ngspice 47 and sky130A
+`f6eeac7dad08`. The extracted DUT hash and record mapping are documented
+in [the T1 evidence provenance](comparator-decision/klt-t1/README.md#provenance).
+Every point runs at DR-015's
 conditions (10 ns period, 50 % evaluate duty, +10 mV about the nominal
 VCM = 0.9 V, 10 fF per output; first 3 of 8 periods excluded) and passes the
 sum and 1 % convergence self-checks. Energy per decision is the mean energy
@@ -792,47 +800,47 @@ per retained period; one decision is made per period.
 
 | Corner | Extracted E/decision (pJ) | Extracted P_avg (µW) | Schematic E/decision (pJ) | Schematic P_avg (µW) | Extracted / schematic | Extracted record | Schematic record |
 |---|---|---|---|---|---|---|---|---|
-| `tt`/27 °C | 4.1419 | 414.19 | 5.5066 | 550.66 | 0.752 | `sim/comparator-decision/records/20261214-071745-df5881a.md` | `sim/comparator-decision/records/20261214-071812-df5881a.md` |
-| `ss`/−40 °C | **4.6332** | **463.32** | **6.7164** | **671.64** | **0.690** | `sim/comparator-decision/records/20261214-071749-df5881a.md` | `sim/comparator-decision/records/20261214-071815-df5881a.md` |
-| `ff`/125 °C | 3.7284 | 372.84 | 4.6284 | 462.84 | 0.805 | `sim/comparator-decision/records/20261214-071753-df5881a.md` | `sim/comparator-decision/records/20261214-071819-df5881a.md` |
-| `sf`/−40 °C | 4.0046 | 400.46 | 5.1209 | 512.09 | 0.782 | `sim/comparator-decision/records/20261214-071757-df5881a.md` | `sim/comparator-decision/records/20261214-071822-df5881a.md` |
-| `sf`/125 °C | 3.8805 | 388.05 | 4.8723 | 487.23 | 0.796 | `sim/comparator-decision/records/20261214-071801-df5881a.md` | `sim/comparator-decision/records/20261214-071826-df5881a.md` |
-| `fs`/−40 °C | 4.522 | 452.20 | 6.5179 | 651.79 | 0.694 | `sim/comparator-decision/records/20261214-071804-df5881a.md` | `sim/comparator-decision/records/20261214-071829-df5881a.md` |
-| `fs`/125 °C | 3.9628 | 396.28 | 5.1113 | 511.13 | 0.775 | `sim/comparator-decision/records/20261214-071808-df5881a.md` | `sim/comparator-decision/records/20261214-071833-df5881a.md` |
+| `tt`/27 °C | 4.138 | 413.80 | 5.5066 | 550.66 | 0.751 | `sim/comparator-decision/records/20261226-051454-9ed3d26.md` | `sim/comparator-decision/records/20261214-071812-df5881a.md` |
+| `ss`/−40 °C | **4.6178** | **461.78** | **6.7164** | **671.64** | **0.688** | `sim/comparator-decision/records/20261226-051458-9ed3d26.md` | `sim/comparator-decision/records/20261214-071815-df5881a.md` |
+| `ff`/125 °C | 3.7285 | 372.85 | 4.6284 | 462.84 | 0.806 | `sim/comparator-decision/records/20261226-051502-9ed3d26.md` | `sim/comparator-decision/records/20261214-071819-df5881a.md` |
+| `sf`/−40 °C | 4.014 | 401.40 | 5.1209 | 512.09 | 0.784 | `sim/comparator-decision/records/20261226-051506-9ed3d26.md` | `sim/comparator-decision/records/20261214-071822-df5881a.md` |
+| `sf`/125 °C | 3.8787 | 387.87 | 4.8723 | 487.23 | 0.796 | `sim/comparator-decision/records/20261226-051510-9ed3d26.md` | `sim/comparator-decision/records/20261214-071826-df5881a.md` |
+| `fs`/−40 °C | 4.5083 | 450.83 | 6.5179 | 651.79 | 0.692 | `sim/comparator-decision/records/20261226-051514-9ed3d26.md` | `sim/comparator-decision/records/20261214-071829-df5881a.md` |
+| `fs`/125 °C | 3.9552 | 395.52 | 5.1113 | 511.13 | 0.774 | `sim/comparator-decision/records/20261226-051518-9ed3d26.md` | `sim/comparator-decision/records/20261214-071833-df5881a.md` |
 
 Supply range, extracted netlist at `tt`/27 °C. Power rises with supply, so
 the 1.98 V points above bound the range.
 
 | Supply | E/decision (pJ) | reset (pJ) | evaluate (pJ) | P_avg (µW) | Record |
 |---|---|---|---|---|---|
-| 1.62 V | 2.0492 | 0.68751 | 1.3617 | 204.92 | `sim/comparator-decision/records/20261214-071840-df5881a.md` |
-| 1.8 V | 2.9712 | 0.9009 | 2.0703 | 297.12 | `sim/comparator-decision/records/20261214-071836-df5881a.md` |
-| 1.98 V | 4.1419 | 1.1508 | 2.9911 | 414.19 | `sim/comparator-decision/records/20261214-071745-df5881a.md` |
+| 1.62 V | 2.0568 | 0.67886 | 1.3779 | 205.68 | `sim/comparator-decision/records/20261226-051550-9ed3d26.md` |
+| 1.8 V | 2.9755 | 0.8853 | 2.0902 | 297.55 | `sim/comparator-decision/records/20261226-051547-9ed3d26.md` |
+| 1.98 V | 4.138 | 1.1249 | 3.0131 | 413.80 | `sim/comparator-decision/records/20261226-051454-9ed3d26.md` |
 
 Reading, against the two DR-015 figures:
 
 - **Target (≤ 750 µW): met** on both netlists at every graded corner, at
-  1.98 V where power peaks. Worst case `ss`/−40 °C: 463.32 µW extracted
+  1.98 V where power peaks. Worst case `ss`/−40 °C: 461.78 µW extracted
   (1.62× margin) and 671.64 µW schematic (1.12×).
 - **Stretch (≤ 500 µW): met on the extracted netlist only.** All seven
-  extracted corners clear it (worst 463.32 µW, 1.08×). The schematic
+  extracted corners clear it (worst 461.78 µW, 1.08×). The schematic
   netlist breaches it at five of seven, by up to 34 % (`ss`/−40 °C
   671.64 µW); only `ff`/125 °C (462.84 µW) and `sf`/125 °C (487.23 µW)
   clear it.
 - **The gap between the netlists is modelled wire resistance.** `klt
   extract` lumps each net's series resistance per device terminal, and that
   resistance limits the latch current, mostly on signal nets. DR-015's
-  sensitivity runs show it: with all interconnect series resistance removed
-  the extracted worst case rises from 463 to 663 µW, within 2 % of the
+  sensitivity runs removed all interconnect series resistance from the
+  earlier extraction. Its worst case rose from 463 to 663 µW, within 2 % of the
   schematic 672 µW, while removing the supply nets' resistance alone moves
   it only to 473 µW. The extracted figure is therefore only as good as that
   model. No distributed-resistance extraction has been run; if one is run
   and the extracted power rises, this row is graded again
   ([DR-015](../spec/decision-records/DR-015-supply-power-at-100mhz.md) Consequences).
 - **The T1 item-5 envelope measures the same thing.** One `klt sim` batch job
-  over the same seven extracted corners, `sim/comparator-decision/klt-t1/report-power.json`,
+  over the same seven extracted corners, `sim/comparator-decision/klt-t1/report-power-klt-0.10.10.json`,
   grades a single average-delivered-power card against the 750 µW target:
-  worst case 463.35 µW at `ss`/−40 °C, and every corner within 0.05 % of the
+  worst case 461.816 µW at `ss`/−40 °C, and every corner within 0.05 % of the
   records above (`sim/comparator-decision/klt-t1/README.md`).
 - **Outside the bound.** The latch keeps drawing current for as long as the
   clock is high, so a higher evaluate duty raises power: at 70 % the
@@ -906,10 +914,10 @@ Reading:
 ### Verdict
 
 - **The row is ratified and the design meets its target at every graded
-  corner on both netlists**: worst case 463.32 µW extracted and 671.64 µW
+  corner on both netlists**: worst case 461.78 µW extracted and 671.64 µW
   schematic (`ss`/−40 °C, 1.98 V) against ≤ 750 µW, at 100 MHz, 50 %
   evaluate duty, +10 mV and 10 fF per output.
-- **The stretch holds on the extracted netlist only** (463.32 µW against
+- **The stretch holds on the extracted netlist only** (461.78 µW against
   ≤ 500 µW). The schematic netlist breaches it at five of seven corners.
   The extracted figure is lower because the modelled wire resistance limits
   the latch current; if a distributed-resistance extraction raises it, the
@@ -1221,13 +1229,13 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261124-014632-353e129.md` | 5 | `power` `tt`/27 °C at 1.62 V, schematic — 2.4767 pJ per decision (batch route, issue #134) |
 | `sim/comparator-decision/records/20261124-014653-353e129.md` | 5 | `power` `tt`/27 °C at 1.98 V, schematic — 5.5066 pJ per decision (batch route, issue #134) |
 | `spec/dr-004-support/evaluate_idd_probe.spice` | 5 | the reset/evaluate supply-current probe deck behind DR-004's ~95 µW static figure |
-| `sim/comparator-decision/records/20261214-071745-df5881a.md` | 5 | `power` `tt`/27 °C at 1.98 V, post-layout — 414.19 µW |
-| `sim/comparator-decision/records/20261214-071749-df5881a.md` | 5 | `power` `ss`/−40 °C at 1.98 V, post-layout — 463.32 µW, the worst case DR-015 grades |
-| `sim/comparator-decision/records/20261214-071753-df5881a.md` | 5 | `power` `ff`/125 °C at 1.98 V, post-layout — 372.84 µW |
-| `sim/comparator-decision/records/20261214-071757-df5881a.md` | 5 | `power` `sf`/−40 °C at 1.98 V, post-layout — 400.46 µW |
-| `sim/comparator-decision/records/20261214-071801-df5881a.md` | 5 | `power` `sf`/125 °C at 1.98 V, post-layout — 388.05 µW |
-| `sim/comparator-decision/records/20261214-071804-df5881a.md` | 5 | `power` `fs`/−40 °C at 1.98 V, post-layout — 452.20 µW |
-| `sim/comparator-decision/records/20261214-071808-df5881a.md` | 5 | `power` `fs`/125 °C at 1.98 V, post-layout — 396.28 µW |
+| `sim/comparator-decision/records/20261226-051454-9ed3d26.md` | 5 | `power` `tt`/27 °C at 1.98 V, post-layout — 413.80 µW |
+| `sim/comparator-decision/records/20261226-051458-9ed3d26.md` | 5 | `power` `ss`/−40 °C at 1.98 V, post-layout — 461.78 µW, the worst case DR-015 grades |
+| `sim/comparator-decision/records/20261226-051502-9ed3d26.md` | 5 | `power` `ff`/125 °C at 1.98 V, post-layout — 372.85 µW |
+| `sim/comparator-decision/records/20261226-051506-9ed3d26.md` | 5 | `power` `sf`/−40 °C at 1.98 V, post-layout — 401.40 µW |
+| `sim/comparator-decision/records/20261226-051510-9ed3d26.md` | 5 | `power` `sf`/125 °C at 1.98 V, post-layout — 387.87 µW |
+| `sim/comparator-decision/records/20261226-051514-9ed3d26.md` | 5 | `power` `fs`/−40 °C at 1.98 V, post-layout — 450.83 µW |
+| `sim/comparator-decision/records/20261226-051518-9ed3d26.md` | 5 | `power` `fs`/125 °C at 1.98 V, post-layout — 395.52 µW |
 | `sim/comparator-decision/records/20261214-071812-df5881a.md` | 5 | `power` `tt`/27 °C at 1.98 V, schematic — 550.66 µW (the same point as `20261124-014653-353e129`, reproduced) |
 | `sim/comparator-decision/records/20261214-071815-df5881a.md` | 5 | `power` `ss`/−40 °C at 1.98 V, schematic — 671.64 µW, the worst case on either netlist |
 | `sim/comparator-decision/records/20261214-071819-df5881a.md` | 5 | `power` `ff`/125 °C at 1.98 V, schematic — 462.84 µW |
@@ -1235,8 +1243,8 @@ mentions and are not covered by this check.
 | `sim/comparator-decision/records/20261214-071826-df5881a.md` | 5 | `power` `sf`/125 °C at 1.98 V, schematic — 487.23 µW |
 | `sim/comparator-decision/records/20261214-071829-df5881a.md` | 5 | `power` `fs`/−40 °C at 1.98 V, schematic — 651.79 µW |
 | `sim/comparator-decision/records/20261214-071833-df5881a.md` | 5 | `power` `fs`/125 °C at 1.98 V, schematic — 511.13 µW |
-| `sim/comparator-decision/records/20261214-071836-df5881a.md` | 5 | `power` `tt`/27 °C at 1.8 V, post-layout — 297.12 µW |
-| `sim/comparator-decision/records/20261214-071840-df5881a.md` | 5 | `power` `tt`/27 °C at 1.62 V, post-layout — 204.92 µW |
+| `sim/comparator-decision/records/20261226-051547-9ed3d26.md` | 5 | `power` `tt`/27 °C at 1.8 V, post-layout — 297.55 µW |
+| `sim/comparator-decision/records/20261226-051550-9ed3d26.md` | 5 | `power` `tt`/27 °C at 1.62 V, post-layout — 205.68 µW |
 | `spec/decision-records/DR-015-supply-power-at-100mhz.md` | 5 | ratifies the Supply / power row: target ≤ 750 µW, stretch ≤ 500 µW, at the conditions §5 grades |
 | `spec/decision-records/DR-002-target-spec-ratification.md` | 1–5 | the ratification disposition every row's Status cell reports |
 | `spec/decision-records/DR-004-comparator-preamp-supersession.md` | 1–5 | the topology used in this comparator’s current measurements |

@@ -179,11 +179,17 @@ EXTRACTED_MC_CORNERS = ["tt_mm", "ff_mm"]
 EXTRACTED_CALIB_TIMEOUT_S = 900
 EXTRACTED_MC_TIMEOUT_S = 120
 EXTRACTED_BODY = "offset-pickoff-extracted-body.spice"
+EXTRACTED_CALIB_REPORT = "report-offset-extracted-calib.json"
 # Divisor in the archived ff_mm nominal and 4x-control measurement cards.
 # Those fleet reports are immutable. Recover their output mV before applying
 # the interpolated ff calibration in --yield-step.
 FF_ARCHIVED_GAIN = 32.367273
 FF_CALIB_REPORT = "report-offset-extracted-calib-ff.json"
+EXTRACTED_OFFSET_REPORTS = (
+    EXTRACTED_CALIB_REPORT, FF_CALIB_REPORT,
+    *(f"report-offset-extracted-{leg}-{corner}.json"
+      for corner in EXTRACTED_MC_CORNERS for leg in ("mc", "ctl", "det")),
+)
 #: Known-bad leg: 4x nominal per-instance mismatch sigma, independently
 #: seeded. 4x is the smallest round scale that degrades the +/-15 mV window
 #: far enough for N=200 to separate the control's Clopper-Pearson interval
@@ -696,7 +702,7 @@ def _generated_files(gain_v_per_v: float | None, fragment: Path = FRAGMENT,
     for name, gain, source, fit in (
         ("offset-gain.json", gain_v_per_v, "report-offset-calib.json",
          "zero-intercept least squares of pkdiff_mv over vindiff_mv"),
-        ("offset-extracted-gain.json", extracted_gain, "report-offset-extracted-calib.json",
+        ("offset-extracted-gain.json", extracted_gain, EXTRACTED_CALIB_REPORT,
          "least-squares slope (free intercept) of pkdiff_mv over vindiff_mv"),
     ):
         if gain is not None:
@@ -719,7 +725,7 @@ def cmd_write(update: bool, calib_report: str | None,
         print("note: no gain recorded yet; Monte Carlo requests deferred "
               "(run the calibration leg, then --write --calib-report)")
     extracted_gain = _recorded_gain(KLT_T1_DIR, "offset-extracted-gain.json")
-    source = KLT_T1_DIR / "report-offset-extracted-calib.json"
+    source = KLT_T1_DIR / EXTRACTED_CALIB_REPORT
     if extracted_calib_report:
         source = Path(extracted_calib_report)
     if extracted_calib_report or source.is_file():
@@ -812,6 +818,46 @@ def _power_check_files() -> list[str]:
     ]
 
 
+def _check_extracted_offset_reports(t1_dir: Path) -> list[str]:
+    """Bind each cited campaign's measured reports to the current staged body."""
+    body = t1_dir / "bodies" / EXTRACTED_BODY
+    if not body.is_file():
+        return [f"missing: bodies/{EXTRACTED_BODY}"]
+    expected = _sha256_file(body).removeprefix("sha256:")
+    problems = []
+    for name in EXTRACTED_OFFSET_REPORTS:
+        report = t1_dir / name
+        if not report.is_file():
+            problems.append(f"missing: {name}")
+            continue
+        try:
+            environment = json.loads(report.read_text()).get("environment", {})
+            measured = environment.get("netlist_sha256")
+        except (json.JSONDecodeError, AttributeError) as error:
+            problems.append(f"invalid {name}: {error}")
+            continue
+        if measured != expected:
+            problems.append(
+                f"stale extracted offset report: {name} measured {measured!r}, "
+                f"bodies/{EXTRACTED_BODY} hashes to {expected}"
+            )
+    return problems
+
+
+def _check_extracted_sample_sources(root: Path, t1_dir: Path, path: Path, corner: str) -> list[str]:
+    """Bind the cited yield samples to the same nominal and control reports."""
+    derivation = json.loads(path.read_text()).get("derivation", {})
+    problems = []
+    for key, leg in (("nominal", "mc"), ("negative_control", "ctl")):
+        report = t1_dir / f"report-offset-extracted-{leg}-{corner}.json"
+        source = derivation.get(key, {})
+        if (not report.is_file()
+                or source.get("path") != str(report.relative_to(root))
+                or source.get("content_hash") != _sha256_file(report)):
+            problems.append(f"stale {key} source for {path.name}: expected {report.name}")
+    return problems
+
+
 def _check_tree(root: Path) -> list[str]:
     """The --check core, over a tree root: regenerate everything and compare.
     Returns a list of problems (empty == clean)."""
@@ -826,16 +872,15 @@ def _check_tree(root: Path) -> list[str]:
         citations = [citations]
     extracted_gain = _recorded_gain(t1_dir, "offset-extracted-gain.json")
     if any(ROW_OFFSET_EXTRACTED in entry.get("rows", []) for entry in citations):
+        problems += _check_extracted_offset_reports(t1_dir)
         # Refit the source sweep independently of the optional --write inputs.
         # Losing both the gain and all its derived files must fail closed.
-        source = t1_dir / "report-offset-extracted-calib.json"
+        source = t1_dir / EXTRACTED_CALIB_REPORT
         if source.is_file():
             try:
                 extracted_gain = _fit_slope_from_calib_report(json.loads(source.read_text()))
             except (ValueError, KeyError, SystemExit) as error:
                 problems.append(f"invalid {source.name}: {error}")
-        else:
-            problems.append(f"missing: {source.name}")
     files = _generated_files(
         _recorded_gain(t1_dir), fragment, extracted_gain, pex_fragment)
     for rel, text in sorted(files.items()):
@@ -858,6 +903,10 @@ def _check_tree(root: Path) -> list[str]:
             problems.append(f"stale fragment anchor: bodies/{name}")
     # Report/pin agreement: every manifest item-5/6 citation's
     # content_hash must match the pinned artifact as it reads today.
+    extracted_yields = {
+        t1_dir / ITEM6_REPORTS[f"extracted-{corner}"]: corner
+        for corner in EXTRACTED_MC_CORNERS
+    }
     for item in ("5", "6"):
         entries = evidence.get(item, [])
         if isinstance(entries, dict):
@@ -877,12 +926,20 @@ def _check_tree(root: Path) -> list[str]:
             # recorded input hash.
             doc = json.loads(path.read_text())
             samples = doc.get("samples") if isinstance(doc, dict) else None
+            if item == "6" and ROW_OFFSET_EXTRACTED in entry.get("rows", []):
+                corner = extracted_yields.get(path)
+                if corner is None:
+                    problems.append(f"unexpected extracted offset yield citation: {rel}")
+                else:
+                    expected = t1_dir / ITEM6_SAMPLES[f"extracted-{corner}"]
+                    if samples != str(expected.relative_to(root)):
+                        problems.append(f"{rel} must cite the campaign samples for {corner}")
+                    elif expected.is_file():
+                        problems += _check_extracted_sample_sources(root, t1_dir, expected, corner)
             if path == t1_dir / "yield/report-extracted-ff_mm.json":
                 problems.append("uncalibrated ff_mm yield citation (archived tt gain)")
             if path == t1_dir / ITEM6_REPORTS["extracted-ff_mm"]:
                 corrected = t1_dir / ITEM6_SAMPLES["extracted-ff_mm"]
-                if samples != str(corrected.relative_to(root)):
-                    problems.append("ff_mm yield report must cite the corner-calibrated samples")
                 calibration = t1_dir / FF_CALIB_REPORT
                 control = t1_dir / "report-offset-extracted-det-ff_mm.json"
                 original = t1_dir / "yield/samples-extracted-ff_mm.json"
@@ -1015,8 +1072,7 @@ def _selftest_files() -> list[str]:
             _recorded_gain(KLT_T1_DIR),
             extracted_gain=_recorded_gain(KLT_T1_DIR, "offset-extracted-gain.json"))),
         *(f"{t1}/{rel}" for rel in (*cited, "yield/samples-extracted-ff_mm.json",
-                                    "report-offset-extracted-calib.json",
-                                    FF_CALIB_REPORT, "report-offset-extracted-det-ff_mm.json")
+                                    *EXTRACTED_OFFSET_REPORTS)
           if (KLT_T1_DIR / rel).is_file()),
         *_power_check_files(),
     ]
@@ -1090,15 +1146,53 @@ def run_selftest() -> int:
         f"offset-extracted-{leg}-{corner}-request.json"
         for corner in EXTRACTED_MC_CORNERS for leg in ("mc", "ctl", "det"))
 
+    def cite_extracted_campaign(root: Path) -> None:
+        leg = "extracted-tt_mm"
+        cite(root, "6", {"file": f"{t1}/{ITEM6_REPORTS[leg]}",
+                         "rows": [ROW_OFFSET_EXTRACTED],
+                         "content_hash": _sha256_file(root / t1 / ITEM6_SAMPLES[leg])})
+
     def remove_extracted_files(root: Path) -> None:
+        cite_extracted_campaign(root)
         for name in extracted_files:
             (root / t1 / name).unlink()
 
     def remove_calibration_report(root: Path) -> None:
         remove_extracted_files(root)
-        (root / t1 / "report-offset-extracted-calib.json").unlink()
+        (root / t1 / EXTRACTED_CALIB_REPORT).unlink()
+
+    def set_extracted_report_hashes(root: Path, body_hash: str) -> None:
+        for name in EXTRACTED_OFFSET_REPORTS:
+            path = root / t1 / name
+            report = json.loads(path.read_text())
+            report["environment"]["netlist_sha256"] = body_hash
+            path.write_text(_dump_json(report))
+
+    def stale_extracted_reports(root: Path) -> None:
+        cite_extracted_campaign(root)
+        set_extracted_report_hashes(root, "0" * 64)
+
+    def current_extracted_reports(root: Path) -> None:
+        body_hash = _sha256_file(root / t1 / "bodies" / EXTRACTED_BODY).removeprefix("sha256:")
+        set_extracted_report_hashes(root, body_hash)
+        path = root / t1 / ITEM6_SAMPLES["extracted-tt_mm"]
+        samples = json.loads(path.read_text())
+        for key in ("nominal", "negative_control"):
+            source = samples["derivation"][key]
+            source["content_hash"] = _sha256_file(root / source["path"])
+        path.write_text(_dump_json(samples))
+        cite_extracted_campaign(root)
 
     cases = [("untouched tree checks clean", check() == [])]
+    cases.append(("cited extracted offset evidence verifies with matching hashes",
+                  check(current_extracted_reports) == []))
+    stale = check(stale_extracted_reports)
+    cases.append(("every cited extracted offset leg rejects an old body hash",
+                  all(any(f"stale extracted offset report: {name} " in p for p in stale)
+                      for name in EXTRACTED_OFFSET_REPORTS)))
+    cases.append(("cited samples reject superseded nominal and control report bytes",
+                  all(any(f"stale {source} source for samples-extracted-tt_mm.json" in p
+                          for p in stale) for source in ("nominal", "negative_control"))))
     missing = check(remove_extracted_files)
     cases.append(("a cited campaign requires the gain and every MC/control request",
                   all(f"missing: {name}" in missing for name in extracted_files)))

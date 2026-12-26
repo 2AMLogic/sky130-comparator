@@ -56,27 +56,29 @@ what makes a single-root regeneration pass.
 
 One measured exception to the byte-compare (issues #319, #177): unlike `klt
 gen` and `klt drc`, `klt gen-compose` resolves the PDK from a path-free
-request (`{"variant": "sky130A"}`), so two fields in `compose-report.json`'s
-`provenance.pdk` record *how the invoking host located the install* rather
-than which PDK or design ran:
+request (`{"variant": "sky130A"}`). Three fields in `compose-report.json`'s
+`provenance.pdk` describe the host's installation.
+
 - `provenance.pdk.source` is `"PDK_ROOT environment variable"` when
   `$PDK_ROOT` points at `~/.ciel` (as `.github/workflows/t1-signoff.yml` sets
   it) vs `"search root: ~/.ciel"` on a bare `python3 layout/gen_comparator.py`
-  run with `$PDK_ROOT` unset;
+  run with `$PDK_ROOT` unset.
 - `provenance.pdk.ambiguous_sources` is stamped on a multi-root workstation
   (e.g. when a legacy volare store sits beside `~/.ciel`) and **omitted
-  entirely** on a single-root runner (never `[]`).
+  entirely** on a single-root runner.
+- `provenance.pdk.install` contains the optional installation receipt,
+  including the sync timestamp, or is `null` when Ciel has no receipt for
+  the same PDK revision (issue #594).
 
 `--check` therefore compares `compose-report.json` through a canonical form
-(`compose_canonical_bytes`) with exactly those two keys (`source` and
-`ambiguous_sources`) stripped by name from both sides, while the PDK identity
+(`compose_canonical_bytes`) with `source`, `ambiguous_sources` and `install`
+stripped from both sides. The PDK identity
 and revision (`pdk.version`, `provenance.pdk.name`, `provenance.pdk.version`)
 and the tool pins (`klt_version`, `klayout_version`, with an explicit off-pin
 diagnostic via `compose_pin_error`, mirroring `extract_pex.py`'s
-`_assert_pinned`) stay strictly compared. Everything else in the file still
-bites: any drift beyond those two keys fails CI naming the file. The committed
-copy keeps the keys its generating host emitted, so either environment can
-regenerate and commit without flip-flopping the gate.
+`_assert_pinned`) stay strictly compared. CI names the file when any
+compared field drifts. The committed copy keeps the keys its generating
+host emitted.
 
 **Toolchain pin.** `klt` (klayout-tools) **0.10.10** on the **klayout
 0.30.14** engine (the engine klt 0.10.10 build-tests against; the LVS, ERC and

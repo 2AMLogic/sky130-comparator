@@ -26,7 +26,7 @@ manifest citation moves with it.
 | `noise_ir_ac` | Input-referred noise, AC corner-spread basis (DR-002) | 5 | covered by `report-noise.json` |
 | `power` | Supply / power (DR-015) | 5 | covered by `report-power-klt-0.10.10.json` (extracted DUT at 1.98 V, the top of the ratified supply range) |
 | `offset_sigma` | Offset sigma, schematic-DUT MC (DR-002/DR-005) | 6 | covered by `yield/report-tt_mm.json` + `yield/report-ss_mm.json` |
-| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | `yield/report-extracted-tt_mm.json` + `yield/report-extracted-ff_mm-calibrated.json` ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
+| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | gap until the new extracted body is measured ([#594](https://github.com/2AMLogic/sky130-comparator/issues/594)); [#412](https://github.com/2AMLogic/sky130-comparator/issues/412) measured the previous extraction |
 | `noise_ir_tran` | Input-referred noise, regeneration-inclusive basis (DR-006 Amdt 1) | 6 | **justified gap**: waiting on [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762) — see [`gaps/noise-tran.md`](gaps/noise-tran.md) |
 
 The Input-referred noise row is deliberately split across the two items the
@@ -188,8 +188,35 @@ are the conversion's input and are not cited.
 The item-5 power report was re-run on 2026-12-26 for the klt 0.10.10 pin
 (issue #594; receipt `out-power-klt-0.10.10/batch-receipt.json`), and the
 seven extracted `run.py power` records it is held to were minted the same
-day by `power-batch.sh` on the repo-script route. The extracted item-6 legs
-were **not** re-run: their reports still measure the klt 0.8.0 extraction.
+day by `power-batch.sh` on the repo-script route. The report supersedes
+`report-power.json` for the active power citation. The following records
+measure DUT SHA-256
+`187f848aafdd42b4e8a16a1bb1ad21fbd9aef9c6e79d6dcf6d2e265e5b0acb74`
+and supersede the earlier records for current characterization. Both sets
+of records are preserved in the [append-only archive](../records/).
+
+| Point | Previous record ID | Current record ID |
+| --- | --- | --- |
+| tt/27 °C, 1.98 V | `20261214-071745-df5881a` | `20261226-051454-9ed3d26` |
+| ss/−40 °C, 1.98 V | `20261214-071749-df5881a` | `20261226-051458-9ed3d26` |
+| ff/125 °C, 1.98 V | `20261214-071753-df5881a` | `20261226-051502-9ed3d26` |
+| sf/−40 °C, 1.98 V | `20261214-071757-df5881a` | `20261226-051506-9ed3d26` |
+| sf/125 °C, 1.98 V | `20261214-071801-df5881a` | `20261226-051510-9ed3d26` |
+| fs/−40 °C, 1.98 V | `20261214-071804-df5881a` | `20261226-051514-9ed3d26` |
+| fs/125 °C, 1.98 V | `20261214-071808-df5881a` | `20261226-051518-9ed3d26` |
+| tt/27 °C, 1.8 V | `20261214-071836-df5881a` | `20261226-051547-9ed3d26` |
+| tt/27 °C, 1.62 V | `20261214-071840-df5881a` | `20261226-051550-9ed3d26` |
+
+The extracted item-6 reports still measure the klt 0.8.0 extraction. Their
+batch netlist hash is `f5746891c1175dad03232289597e10f362199f57d963839321d9bbc9cc59e2f1`.
+The active measurement body hashes to
+`234da0190cf4b29acd25e9471817743c25520e2afbfd943cc562a5fe801e7e33`.
+The previous reports and derived samples remain in the archive. Before
+restoring their citations, rerun the two calibrations, two nominal Monte
+Carlo legs, two 4× controls and two mismatch-off controls on the shared
+fleet and regenerate both samples and yields. `--check` requires the
+current body hash in each measured report and binds the extracted samples
+to the nominal and 4× reports.
 
 The extracted-DUT legs ran on 2026-12-14 with klt 0.10.0 on client and runner
 (`runner_compatibility: match`); the power report on 2026-12-16 with klt

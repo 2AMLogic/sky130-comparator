@@ -140,36 +140,14 @@
     {
       "id": "offset_sigma_extracted",
       "item": 6,
-      "state": "graded",
-      "gap": null,
-      "limits": {
-        "min": -15.0,
-        "max": 15.0,
-        "target_sigma": 3.0
-      },
-      "unit": "mV",
+      "state": "gap",
+      "gap": "2AMLogic/sky130-comparator#594: the archived calibration, Monte Carlo and control reports measure the klt 0.8.0 extracted body; the klt 0.10.10 body needs a fresh fleet campaign and derived yields",
+      "limits": null,
+      "unit": null,
       "worst": null,
-      "verdict": "pass",
-      "yield": {
-        "method": "clopper-pearson",
-        "estimate": 1.0,
-        "confidence": 0.95,
-        "confidence_interval": {
-          "low": 0.9817246596448637,
-          "high": 1.0
-        },
-        "n": 200
-      },
-      "sources": [
-        {
-          "file": "sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json",
-          "measurement": "vos_ir_mv"
-        },
-        {
-          "file": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json",
-          "measurement": "vos_ir_mv"
-        }
-      ]
+      "verdict": null,
+      "yield": null,
+      "sources": []
     },
     {
       "id": "noise_ir_tran",
@@ -674,42 +652,6 @@
             "undetected_negative_controls": [],
             "not_applicable_negative_controls": []
           }
-        },
-        {
-          "citation": "sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json",
-          "rows": [
-            "offset_sigma_extracted"
-          ],
-          "status": "met",
-          "reason": null,
-          "content_hash": "sha256:f5a632207a810899e5b22bb147e22dbd52e7bff7c403552ad83fb1471819ce06",
-          "input_verified": true,
-          "yield_campaign": {
-            "sample_size": "sufficient",
-            "undersized_measurements": [],
-            "negative_control": "detected",
-            "measurements_without_negative_control": [],
-            "undetected_negative_controls": [],
-            "not_applicable_negative_controls": []
-          }
-        },
-        {
-          "citation": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json",
-          "rows": [
-            "offset_sigma_extracted"
-          ],
-          "status": "met",
-          "reason": null,
-          "content_hash": "sha256:99d2d5e1bb9e04fbfe4d6c0cb1fdc94e8aa33088c4f84d60b8811b52935e0d47",
-          "input_verified": true,
-          "yield_campaign": {
-            "sample_size": "sufficient",
-            "undersized_measurements": [],
-            "negative_control": "detected",
-            "measurements_without_negative_control": [],
-            "undetected_negative_controls": [],
-            "not_applicable_negative_controls": []
-          }
         }
       ],
       "detail": {
@@ -717,14 +659,17 @@
         "uncovered_rows": [],
         "declared_gaps": [
           {
+            "id": "offset_sigma_extracted",
+            "gap": "2AMLogic/sky130-comparator#594: the archived calibration, Monte Carlo and control reports measure the klt 0.8.0 extracted body; the klt 0.10.10 body needs a fresh fleet campaign and derived yields"
+          },
+          {
             "id": "noise_ir_tran",
             "gap": "waiting on 2AMLogic/klayout-tools#7762: the regeneration-inclusive transient-noise Monte Carlo has no klt sim expression and its per-draw values are not committed (records carry summary statistics only), so no klt yield report can be derived without inventing numbers -- rationale pinned at sim/comparator-decision/klt-t1/gaps/noise-tran.md"
           }
         ],
         "unratified_rows": [],
         "row_sources": {
-          "offset_sigma": "derived",
-          "offset_sigma_extracted": "derived"
+          "offset_sigma": "derived"
         }
       }
     },

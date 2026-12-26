@@ -21,7 +21,8 @@
         "id": "offset_sigma"
       },
       {
-        "id": "offset_sigma_extracted"
+        "id": "offset_sigma_extracted",
+        "gap": "2AMLogic/sky130-comparator#594: the archived calibration, Monte Carlo and control reports measure the klt 0.8.0 extracted body; the klt 0.10.10 body needs a fresh fleet campaign and derived yields"
       },
       {
         "id": "noise_ir_tran",
@@ -90,20 +91,6 @@
           "offset_sigma"
         ],
         "content_hash": "sha256:4e11b9f5112bf14804d56a386b67e6805c97b64608d73dd7761ae7e39cace750"
-      },
-      {
-        "file": "sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json",
-        "rows": [
-          "offset_sigma_extracted"
-        ],
-        "content_hash": "sha256:f5a632207a810899e5b22bb147e22dbd52e7bff7c403552ad83fb1471819ce06"
-      },
-      {
-        "file": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json",
-        "rows": [
-          "offset_sigma_extracted"
-        ],
-        "content_hash": "sha256:99d2d5e1bb9e04fbfe4d6c0cb1fdc94e8aa33088c4f84d60b8811b52935e0d47"
       }
     ],
     "7": {
