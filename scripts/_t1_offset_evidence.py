@@ -45,6 +45,17 @@ ITEM6_REPORTS["extracted-ff_mm"] = "yield/report-extracted-ff_mm-calibrated.json
 ITEM6_SAMPLES["extracted-ff_mm"] = "yield/samples-extracted-ff_mm-calibrated.json"
 
 
+def offset_yield_spec(row: str) -> dict:
+    """DR-002/DR-005 offset grading parameters shared by generation and verification."""
+    return {
+        "confidence": 0.95,
+        "target_ci_halfwidth": 0.01,
+        "measurements": {
+            "vos_ir_mv": {"min": -15.0, "max": 15.0, "target_sigma": 3.0, "spec_row": row},
+        },
+    }
+
+
 def sample_provenance(corners: list[str]) -> dict:
     return {
         "seed": MC_SEED,
@@ -205,7 +216,26 @@ def _read_sources(paths: dict, derivation: dict, samples: Path, body_hash: str) 
     return reports, problems
 
 
-def _check_yield_summary(result: dict, measurement: dict) -> list[str]:
+def _verified_yield_limits(root: Path, t1_dir: Path, report: dict, result: dict) -> dict:
+    """Check the cited spec, effective settings and applied sigma target."""
+    spec_path = t1_dir / "yield/spec-limits-extracted.json"
+    spec = load_json(spec_path, "extracted offset specification")
+    if spec != offset_yield_spec(ROW_OFFSET_EXTRACTED):
+        raise ValueError(f"{spec_path.name} disagrees with the ratified offset limits")
+    path = _repo_path(root, root, report["limits"])
+    if path != spec_path and load_json(path, "cited offset limits") != spec:
+        raise ValueError(f"{report['limits']} disagrees with the ratified offset limits")
+    measurement = spec["measurements"]["vos_ir_mv"]
+    limits = {key: measurement[key] for key in ("min", "max", "target_sigma")}
+    if (result["limits"] != limits or result["sigma_target"]["k"] != limits["target_sigma"]
+            or report["confidence"] != spec["confidence"]
+            or report["target_ci_halfwidth"] != spec["target_ci_halfwidth"]
+            or result["sample_size"]["target_ci_halfwidth"] != spec["target_ci_halfwidth"]):
+        raise ValueError("yield grading disagrees with the ratified offset limits")
+    return limits
+
+
+def _check_yield_summary(result: dict, measurement: dict, limits: dict) -> list[str]:
     """A freshly pinned sample file must still support the numbers in the yield."""
     nominal = measurement["samples"]
     dist = result["distribution"]
@@ -213,7 +243,6 @@ def _check_yield_summary(result: dict, measurement: dict) -> list[str]:
                        ("min", min(nominal)), ("max", max(nominal))):
         if not math.isclose(dist[key], value, rel_tol=1e-12, abs_tol=1e-12):
             return [f"stale yield distribution: {key} disagrees with nominal draws"]
-    limits = result["limits"]
     for role, values, summary in (("nominal", nominal, result),
                                   ("negative control", measurement["negative_control"]["samples"],
                                    result["negative_control"])):
@@ -223,13 +252,14 @@ def _check_yield_summary(result: dict, measurement: dict) -> list[str]:
     return []
 
 
-def _check_yield(root: Path, t1_dir: Path, entry: dict, report: dict, body_hash: str) -> list[str]:
+def _check_yield(root: Path, t1_dir: Path, entry: dict, report: dict, body_hash: str) -> tuple[str, list[str]]:
     rel = entry["file"]
     result, = report["measurements"]
     origin, = result["source_corners"]
     corner = origin.split("/")[0]
     if (corner not in EXTRACTED_MC_CORNERS or origin != f"{corner}/novdd/{MC_TEMP_C}C"
-            or result["spec_row"] != ROW_OFFSET_EXTRACTED or result["name"] != "vos_ir_mv"):
+            or result["spec_row"] != ROW_OFFSET_EXTRACTED or result["name"] != "vos_ir_mv"
+            or result["unit"] != "mV"):
         raise ValueError(f"unexpected extracted offset measurement at {origin}")
 
     samples = _repo_path(root, root, report["samples"])
@@ -252,7 +282,7 @@ def _check_yield(root: Path, t1_dir: Path, entry: dict, report: dict, body_hash:
     reports, source_errors = _read_sources(paths, derivation, samples, body_hash)
     problems.extend(source_errors)
     if problems:
-        return problems
+        return corner, problems
     referral = None
     if len(set(_draws(reports["mismatch_off"], corner, 0))) != 1:
         problems.append(f"{paths['mismatch_off'].name}: mismatch-off draws have nonzero spread")
@@ -274,14 +304,16 @@ def _check_yield(root: Path, t1_dir: Path, entry: dict, report: dict, body_hash:
         if population["samples"] != expected:
             problems.append(f"drifted: {corner} {role} samples disagree with the measured draws")
     if not problems:
-        problems.extend(_check_yield_summary(result, measurement))
-    return problems
+        limits = _verified_yield_limits(root, t1_dir, report, result)
+        problems.extend(_check_yield_summary(result, measurement, limits))
+    return corner, problems
 
 
 def check_offset_citations(root: Path, manifest: dict) -> list[str]:
     """Follow the graded yield to its samples and their measured inputs."""
     t1_dir = root / "sim/comparator-decision/klt-t1"
     problems = []
+    measured_corners = set()
     for entry in analog_citations(manifest, "6"):
         rel = entry.get("file")
         try:
@@ -291,7 +323,20 @@ def check_offset_citations(root: Path, manifest: dict) -> list[str]:
                                 for m in report.get("measurements", []))):
                 continue
             body_hash = sha256_file(t1_dir / "bodies" / EXTRACTED_BODY).removeprefix("sha256:")
-            problems.extend(_check_yield(root, t1_dir, entry, report, body_hash))
+            corner, errors = _check_yield(root, t1_dir, entry, report, body_hash)
+            problems.extend(errors)
+            if not errors:
+                measured_corners.add(corner)
         except (AttributeError, KeyError, OSError, TypeError, ValueError, SystemExit) as error:
             problems.append(f"invalid extracted offset citation {rel}: {error}")
+    try:
+        spec_rows = manifest.get("spec_rows") or {}
+        rows = spec_rows.get("6.analog", spec_rows.get("6", []))
+        required = any(row.get("id") == ROW_OFFSET_EXTRACTED and not row.get("gap") for row in rows)
+    except (AttributeError, TypeError):
+        return problems + ["invalid item-6 spec_rows declaration"]
+    if required or measured_corners:
+        missing = [corner for corner in EXTRACTED_MC_CORNERS if corner not in measured_corners]
+        if missing:
+            problems.append(f"missing extracted offset corner(s): {', '.join(missing)}")
     return problems

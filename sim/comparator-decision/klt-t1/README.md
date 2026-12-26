@@ -216,9 +216,11 @@ The active measurement body hashes to
 The previous reports and derived samples remain in the archive. Before
 restoring their citations, rerun the two calibrations, two nominal Monte
 Carlo legs, two 4× controls and two mismatch-off controls on the shared
-fleet and regenerate both samples and yields. `--check` requires the
-current body hash in each measured report and binds the extracted samples
-to the nominal and 4× reports.
+fleet and regenerate both samples and yields. The envelope and signoff
+gates require valid yields from both `tt_mm` and `ff_mm` to credit this
+row. Each yield must trace to the current body and its corner's calibration,
+nominal, 4× and mismatch-off runs. Its grading limits must match
+`yield/spec-limits-extracted.json` (±15 mV, 3σ).
 
 The extracted-DUT legs ran on 2026-12-14 with klt 0.10.0 on client and runner
 (`runner_compatibility: match`); the power report on 2026-12-16 with klt

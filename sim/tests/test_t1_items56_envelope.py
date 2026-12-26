@@ -172,6 +172,12 @@ class OffsetReplacementTests(unittest.TestCase):
                                        str(self.campaign / env.EXTRACTED_CALIB_REPORT)]), 0)
             self.citations = [self.make_yield(corner) for corner in env.EXTRACTED_MC_CORNERS]
         self.manifest["evidence"]["6.analog"] = self.manifest["evidence"]["6"] + self.citations
+        # Restore the extracted row for the successor campaign. The bare
+        # declaration still contains the archive's gap.
+        self.manifest["spec_rows"]["6.analog"] = [
+            {"id": env.ROW_OFFSET_EXTRACTED} if row["id"] == env.ROW_OFFSET_EXTRACTED else row
+            for row in self.manifest["spec_rows"]["6"]
+        ]
         self.manifest_path.write_text(json.dumps(self.manifest))
         self.ff_samples = self.campaign / env.ITEM6_SAMPLES["extracted-ff_mm"]
 
@@ -222,6 +228,60 @@ class OffsetReplacementTests(unittest.TestCase):
         self.assertEqual(env._check_tree(self.root), [])
         gate = _signoff_gate(self.root)
         self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+
+    def test_coverage_requires_both_distinct_measured_corners(self):
+        schematic = self.manifest["evidence"]["6"]
+        tt, ff = self.citations
+        for entries, missing in (([tt], "ff_mm"), ([ff], "tt_mm"),
+                                 ([tt, dict(tt)], "ff_mm"), ([], "tt_mm, ff_mm")):
+            with self.subTest(entries=[entry["file"] for entry in entries]):
+                self.manifest["evidence"]["6.analog"] = schematic + entries
+                self.manifest_path.write_text(json.dumps(self.manifest))
+                self.assert_rejected(f"missing extracted offset corner(s): {missing}")
+
+    def test_yield_must_use_the_ratified_limit_settings(self):
+        path = self.root / self.citations[-1]["file"]
+        original = path.read_text()
+        for field, value in (("target_sigma", 1.0), ("min", -30.0), ("max", 30.0)):
+            with self.subTest(field=field):
+                report = json.loads(original)
+                measurement, = report["measurements"]
+                measurement["limits"][field] = value
+                if field == "target_sigma":
+                    measurement["sigma_target"]["k"] = value
+                path.write_text(json.dumps(report))
+                self.assert_rejected("ratified offset limits")
+
+        # A correct limits header alone cannot vouch for the applied target.
+        report = json.loads(original)
+        report["measurements"][0]["sigma_target"]["k"] = 1.0
+        path.write_text(json.dumps(report))
+        self.assert_rejected("ratified offset limits")
+
+    def test_cited_limits_file_and_confidence_override_are_checked(self):
+        path = self.root / self.citations[-1]["file"]
+        report = json.loads(path.read_text())
+        canonical = self.root / report["limits"]
+        original_spec = canonical.read_text()
+        spec = json.loads(original_spec)
+        cited_spec = self.campaign / "limits.json"
+        report["limits"] = str(cited_spec.relative_to(self.root))
+        path.write_text(json.dumps(report))
+        cited_spec.write_text(json.dumps(spec))
+        self.assertEqual(env._check_tree(self.root), [])
+
+        spec["measurements"]["vos_ir_mv"]["target_sigma"] = 1.0
+        cited_spec.write_text(json.dumps(spec))
+        self.assert_rejected("ratified offset limits")
+
+        canonical.write_text(cited_spec.read_text())
+        cited_spec.write_text(original_spec)
+        self.assert_rejected("ratified offset limits")
+
+        canonical.write_text(original_spec)
+        report["confidence"] = 0.50
+        path.write_text(json.dumps(report))
+        self.assert_rejected("ratified offset limits")
 
     def test_repinned_archived_samples_or_calibration_are_stale(self):
         archive = json.loads((self.t1 / env.ITEM6_SAMPLES["extracted-ff_mm"]).read_text())

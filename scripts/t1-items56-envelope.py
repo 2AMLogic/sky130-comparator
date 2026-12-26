@@ -117,7 +117,7 @@ from _t1_offset_evidence import (  # noqa: E402
     FF_ARCHIVED_GAIN, FF_CALIB_REPORT, ITEM6_REPORTS, ITEM6_SAMPLES, MC_CORNERS, MC_TEMP_C,
     CONTROL_DESCRIPTION, MC_N, MC_SEED, MC_CONTROL_SEED, MC_CONTROL_SCALE,
     ROW_OFFSET_EXTRACTED, calib_points, calibrate_ff_samples, check_offset_citations,
-    fit_slope_from_calib_report, sample_provenance, supporting_reports,
+    fit_slope_from_calib_report, offset_yield_spec, sample_provenance, supporting_reports,
 )
 from _t1_power_evidence import (  # noqa: E402
     POWER_BODY, POWER_RECORD_IDS, POWER_RECORDS_REL, ROW_POWER, check_power_citations,
@@ -143,8 +143,6 @@ ROW_OFFSET = "offset_sigma"
 T_DEC_MAX_S = 1.5e-9
 KICKBACK_MAX_MV = 5.0
 NOISE_MAX_MV = 1.0
-OFFSET_WINDOW_MV = 15.0
-OFFSET_TARGET_SIGMA = 3.0
 
 #: The power row's report generation. The layout changed under the klt 0.10.10
 #: pin (issue #594), so the row was re-measured and the klt 0.8.0-era
@@ -554,27 +552,12 @@ def _emit_requests(gain_v_per_v: float | None,
     return requests
 
 
-def _yield_limits(row: str) -> str:
-    return _dump_json({
-        "confidence": 0.95,
-        "target_ci_halfwidth": 0.01,
-        "measurements": {
-            "vos_ir_mv": {
-                "min": -OFFSET_WINDOW_MV,
-                "max": OFFSET_WINDOW_MV,
-                "target_sigma": OFFSET_TARGET_SIGMA,
-                "spec_row": row,
-            }
-        },
-    })
-
-
 def _emit_yield_inputs() -> dict[str, str]:
     # One limits file per DUT: the bound is the same ratified one, the row
     # each report covers is not.
     return {
-        "yield/spec-limits.json": _yield_limits(ROW_OFFSET),
-        "yield/spec-limits-extracted.json": _yield_limits(ROW_OFFSET_EXTRACTED),
+        "yield/spec-limits.json": _dump_json(offset_yield_spec(ROW_OFFSET)),
+        "yield/spec-limits-extracted.json": _dump_json(offset_yield_spec(ROW_OFFSET_EXTRACTED)),
     }
 
 
