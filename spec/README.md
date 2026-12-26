@@ -83,15 +83,27 @@ differential** (N=32 pick-off seeds, [5th–95th bootstrap percentiles](../sim/c
 bound. Again **no bound changes**: what moves is the same *disposition*
 DR-006 moved, back the other way, because the evidence that record
 pre-committed to now exists. The Input-referred noise row's target-bound
-compliance no longer rests on a lower bound plus a headroom argument. Two
+compliance no longer rests on a lower bound plus a headroom argument (**since
+superseded**: see the DR-013 update below, which re-opens it). Two
 things stay open and are recorded as such: the ≤ 0.6 mV **stretch** figure
-remains breached at four of seven corners on the AC basis (the transient
+was recorded as
+breached at four of seven corners on the AC basis (three of seven once the
+extra √2 is removed, DR-013) (the transient
 basis clears it but has 2 of 7 corners, and per `CLAUDE.md` a different
 method's number does not erase a recorded breach), and five graded corners
 remain unmeasured post-layout for that sub-command. This is the mirror of the
 case above: a record whose ratification *reasoning* was checked, found stale,
 and then re-established by the measurement it demanded — which is why an
 amendment was the right instrument rather than a new record.
+
+**Update (issue #503,
+[DR-013](decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md),
+2026-12-25, status **proposed** until the key reviews complete).** The operator
+ruled Option B ([#509](https://github.com/2AMLogic/sky130-comparator/issues/509)):
+the whole-comparator target basis is re-opened, superseding for the current
+claim the Amendment 1 closure above, and the AC stretch failure (three of seven
+corners, all at 125 °C) is carried. **No bound changes.** The pick-off interval
+printed above as percentile endpoints is a central 90 % bootstrap interval.
 
 **Update (issue #66,
 [DR-007](decision-records/DR-007-systematic-decision-offset-row.md),

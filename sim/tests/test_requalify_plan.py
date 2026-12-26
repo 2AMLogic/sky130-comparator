@@ -88,12 +88,14 @@ class TestRequalifyPlanCheck(unittest.TestCase):
         self.assertEqual(problems, [])
         self.assertEqual(len(terminals), len(self.committed["entries"]))
         # The discharge map's values are the current-pin records the report
-        # must cite: the 36 extracted entries end at the a22c816 reissues,
-        # the 28 schematic ones at the 4d73da9/059ee87 generation.
+        # must cite: 36 extracted entries (28 a22c816 reissues + 8 issue #503
+        # f93187d balanced-drive noise / reconciled noise-tran terminals) and
+        # 28 schematic entries (27 4d73da9/059ee87 + 1 issue #503 a4c07c57
+        # balanced-drive noise terminal).
         self.assertEqual(
-            sum(1 for t in terminals.values() if t.endswith("-a22c816")), 36)
+            sum(1 for t in terminals.values() if self.committed_index.dut[t] == "extracted"), 36)
         self.assertEqual(
-            sum(1 for t in terminals.values() if not t.endswith("-a22c816")), 28)
+            sum(1 for t in terminals.values() if self.committed_index.dut[t] == "schematic"), 28)
 
     def test_missing_record_fails(self):
         plan = copy.deepcopy(self.committed)

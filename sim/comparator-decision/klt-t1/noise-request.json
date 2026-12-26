@@ -59,7 +59,7 @@
   },
   "analysis": {
     "kind": "noise",
-    "args": "v(outp1,outn1) Vinp dec 20 1000 1000000000 20"
+    "args": "v(outp1,outn1) Vdiff dec 20 1000 1000000000 20"
   },
   "measurements": [
     {
@@ -69,7 +69,7 @@
         "max": 1.0
       },
       "spec_row": "noise_ir_ac",
-      "expr": "inoise_total*sqrt(2)*1000"
+      "expr": "inoise_total*1000"
     },
     {
       "name": "inoise_band_v",

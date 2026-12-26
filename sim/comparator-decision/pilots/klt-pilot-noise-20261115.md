@@ -13,6 +13,11 @@ convention that pilot established. `offset` and `reset` remain unattempted.
 
 ## Result
 
+The frozen `klt-pilot/noise-body.spice` and its request reproduce the
+November calculation, including the retired `inoise_total*sqrt(2)*1000`.
+For current grading use the balanced-drive `klt-t1/noise-request.json`
+and its direct `inoise_total*1000` conversion. [Proposed DR-013](../../../spec/decision-records/DR-013-noise-normalization-and-dr006-reconciliation.md).
+
 Single corner `tt`/novdd/27 C, job `klt-sim-7c39f1adc6ba`, report
 `status: "pass"`, all six measurements finite, zero corner diagnostics:
 
