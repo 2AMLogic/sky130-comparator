@@ -372,31 +372,31 @@
       },
       {
         "path": "sim/comparator-decision/records/20261226-051454-9ed3d26.md",
-        "content_hash": "sha256:3e8a1db541d0d9ffb958a742c4a8a6754508ccb41de3b7dabe82a76cfd9e6e71"
+        "content_hash": "sha256:def087c456ca38ca6398659be17dcd3107416609433c677be5026160bb5015b4"
       },
       {
         "path": "sim/comparator-decision/records/20261226-051458-9ed3d26.md",
-        "content_hash": "sha256:80503e2db7f5df8986c4644b26a3312cad66ac611645ead4731bdf2dd6f173bf"
+        "content_hash": "sha256:ac66e694eee67e90d201318fb1acfd7ca2040fd53de7475e9b1d5f4e83c19a6b"
       },
       {
         "path": "sim/comparator-decision/records/20261226-051502-9ed3d26.md",
-        "content_hash": "sha256:1843e97f2fb5c50318b5dd0aaba298e16794467d5539b5b9854ea591cb0b1886"
+        "content_hash": "sha256:29d5722d6f0aaa63c917de388d54ffc7211fb855f53cae29409ac2e402cc2325"
       },
       {
         "path": "sim/comparator-decision/records/20261226-051506-9ed3d26.md",
-        "content_hash": "sha256:996bdb1f6bb82a644e7d3cd6aca11e280ba97623ba98363e1005e25441e80556"
+        "content_hash": "sha256:36375d6f61e7a9ce5c2b237c6084676a653022408c1ed0afcca6b24775599e63"
       },
       {
         "path": "sim/comparator-decision/records/20261226-051510-9ed3d26.md",
-        "content_hash": "sha256:d384a4380c8d2b34d9c4ee75410811aa1851d3edb25a2790767df3d0739eac5b"
+        "content_hash": "sha256:df6f8f6c1b1ad0b2eaa19d1918a82f9c8be7f0bb7b36ee3b27054e5d24a94d89"
       },
       {
         "path": "sim/comparator-decision/records/20261226-051514-9ed3d26.md",
-        "content_hash": "sha256:9cf9f29139a47739744e80bfcc4754bd0eecc06ba60f707bf7e945ebe1b1b15a"
+        "content_hash": "sha256:5ce671e2f5c103e61fd2362d21f385d8701a20599998823ed507653e0e090848"
       },
       {
         "path": "sim/comparator-decision/records/20261226-051518-9ed3d26.md",
-        "content_hash": "sha256:f6d691b0cce96e897289f4d64c46067de88badeefc7805a8645d921ebb51efb8"
+        "content_hash": "sha256:f2a6f5cb3c7d1ac5f71db6cd518e1d0ca3ca90ba906c58c10190c0993e659467"
       },
       {
         "path": "sim/comparator-decision/records/20261214-071812-df5881a.md",
@@ -428,11 +428,11 @@
       },
       {
         "path": "sim/comparator-decision/records/20261226-051547-9ed3d26.md",
-        "content_hash": "sha256:7fc9910a0d7de078d9366ace03917bd693a5856570e1c6884dae03c15f42080e"
+        "content_hash": "sha256:1bc92ea1cfa7bf9e7c6fab74e16b1e5797c1505296e93f4ee5978f298123aaba"
       },
       {
         "path": "sim/comparator-decision/records/20261226-051550-9ed3d26.md",
-        "content_hash": "sha256:28854f72ef78256f938b0d74ae6d755fcd0ba954f0e1b5c3242180d3c1548c0f"
+        "content_hash": "sha256:796c5d5b8dd6b75b6d2cc89e2a6225159a9dee6ed1e5c3bd1436dfc62647d8ee"
       },
       {
         "path": "spec/decision-records/DR-015-supply-power-at-100mhz.md",
