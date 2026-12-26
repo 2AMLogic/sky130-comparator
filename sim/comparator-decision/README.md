@@ -330,7 +330,7 @@ SIM_NGSPICE_TIMEOUT_S=900 \
   python3 sim/comparator-decision/run.py regen --dut extracted --record
 ```
 
-**The extraction is pinned to `klayout-tools==0.8.0` on `klayout==0.30.12`** (the pin `docs/environment-setup.md` records and the workflow installs; the post-layout records below were measured under 0.6.0 / 0.30.10 on the earlier 0.42 µm-resistor layout and were re-measured at the current geometry and PDK pin by the #179/#361 re-qualification campaign, 2026-11-23 -- see the banner at "Post-layout records" below)
+**The extraction is pinned to `klayout-tools==0.10.10` on `klayout==0.30.14`** (moved from 0.8.0 / 0.30.12 by the #594 pin bump) (the pin `docs/environment-setup.md` records and the workflow installs; the post-layout records below were measured under 0.6.0 / 0.30.10 on the earlier 0.42 µm-resistor layout and were re-measured at the current geometry and PDK pin by the #179/#361 re-qualification campaign, 2026-11-23 -- see the banner at "Post-layout records" below)
 -- the same pin `docs/environment-setup.md` records and both
 `.github/workflows/t1-signoff.yml` jobs install -- and `extract_pex.py`
 *asserts* it rather than merely recording it. That is not provenance hygiene:

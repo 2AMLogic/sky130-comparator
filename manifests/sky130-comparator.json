@@ -21,7 +21,8 @@
         "id": "offset_sigma"
       },
       {
-        "id": "offset_sigma_extracted"
+        "id": "offset_sigma_extracted",
+        "gap": "2AMLogic/sky130-comparator#603 tracks the two calibrations, six Monte Carlo legs and two derived yields on the klt 0.10.10 extraction. The archived reports measured the klt 0.8.0 body."
       },
       {
         "id": "noise_ir_tran",
@@ -32,19 +33,19 @@
   "evidence": {
     "1": {
       "file": "evidence/item1.json",
-      "content_hash": "sha256:5802a00123fbedad916d97ac3ee73fab287837321783aea07edce4d06d2c8699"
+      "content_hash": "sha256:3652ea130e77af71bb50531cf677b8c145fcdfa85deaf6d6b4d2a1b4a6be08fd"
     },
     "2": {
       "file": "evidence/item2.json",
-      "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c"
+      "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906"
     },
     "3": {
       "file": "layout/drc-report.json",
-      "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c"
+      "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906"
     },
     "4": {
       "file": "layout/lvs-report.json",
-      "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c"
+      "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906"
     },
     "5": [
       {
@@ -69,11 +70,11 @@
         "content_hash": "sha256:e434ee5a157f25d34b8aed1bd347808dad0123779a3cb25a4c7d553e7fb27ce6"
       },
       {
-        "file": "sim/comparator-decision/klt-t1/report-power.json",
+        "file": "sim/comparator-decision/klt-t1/report-power-klt-0.10.10.json",
         "rows": [
           "power"
         ],
-        "content_hash": "sha256:a02a8729fae5da1c4a3249b8bf374e2ab52801767c01d2bcd149c39a1c925874"
+        "content_hash": "sha256:0ac6eaa47c797bffa513a38304ab0d6b5a53b2abacdba6c25ac416902b38ab8b"
       }
     ],
     "6": [
@@ -90,25 +91,11 @@
           "offset_sigma"
         ],
         "content_hash": "sha256:4e11b9f5112bf14804d56a386b67e6805c97b64608d73dd7761ae7e39cace750"
-      },
-      {
-        "file": "sim/comparator-decision/klt-t1/yield/report-extracted-tt_mm.json",
-        "rows": [
-          "offset_sigma_extracted"
-        ],
-        "content_hash": "sha256:f5a632207a810899e5b22bb147e22dbd52e7bff7c403552ad83fb1471819ce06"
-      },
-      {
-        "file": "sim/comparator-decision/klt-t1/yield/report-extracted-ff_mm-calibrated.json",
-        "rows": [
-          "offset_sigma_extracted"
-        ],
-        "content_hash": "sha256:99d2d5e1bb9e04fbfe4d6c0cb1fdc94e8aa33088c4f84d60b8811b52935e0d47"
       }
     ],
     "7": {
       "file": "layout/pex-report.json",
-      "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c"
+      "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906"
     },
     "8": {
       "command": [
@@ -118,7 +105,7 @@
     },
     "9": {
       "file": "evidence/item9.json",
-      "content_hash": "sha256:c1ded43368ad4d40da2fe9ce497566c8cfc1ad2bc7a1bb297ba90d3592a2d775"
+      "content_hash": "sha256:2202842c337fdf726f1fda0bacdd9e710acd12ed16d3da6b2adc4e5366662161"
     },
     "10": {
       "file": "evidence/item10.json",
@@ -127,11 +114,11 @@
     "11": [
       {
         "file": "layout/erc-report.json",
-        "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c"
+        "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906"
       },
       {
         "file": "layout/lvs-report.json",
-        "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c"
+        "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906"
       }
     ]
   }

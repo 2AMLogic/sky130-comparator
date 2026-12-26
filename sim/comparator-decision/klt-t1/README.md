@@ -24,9 +24,9 @@ manifest citation moves with it.
 | `t_dec` | Decision time vs. overdrive (DR-005) | 5 | covered by `report-regen.json` |
 | `kickback` | Kickback (DR-002) | 5 | covered by `report-kickback.json` |
 | `noise_ir_ac` | Input-referred noise, AC corner-spread basis (DR-002) | 5 | covered by `report-noise.json` |
-| `power` | Supply / power (DR-015) | 5 | covered by `report-power.json` (extracted DUT at 1.98 V, the top of the ratified supply range) |
+| `power` | Supply / power (DR-015) | 5 | covered by `report-power-klt-0.10.10.json` (extracted DUT at 1.98 V, the top of the ratified supply range) |
 | `offset_sigma` | Offset sigma, schematic-DUT MC (DR-002/DR-005) | 6 | covered by `yield/report-tt_mm.json` + `yield/report-ss_mm.json` |
-| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | `yield/report-extracted-tt_mm.json` + `yield/report-extracted-ff_mm-calibrated.json` ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
+| `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | gap until the new extracted body is measured ([#603](https://github.com/2AMLogic/sky130-comparator/issues/603)); [#412](https://github.com/2AMLogic/sky130-comparator/issues/412) measured the previous extraction |
 | `noise_ir_tran` | Input-referred noise, regeneration-inclusive basis (DR-006 Amdt 1) | 6 | **justified gap**: waiting on [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762) — see [`gaps/noise-tran.md`](gaps/noise-tran.md) |
 
 The Input-referred noise row is deliberately split across the two items the
@@ -77,9 +77,11 @@ figures are not compliance requirements and are compared in prose only.
   corner `fs`/125 °C: **0.8057 mV** against ≤ 1.0 mV (1.24×). This is the
   row's conservative lower-bound basis; the regeneration-inclusive basis and
   its DR-006 history are the item-6 gap above.
-- **`report-power.json`** (request `power-request.json`, body
+- **`report-power-klt-0.10.10.json`** (request `power-request.json`, body
   `bodies/power-body-extracted.spice` = `run.py::_power_deck` with
-  `--dut extracted`, machinery stripped). The row is
+  `--dut extracted`, machinery stripped). Re-measured on the klt 0.10.10
+  extraction (issue #594); `report-power.json` is the same leg on the klt
+  0.8.0 extraction and is kept, uncited. The row is
   [DR-015](../../../spec/decision-records/DR-015-supply-power-at-100mhz.md)'s:
   ≤ 750 µW average at a 100 MHz clock, 50 % evaluate duty, +10 mV about
   0.9 V, 10 fF per output, over 1.62–1.98 V, graded on the extracted
@@ -94,15 +96,18 @@ figures are not compliance requirements and are compared in prose only.
   transient stop are read from `power.py`, never spelled in the generator.
   **What the card does not re-check.** `power.py`'s per-period convergence
   and reset + evaluate = period self-checks live in the committed records;
-  `--check` holds this report to them (`_check_power_report`: every graded
-  corner must have an extracted `run.py power` record, and the two figures
-  must agree within `power.py`'s 1 % convergence tolerance). A
+  both the envelope check and the T1 signoff gate open the report cited by
+  the manifest. Its measured netlist hash and provenance pin must match
+  the staged power body. Each of the seven corner records must identify
+  the current extracted DUT and agree with the report within `power.py`'s
+  1 % convergence tolerance. A
   `plausible_range` floor of 0 stands in for `power.py`'s SIGN check, so a
   sign error grades inconclusive instead of passing a one-sided maximum.
-  Worst corner `ss`/−40 °C: **463.354 µW** against ≤ 750 µW (1.62× margin).
+  Worst corner `ss`/−40 °C: **461.816 µW** against ≤ 750 µW (1.62× margin).
   Every corner is within 0.05 % of its record
-  (`../records/20261214-071745-df5881a.md` … `../records/20261214-071808-df5881a.md`;
-  the widest gap is 4.6e−4 relative, at `ff`/125 °C). The stretch
+  (`../records/20261226-051454-9ed3d26.md` … `../records/20261226-051518-9ed3d26.md`;
+  the widest gap is 4.4e−4 relative, at `ff`/125 °C). Against the klt 0.8.0
+  extraction no corner moved by more than 0.33 %. The stretch
   (≤ 500 µW) is not graded here; the
   [characterization report §5](../../characterization-report.md#5-supply--power)
   compares it in prose, where it holds on this netlist at every corner.
@@ -182,6 +187,41 @@ are the conversion's input and are not cited.
 
 ## Provenance
 
+The item-5 power report was re-run on 2026-12-26 for the klt 0.10.10 pin
+(issue #594; receipt `out-power-klt-0.10.10/batch-receipt.json`), and the
+seven extracted `run.py power` records it is held to were minted the same
+day by `power-batch.sh` on the repo-script route. The report supersedes
+`report-power.json` for the active power citation. The following records
+measure DUT SHA-256
+`187f848aafdd42b4e8a16a1bb1ad21fbd9aef9c6e79d6dcf6d2e265e5b0acb74`
+and supersede the earlier records for current characterization. Both sets
+of records are preserved in the [append-only archive](../records/).
+
+| Point | Previous record ID | Current record ID |
+| --- | --- | --- |
+| tt/27 °C, 1.98 V | `20261214-071745-df5881a` | `20261226-051454-9ed3d26` |
+| ss/−40 °C, 1.98 V | `20261214-071749-df5881a` | `20261226-051458-9ed3d26` |
+| ff/125 °C, 1.98 V | `20261214-071753-df5881a` | `20261226-051502-9ed3d26` |
+| sf/−40 °C, 1.98 V | `20261214-071757-df5881a` | `20261226-051506-9ed3d26` |
+| sf/125 °C, 1.98 V | `20261214-071801-df5881a` | `20261226-051510-9ed3d26` |
+| fs/−40 °C, 1.98 V | `20261214-071804-df5881a` | `20261226-051514-9ed3d26` |
+| fs/125 °C, 1.98 V | `20261214-071808-df5881a` | `20261226-051518-9ed3d26` |
+| tt/27 °C, 1.8 V | `20261214-071836-df5881a` | `20261226-051547-9ed3d26` |
+| tt/27 °C, 1.62 V | `20261214-071840-df5881a` | `20261226-051550-9ed3d26` |
+
+The extracted item-6 reports still measure the klt 0.8.0 extraction. Their
+batch netlist hash is `f5746891c1175dad03232289597e10f362199f57d963839321d9bbc9cc59e2f1`.
+The active measurement body hashes to
+`234da0190cf4b29acd25e9471817743c25520e2afbfd943cc562a5fe801e7e33`.
+The previous reports and derived samples remain in the archive. Before
+restoring their citations, rerun the two calibrations, two nominal Monte
+Carlo legs, two 4× controls and two mismatch-off controls on the shared
+fleet and regenerate both samples and yields. The envelope and signoff
+gates require valid yields from both `tt_mm` and `ff_mm` to credit this
+row. Each yield must trace to the current body and its corner's calibration,
+nominal, 4× and mismatch-off runs. Its grading limits must match
+`yield/spec-limits-extracted.json` (±15 mV, 3σ).
+
 The extracted-DUT legs ran on 2026-12-14 with klt 0.10.0 on client and runner
 (`runner_compatibility: match`); the power report on 2026-12-16 with klt
 0.10.0 on the runner and a 0.10.6 development build on the client (also
@@ -208,15 +248,11 @@ Fleet runs (from this directory, one at a time):
 klt sim regen-request.json          -o out-regen          --format json > report-regen.json
 klt sim kickback-request.json       -o out-kickback       --format json > report-kickback.json
 klt sim noise-request.json          -o out-noise          --format json > report-noise.json
-klt sim power-request.json          -o out-power          --format json > report-power.json
+klt sim power-request.json          -o out-power-klt-0.10.10 --format json > report-power-klt-0.10.10.json
 klt sim offset-calib-request.json   -o out-calib          --format json > report-offset-calib.json
 # then: --write --calib-report report-offset-calib.json (bakes the fitted gain)
 klt sim offset-mc-tt_mm-request.json    -o out-offset-mc-tt_mm    --format json > report-offset-mc-tt_mm.json
 # ... likewise mc-ss_mm, ctl-tt_mm, ctl-ss_mm, det-tt_mm
-# extracted DUT: offset-extracted-calib, then --write --extracted-calib-report,
-# the archived offset-extracted-{mc,ctl}-{tt_mm,ff_mm} and -det-tt_mm use that gain.
-# For the ff calibration, mismatch-off run and input referral, see above.
-# --yield-step <corner> --extracted, and --limits yield/spec-limits-extracted.json
 python3 ../../../scripts/t1-items56-envelope.py --yield-step tt_mm
 python3 ../../../scripts/t1-items56-envelope.py --yield-step ss_mm
 # then, from the repo root:
@@ -226,6 +262,32 @@ uvx --from "klayout-tools[yield]==0.9.2" klt yield \
     --format json > sim/comparator-decision/klt-t1/yield/report-tt_mm.json
 # ... likewise ss_mm
 ```
+
+For an extracted-offset replacement, write the eight fleet reports into a new
+subdirectory of `klt-t1/`, keeping the `report-offset-extracted-*.json` names
+within it. After the tt calibration and before the Monte Carlo runs, use
+`--write --update --extracted-calib-report <path-to-new-tt-report>` so the
+tt measurement cards use its fitted gain. The ff cards retain their recorded
+divisor and the yield step applies the new ff calibration. From the repository
+root, derive the two yields once the calibration, nominal, 4× and mismatch-off
+reports for both corners are present.
+
+```sh
+t1=sim/comparator-decision/klt-t1
+campaign=offset-klt-0.10.10
+for corner in tt_mm ff_mm; do
+    python3 scripts/t1-items56-envelope.py --yield-step "$corner" --extracted --campaign-dir "$campaign"
+    leg="extracted-$corner"
+    if [ "$corner" = ff_mm ]; then leg="$leg-calibrated"; fi
+    uvx --from "klayout-tools[yield]==0.9.2" klt yield "$t1/$campaign/yield/samples-$leg.json" \
+        --limits "$t1/yield/spec-limits-extracted.json" --format json > "$t1/$campaign/yield/report-$leg.json"
+done
+python3 scripts/t1-items56-envelope.py --pins --campaign-dir "$campaign"
+```
+
+Versioned samples record the paths and hashes of all four input reports.
+Stage the reports and samples so klt can resolve their paths from Git. Use
+the printed pins when citing the replacement yields in the manifest.
 
 After any re-run, move the manifest citations (`--pins` prints the new
 content hashes) and regenerate `manifests/t1-signoff-report.json` per

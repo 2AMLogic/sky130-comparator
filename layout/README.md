@@ -56,33 +56,35 @@ what makes a single-root regeneration pass.
 
 One measured exception to the byte-compare (issues #319, #177): unlike `klt
 gen` and `klt drc`, `klt gen-compose` resolves the PDK from a path-free
-request (`{"variant": "sky130A"}`), so two fields in `compose-report.json`'s
-`provenance.pdk` record *how the invoking host located the install* rather
-than which PDK or design ran:
+request (`{"variant": "sky130A"}`). Three fields in `compose-report.json`'s
+`provenance.pdk` describe the host's installation.
+
 - `provenance.pdk.source` is `"PDK_ROOT environment variable"` when
   `$PDK_ROOT` points at `~/.ciel` (as `.github/workflows/t1-signoff.yml` sets
   it) vs `"search root: ~/.ciel"` on a bare `python3 layout/gen_comparator.py`
-  run with `$PDK_ROOT` unset;
+  run with `$PDK_ROOT` unset.
 - `provenance.pdk.ambiguous_sources` is stamped on a multi-root workstation
   (e.g. when a legacy volare store sits beside `~/.ciel`) and **omitted
-  entirely** on a single-root runner (never `[]`).
+  entirely** on a single-root runner.
+- `provenance.pdk.install` contains the optional installation receipt,
+  including the sync timestamp, or is `null` when Ciel has no receipt for
+  the same PDK revision (issue #594).
 
 `--check` therefore compares `compose-report.json` through a canonical form
-(`compose_canonical_bytes`) with exactly those two keys (`source` and
-`ambiguous_sources`) stripped by name from both sides, while the PDK identity
+(`compose_canonical_bytes`) with `source`, `ambiguous_sources` and `install`
+stripped from both sides. The PDK identity
 and revision (`pdk.version`, `provenance.pdk.name`, `provenance.pdk.version`)
 and the tool pins (`klt_version`, `klayout_version`, with an explicit off-pin
 diagnostic via `compose_pin_error`, mirroring `extract_pex.py`'s
-`_assert_pinned`) stay strictly compared. Everything else in the file still
-bites: any drift beyond those two keys fails CI naming the file. The committed
-copy keeps the keys its generating host emitted, so either environment can
-regenerate and commit without flip-flopping the gate.
+`_assert_pinned`) stay strictly compared. CI names the file when any
+compared field drifts. The committed copy keeps the keys its generating
+host emitted.
 
-**Toolchain pin.** `klt` (klayout-tools) **0.8.0** on the **klayout
-0.30.12** engine (the engine klt 0.8.0 build-tests against; the LVS, ERC and
-parasitic-extraction envelopes were re-measured under it in issue #204, and
-`gen_comparator.py`, the GDS and the DRC/compose reports were regenerated under
-it in issue #207;
+**Toolchain pin.** `klt` (klayout-tools) **0.10.10** on the **klayout
+0.30.14** engine (the engine klt 0.10.10 build-tests against; the LVS, ERC and
+parasitic-extraction envelopes, `gen_comparator.py`, the GDS and the
+DRC/compose reports were regenerated under it in issue #594, after the 0.8.0 /
+0.30.12 pin of issues #204 and #207;
 `klayout_tools.build_identity.klayout_version_expected()`; issue #123 moved
 both pins together), the same pin as `docs/environment-setup.md` and
 `.github/workflows/t1-signoff.yml`; PDK `sky130A` at open_pdks
@@ -878,3 +880,33 @@ did not report it. The fix is in the generator, not the deck: `WIRE_UM` and
 pass, and `--check` is byte-identical. The wider metal moves the GDS and the
 extracted RC (see `extract-parasitics.json`), so post-layout campaigns
 measured on the 0.7.0 products are stale (tracked in #125).
+
+## klt 0.10.10 regeneration (issue #594)
+
+**Work in progress on `feature/issue-594`; not landed.** Under klt 0.10.10 on
+klayout 0.30.14 (the engine that build tests against),
+`klt gen res_array` draws each end contact 0.885 um longer along the body axis
+(the PDK's licon.1c + li.5 precision-resistor contact-extension rule), so the
+folded load-resistor strip grew from 23.28 to 26.82 um and the shaper resistor
+from 3.03 to 6.57 um. With the generator unchanged the strip landed on the
+absorb block: composed DRC stayed `clean` (0), but `klt extract` reported
+`GND|VDD` as one net and 14 devices, and LVS mismatched (27 errors, 9 layout
+nets against 12) -- VDD, GND, OUTP1 and OUTN1 shorted through the absorber
+caps' diffusion. `klt gen-compose` warned, but in the same shape as its ten
+standing route-adjacency warnings.
+
+The fix is in the generator: `build()` measures the strip `klt gen` drew and
+slides the absorb column (`absorb`, `clkcap`, `rclks` and every met2 trunk at
+or right of them) right by the growth over `RLOAD_LAYOUT_WIDTH_UM`
+(`RLOAD_LAYOUT_WIDTH_UM`). After it, per-block and composed DRC are 0, the
+device count is 16, LVS is `match` with 0 errors, ERC is `clean` with
+`erc_coverage.skipped: []`, both probe matrices pass, and
+`gen_comparator.py --check` is byte-identical.
+
+`comparator.gds` is therefore **not** byte-identical across the pin move:
+sha256 `d626061f…` becomes `db54d1fa…`, and the composed bbox grows from
+40.78 x 82.64 um (3370.1 um^2) to 47.86 x 82.64 um (3955.15 um^2, +17.4 %).
+The extraction changes with it (same 18 devices and 12 nets; total C
+123.02 -> 130.14 fF, total R 17814 -> 17699 ohm, coupled capacitors 23 -> 21),
+so every committed post-layout record measured `--dut extracted` is stale and
+needs a new run before it may be cited; none was edited or re-labelled.

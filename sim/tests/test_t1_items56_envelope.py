@@ -16,12 +16,16 @@ window of retained periods and its transient stop are the driver's, and
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 import unittest.mock
+from datetime import datetime, timedelta
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -29,6 +33,8 @@ _spec = importlib.util.spec_from_file_location(
     "t1_items56_envelope", REPO_ROOT / "scripts" / "t1-items56-envelope.py")
 env = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(env)
+from _t1_power_evidence import power_record_uw  # noqa: E402
+from harness import evidence_store  # noqa: E402
 
 CALIB = "offset-calib-request.json"
 NOMINAL = ("offset-mc-tt_mm-request.json", "offset-mc-ss_mm-request.json")
@@ -125,6 +131,253 @@ def _power_card(request_text: str) -> dict:
     return json.loads(request_text)["measurements"][0]
 
 
+def _stage_inputs(root: Path):
+    for rel in env._selftest_files():
+        dest = root / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(REPO_ROOT / rel, dest)
+
+
+def _signoff_gate(root: Path):
+    tier_report = REPO_ROOT / "manifests/t1-signoff-report.json"
+    return subprocess.run(
+        [sys.executable, str(REPO_ROOT / "scripts/check-t1-signoff.py"), "gate",
+         "--repo-root", str(root), "--committed", str(tier_report),
+         "--fresh-report", str(tier_report)], capture_output=True, text=True)
+
+
+class OffsetReplacementTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        _stage_inputs(self.root)
+        self.t1 = self.root / env.KLT_T1_DIR.relative_to(REPO_ROOT)
+        self.campaign = self.t1 / "replacement"
+        self.campaign.mkdir()
+        body_hash = env.sha256_file(self.t1 / "bodies" / env.EXTRACTED_BODY)[7:]
+        for name in env.EXTRACTED_OFFSET_REPORTS:
+            data = (self.t1 / name).read_text()
+            old_hash = json.loads(data)["environment"]["netlist_sha256"]
+            report = json.loads(data.replace(old_hash, body_hash))
+            # Reordering genuine draws preserves the yield statistics while
+            # distinguishing both populations from their archived samples.
+            report["corners"].reverse()
+            (self.campaign / name).write_text(json.dumps(report))
+
+        self.manifest_path = self.root / "manifests/sky130-comparator.json"
+        self.manifest = json.loads(self.manifest_path.read_text())
+        with unittest.mock.patch.object(env, "REPO_ROOT", self.root), \
+             unittest.mock.patch.object(env, "KLT_T1_DIR", self.t1):
+            self.assertEqual(env.main(["--write", "--update", "--extracted-calib-report",
+                                       str(self.campaign / env.EXTRACTED_CALIB_REPORT)]), 0)
+            self.citations = [self.make_yield(corner) for corner in env.EXTRACTED_MC_CORNERS]
+        self.manifest["evidence"]["6.analog"] = self.manifest["evidence"]["6"] + self.citations
+        # Restore the extracted row for the successor campaign. The bare
+        # declaration still contains the archive's gap.
+        self.manifest["spec_rows"]["6.analog"] = [
+            {"id": env.ROW_OFFSET_EXTRACTED} if row["id"] == env.ROW_OFFSET_EXTRACTED else row
+            for row in self.manifest["spec_rows"]["6"]
+        ]
+        self.manifest_path.write_text(json.dumps(self.manifest))
+        self.ff_samples = self.campaign / env.ITEM6_SAMPLES["extracted-ff_mm"]
+
+    def make_yield(self, corner):
+        leg = f"extracted-{corner}"
+        # Supply the uncalibrated klt yield-samples output from the new inputs.
+        raw = json.loads((self.t1 / f"yield/samples-{leg}.json").read_text())
+        measurement, = raw["measurements"]
+        for role, population in (("nominal", measurement), ("negative_control", measurement["negative_control"])):
+            source = raw["derivation"][role]
+            path = self.campaign / Path(source["path"]).name
+            source.update(path=str(path.relative_to(self.root)), content_hash=env.sha256_file(path))
+            population["samples"].reverse()
+        result = subprocess.CompletedProcess([], 0, stdout=json.dumps(raw))
+        with unittest.mock.patch.object(env.subprocess, "run", return_value=result) as run:
+            self.assertEqual(env.main(["--yield-step", corner, "--extracted", "--campaign-dir", "replacement"]), 0)
+        for role in ("nominal", "negative_control"):
+            self.assertIn(raw["derivation"][role]["path"], run.call_args.args[0])
+
+        samples = self.campaign / env.ITEM6_SAMPLES[leg]
+        report = json.loads((self.t1 / env.ITEM6_REPORTS[leg]).read_text())
+        report["samples"] = str(samples.relative_to(self.root))
+        versioned = samples.with_name(f"qualified-{corner}-v2.json")
+        versioned.write_text(json.dumps(report))
+        return {"file": str(versioned.relative_to(self.root)), "rows": [env.ROW_OFFSET_EXTRACTED],
+                "content_hash": env.sha256_file(samples)}
+
+    def repin_ff(self, samples):
+        self.ff_samples.write_text(json.dumps(samples))
+        self.citations[-1]["content_hash"] = env.sha256_file(self.ff_samples)
+        self.manifest_path.write_text(json.dumps(self.manifest))
+
+    def assert_rejected(self, diagnostic):
+        self.assertIn(diagnostic, "\n".join(env._check_tree(self.root)))
+        gate = _signoff_gate(self.root)
+        self.assertEqual(gate.returncode, 1, gate.stdout + gate.stderr)
+        self.assertIn(diagnostic, gate.stdout)
+
+    def test_versioned_campaign_passes_with_archived_samples_preserved(self):
+        for corner in env.EXTRACTED_MC_CORNERS:
+            path = env.ITEM6_SAMPLES[f"extracted-{corner}"]
+            doc = json.loads((self.campaign / path).read_text())
+            archive = json.loads((self.t1 / path).read_text())
+            self.assertNotEqual(doc["measurements"][0]["samples"], archive["measurements"][0]["samples"])
+            for role, source in env.supporting_reports(self.campaign, corner).items():
+                self.assertEqual(doc["derivation"][role], {"path": str(source.relative_to(self.root)),
+                                                          "content_hash": env.sha256_file(source)})
+        self.assertEqual(env._check_tree(self.root), [])
+        gate = _signoff_gate(self.root)
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+
+    def test_characterization_cannot_repin_an_archived_yield(self):
+        report = self.root / "sim/characterization-report.md"
+        archived = (self.t1 / env.ITEM6_REPORTS["extracted-tt_mm"]).relative_to(self.root)
+        for source, expected in [(self.citations[0]["file"], 0), (archived, 1)]:
+            with self.subTest(source=source):
+                report.write_text(f"## Evidence index\n\n| `{source}` | 1 | offset |\n")
+                result = subprocess.run(
+                    [sys.executable, str(REPO_ROOT / "scripts/characterization-envelope.py"),
+                     "--repo-root", str(self.root), "--update"],
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, expected, result.stderr)
+                if expected:
+                    self.assertIn("stale", result.stderr)
+
+    def test_coverage_requires_both_distinct_measured_corners(self):
+        schematic = self.manifest["evidence"]["6"]
+        tt, ff = self.citations
+        for entries, missing in (([tt], "ff_mm"), ([ff], "tt_mm"),
+                                 ([tt, dict(tt)], "ff_mm"), ([], "tt_mm, ff_mm")):
+            with self.subTest(entries=[entry["file"] for entry in entries]):
+                self.manifest["evidence"]["6.analog"] = schematic + entries
+                self.manifest_path.write_text(json.dumps(self.manifest))
+                self.assert_rejected(f"missing extracted offset corner(s): {missing}")
+
+    def test_yield_must_use_the_ratified_limit_settings(self):
+        path = self.root / self.citations[-1]["file"]
+        original = path.read_text()
+        for field, value in (("target_sigma", 1.0), ("min", -30.0), ("max", 30.0)):
+            with self.subTest(field=field):
+                report = json.loads(original)
+                measurement, = report["measurements"]
+                measurement["limits"][field] = value
+                if field == "target_sigma":
+                    measurement["sigma_target"]["k"] = value
+                path.write_text(json.dumps(report))
+                self.assert_rejected("ratified offset limits")
+
+        # A correct limits header alone cannot vouch for the applied target.
+        report = json.loads(original)
+        report["measurements"][0]["sigma_target"]["k"] = 1.0
+        path.write_text(json.dumps(report))
+        self.assert_rejected("ratified offset limits")
+
+    def test_cited_limits_file_and_confidence_override_are_checked(self):
+        path = self.root / self.citations[-1]["file"]
+        report = json.loads(path.read_text())
+        canonical = self.root / report["limits"]
+        original_spec = canonical.read_text()
+        spec = json.loads(original_spec)
+        cited_spec = self.campaign / "limits.json"
+        report["limits"] = str(cited_spec.relative_to(self.root))
+        path.write_text(json.dumps(report))
+        cited_spec.write_text(json.dumps(spec))
+        self.assertEqual(env._check_tree(self.root), [])
+
+        spec["measurements"]["vos_ir_mv"]["target_sigma"] = 1.0
+        cited_spec.write_text(json.dumps(spec))
+        self.assert_rejected("ratified offset limits")
+
+        canonical.write_text(cited_spec.read_text())
+        cited_spec.write_text(original_spec)
+        self.assert_rejected("ratified offset limits")
+
+        canonical.write_text(original_spec)
+        report["confidence"] = 0.50
+        path.write_text(json.dumps(report))
+        self.assert_rejected("ratified offset limits")
+
+    def test_repinned_archived_samples_or_calibration_are_stale(self):
+        archive = json.loads((self.t1 / env.ITEM6_SAMPLES["extracted-ff_mm"]).read_text())
+        current = json.loads(self.ff_samples.read_text())
+        self.repin_ff(dict(current, measurements=archive["measurements"]))
+        self.assert_rejected("samples disagree")
+
+        old = self.t1 / env.FF_CALIB_REPORT
+        current["derivation"]["calibration"] = {"path": str(old.relative_to(self.root)),
+                                                "content_hash": env.sha256_file(old)}
+        self.repin_ff(current)
+        self.assert_rejected("stale extracted offset report")
+
+    def test_yield_statistics_must_match_the_measured_draws(self):
+        path = self.root / self.citations[-1]["file"]
+        result = json.loads(path.read_text())
+        result["measurements"][0]["distribution"]["mean"] += 1
+        path.write_text(json.dumps(result))
+        self.assert_rejected("stale yield distribution")
+
+    def test_repinned_calibration_with_an_old_worker_receipt_is_stale(self):
+        calibration = self.campaign / env.FF_CALIB_REPORT
+        report = json.loads(calibration.read_text())
+        report["environment"]["remote"]["runner_netlist_closure"] = [{"sha256": "0" * 64}]
+        calibration.write_text(json.dumps(report))
+        samples = json.loads(self.ff_samples.read_text())
+        samples["derivation"]["calibration"]["content_hash"] = env.sha256_file(calibration)
+        self.repin_ff(samples)
+        self.assert_rejected("Spot worker receipt")
+
+
+class OffsetCitationTests(unittest.TestCase):
+    def test_qualified_citations_take_precedence_in_both_gates(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _stage_inputs(root)
+            t1 = env.KLT_T1_DIR.relative_to(REPO_ROOT)
+            path = root / "manifests/sky130-comparator.json"
+            manifest = json.loads(path.read_text())
+            evidence = manifest["evidence"]
+            schematic = [entry for entry in evidence["6"] if "offset_sigma" in entry["rows"]]
+            extracted = []
+            for corner in env.EXTRACTED_MC_CORNERS:
+                leg = f"extracted-{corner}"
+                samples = root / t1 / env.ITEM6_SAMPLES[leg]
+                extracted.append({"file": str(t1 / env.ITEM6_REPORTS[leg]),
+                                  "content_hash": env.sha256_file(samples),
+                                  "rows": [env.ROW_OFFSET_EXTRACTED]})
+
+            # Re-pin the yields to their real samples, but give the eight
+            # measured legs an obsolete body. The sample pins alone still pass.
+            for name in env.EXTRACTED_OFFSET_REPORTS:
+                measured = root / t1 / name
+                doc = json.loads(measured.read_text())
+                doc["environment"]["netlist_sha256"] = "0" * 64
+                measured.write_text(json.dumps(doc))
+
+            manifest["spec_rows"]["6.analog"] = [
+                {"id": env.ROW_OFFSET}, {"id": env.ROW_OFFSET_EXTRACTED}]
+            evidence["6"] = schematic
+            evidence["6.analog"] = schematic + extracted
+            path.write_text(json.dumps(manifest))
+            gate = _signoff_gate(root)
+            self.assertEqual(gate.returncode, 1, gate.stdout + gate.stderr)
+            for result in ("\n".join(env._check_tree(root)), gate.stdout):
+                for name in env.EXTRACTED_OFFSET_REPORTS:
+                    self.assertIn(f"stale extracted offset report: {name} ", result)
+                for corner in env.EXTRACTED_MC_CORNERS:
+                    for source in ("nominal", "negative_control"):
+                        self.assertIn(f"stale {source} source for samples-extracted-{corner}", result)
+
+            # The same archive under the shadowed bare key is inert.
+            evidence["6"], evidence["6.analog"] = evidence["6.analog"], schematic
+            manifest["spec_rows"]["6.analog"] = [{"id": env.ROW_OFFSET}]
+            path.write_text(json.dumps(manifest))
+            self.assertEqual(env._check_tree(root), [])
+            gate = _signoff_gate(root)
+            self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+
+
 class PowerRequestTests(unittest.TestCase):
     """The item-5 power request (DR-015). One `klt sim` card over the
     extracted DUT integrates the way `run.py power` does -- the deck, the
@@ -207,38 +460,112 @@ class PowerRequestTests(unittest.TestCase):
         schematic = (env.FRAGMENT).read_text()
         self.assertNotIn(next(l for l in schematic.splitlines() if l.startswith("XM_")), body)
 
-    def test_committed_report_measures_what_the_records_measured(self):
-        self.assertEqual(env._check_power_report(env.REPO_ROOT), [])
-
     def _staged(self, mutate):
-        problems = None
         with tempfile.TemporaryDirectory() as d:
             root = Path(d)
-            for rel in env._power_check_files():
-                dest = root / rel
-                dest.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(env.REPO_ROOT / rel, dest)
+            _stage_inputs(root)
             mutate(root)
-            problems = env._check_power_report(root)
-        return problems
+            return env._check_tree(root)
+
+    def test_committed_report_measures_what_the_records_measured(self):
+        self.assertEqual(env._check_tree(env.REPO_ROOT), [])
+
+    def test_power_record_with_stored_evidence_passes_both_gates(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            _stage_inputs(root)
+            rid = env.POWER_RECORD_IDS["tt", 27]
+            path = root / env.POWER_RECORDS_REL / f"{rid}.md"
+            manifest = evidence_store.manifest_path(root, "comparator-decision", rid)
+            entries = [
+                {"name": name, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+                for name, data in (("power.log", b"log"), ("deck.spice", b"deck"))
+            ]
+            with path.open("a") as record:
+                record.write(evidence_store.summary_section(
+                    str(manifest.relative_to(root)), {"entries": entries}, []))
+            self.assertEqual(env._check_tree(root), [])
+            gate = _signoff_gate(root)
+            self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+
+    def test_power_record_requires_one_point_in_one_power_table(self):
+        rid = env.POWER_RECORD_IDS["tt", 27]
+        record = (REPO_ROOT / env.POWER_RECORDS_REL / f"{rid}.md").read_text()
+        dut_hash = hashlib.sha256((REPO_ROOT / "layout/comparator.pex.spice").read_bytes()).hexdigest()
+        table = next(block for block in record.split("\n\n") if block.startswith("| Corner |"))
+        _, divider, point = table.splitlines()
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / f"{rid}.md"
+            for case, text in (("missing row", record.replace(point, "")),
+                               ("two rows", record.replace(point, point + "\n" + point)),
+                               ("two tables", record + "\n" + table)):
+                with self.subTest(case=case):
+                    path.write_text(text)
+                    with self.assertRaisesRegex(ValueError, "expected one power measurement row"):
+                        power_record_uw(path, "tt", 27, dut_hash)
+            # Without the divider, two data rows must not look like one point.
+            path.write_text(record.replace(divider, point))
+            with self.assertRaisesRegex(ValueError, "malformed power measurement table"):
+                power_record_uw(path, "tt", 27, dut_hash)
+
+    def test_archived_power_report_with_its_own_pin_is_stale(self):
+        def cite_archive(root: Path):
+            manifest_path = root / "manifests/sky130-comparator.json"
+            manifest = json.loads(manifest_path.read_text())
+            entry = next(e for e in manifest["evidence"]["5"] if "power" in e["rows"])
+            archive = Path(entry["file"]).with_name("report-power.json")
+            shutil.copy2(REPO_ROOT / archive, root / archive)
+            report = json.loads((root / archive).read_text())
+            entry.update(file=str(archive), content_hash=report["provenance"]["input"]["content_hash"])
+            manifest_path.write_text(json.dumps(manifest))
+
+            # Even a tier report that graded item 5 met must not certify this citation.
+            gate = _signoff_gate(root)
+            self.assertEqual(gate.returncode, 1, gate.stderr)
+            self.assertIn(f"stale power report: {archive}", gate.stdout)
+
+        problems = self._staged(cite_archive)
+        self.assertTrue(any("stale power report" in p and "report-power.json" in p
+                            for p in problems), problems)
 
     def test_report_check_bites_on_a_value_the_records_do_not_support(self):
         def inflate(root: Path):
-            path = root / f"sim/comparator-decision/klt-t1/{env.ITEM5_REPORTS['power']}"
+            manifest_path = root / "manifests/sky130-comparator.json"
+            manifest = json.loads(manifest_path.read_text())
+            entry = next(e for e in manifest["evidence"]["5"] if "power" in e["rows"])
+            path = root / entry["file"]
             doc = json.loads(path.read_text())
-            doc["corners"][0]["measurements"][0]["value"] *= 1 + 2 * env.POWER_RECORD_REL_TOL
-            path.write_text(json.dumps(doc))
+            doc["corners"][0]["measurements"][0]["value"] *= 1 + 2 * env.power.POWER_CONV_TOL
+            alternate = path.with_name("alternate-power.json")
+            alternate.write_text(json.dumps(doc))
+            entry["file"] = str(alternate.relative_to(root))
+            manifest_path.write_text(json.dumps(manifest))
         problems = self._staged(inflate)
         self.assertEqual(len(problems), 1, problems)
         self.assertRegex(problems[0], r"disagrees with record 2026\d{4}-\d{6}-[0-9a-f]+ \(")
 
     def test_later_record_at_another_duty_does_not_replace_campaign_evidence(self):
         def add_record(root: Path):
-            path = root / env.POWER_RECORDS_REL / "20261214-071749-df5881a.md"
-            later = path.with_name("20261215-071749-df5881a.md")
-            later.write_text(path.read_text().replace(path.stem, later.stem)
-                             .replace("evaluate duty 0.5", "evaluate duty 0.7")
-                             .replace("| 463.32 |", "| 600 |"))
+            point = ("ss", -40)
+            record_id = env.POWER_RECORD_IDS[point]
+            path = root / env.POWER_RECORDS_REL / f"{record_id}.md"
+            stamp, commit = record_id.rsplit("-", 1)
+            later_stamp = datetime.strptime(stamp, "%Y%m%d-%H%M%S") + timedelta(seconds=1)
+            later = path.with_name(f"{later_stamp:%Y%m%d-%H%M%S}-{commit}.md")
+            self.assertGreater(later.stem, record_id)
+
+            dut_hash = hashlib.sha256((root / "layout/comparator.pex.spice").read_bytes()).hexdigest()
+            measured = power_record_uw(path, *point, dut_hash)
+            different = measured * 1.3
+            text = path.read_text().replace(record_id, later.stem)
+            text = text.replace(f"| {measured:g} |", f"| {different:g} |")
+            later.write_text(text)
+            self.assertGreater(
+                abs(power_record_uw(later, *point, dut_hash) / measured - 1),
+                env.power.POWER_CONV_TOL,
+            )
+            self.assertIn("evaluate duty 0.5", text)
+            later.write_text(text.replace("evaluate duty 0.5", "evaluate duty 0.7"))
         self.assertEqual(self._staged(add_record), [])
 
     def test_reference_requires_passing_record_and_point_self_checks(self):
@@ -246,11 +573,31 @@ class PowerRequestTests(unittest.TestCase):
                               ("| OK |", "| CONVERGENCE: spread exceeds tolerance |")):
             with self.subTest(after=after):
                 def fail_check(root: Path):
-                    path = root / env.POWER_RECORDS_REL / "20261214-071749-df5881a.md"
+                    path = root / env.POWER_RECORDS_REL / "20261226-051458-9ed3d26.md"
                     path.write_text(path.read_text().replace(before, after))
                 (problem,) = self._staged(fail_check)
-                self.assertIn("20261214-071749-df5881a", problem)
+                self.assertIn("20261226-051458-9ed3d26", problem)
                 self.assertIn("self-check", problem)
+
+    def test_report_must_identify_the_measured_body_even_when_the_pin_matches(self):
+        def change_measured_body(root: Path):
+            path = root / "sim/comparator-decision/klt-t1" / env.POWER_REPORT
+            report = json.loads(path.read_text())
+            report["environment"]["netlist_sha256"] = "0" * 64
+            path.write_text(json.dumps(report))
+
+        (problem,) = self._staged(change_measured_body)
+        self.assertIn("stale power report", problem)
+
+    def test_record_on_a_different_extraction_cannot_support_the_power_report(self):
+        def change_dut(root: Path):
+            record_id = env.POWER_RECORD_IDS["ss", -40]
+            path = root / env.POWER_RECORDS_REL / f"{record_id}.md"
+            dut_hash = hashlib.sha256((root / "layout/comparator.pex.spice").read_bytes()).hexdigest()
+            path.write_text(path.read_text().replace(dut_hash, "0" * 64))
+
+        (problem,) = self._staged(change_dut)
+        self.assertIn("record measured a different DUT netlist", problem)
 
     def test_report_check_bites_on_a_missing_record_and_a_missing_corner(self):
         def drop_record(root: Path):

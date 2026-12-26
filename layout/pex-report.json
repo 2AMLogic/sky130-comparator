@@ -16,9 +16,10 @@
   "reference_netlist_sha256": "sha256:e83be11dee6279b1a97a81c7cc27764147f15dabbac7f13df5134b75ad835ab4",
   "extraction": {
     "deck": "sky130",
+    "netlist_adaptation": null,
     "device_count": 18,
     "net_count": 12,
-    "netlist_sha256": "268a49090ae341efc4a0ae8692876ef702092072e766bb936a701a09841497f1",
+    "netlist_sha256": "0f9c2bcee939d4d7617d0190d69eb039be5939b268f88d9eee2c6cc43b3e1cdb",
     "model": {
       "capacitance": "net-to-ground for every net's own (non-coupled) area/perimeter, plus net-to-net for the vertical-overlap coupling `coupling` describes below -- a coupled net pair gets a direct capacitor between their two hub nodes, not just capacitors to the deck's ground/substrate net",
       "coupling": "vertical overlap (crossover) unconditionally -- where one net's conductor on an adjacent metal level sits directly over another *distinct* net's conductor, that overlap area is charged between the two nets instead of to ground (issue #760) -- plus lateral (same-layer, sidewall) coupling, but only for a net pair naming one of the caller's declared `--critical-net` nets (issue #976): facing-edge length within that layer's own minimum-spacing lookback is charged between the two nets, *additively* (not deducted from either net's substrate fringe term, unlike the vertical case -- a known simplification). Any same-layer pair with neither side named `--critical-net`, and fringe shielding in general, are still not modelled",
@@ -29,7 +30,46 @@
     "distributed_rc": false,
     "mom_rlc_override": null,
     "label_layers": null,
+    "device_models": null,
+    "device_classes": [
+      "nfet",
+      "pfet",
+      "pnp",
+      "sky130_fd_pr__model__cap_mim",
+      "sky130_fd_pr__model__cap_mim_m4",
+      "resistor",
+      "diode_pw2nd_05v5",
+      "diode_pw2nd_05v5_lvt",
+      "diode_pw2nd_05v5_nvt",
+      "diode_pw2nd_11v0",
+      "diode_pd2nw_05v5",
+      "diode_pd2nw_05v5_lvt",
+      "diode_pd2nw_05v5_hvt",
+      "diode_pd2nw_11v0"
+    ],
+    "unsupported_devices": [],
     "rename_declared_pins": false,
+    "tie_declared_pins": false,
+    "pdk": {
+      "variant": "sky130A",
+      "root": {
+        "path": null,
+        "scope": "external"
+      },
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+    },
+    "substrate_dc_tie": {
+      "resistance_ohm": 1000000000000.0,
+      "mode": "shunt",
+      "nets": [
+        {
+          "net": "vsubs",
+          "device": "Rvsubs_dctie"
+        }
+      ],
+      "node_scope": "global",
+      "reference_node": "0"
+    },
     "parasitic_integrity": {
       "short_threshold_ohm": 1.0,
       "cap_tolerance": {
@@ -38,17 +78,18 @@
       },
       "max_detail_items": 20,
       "nets_checked": 12,
-      "nets_with_findings": 0,
+      "nets_with_findings": 3,
       "open_nets": 0,
       "island_components": 0,
       "orphan_nodes": 0,
       "suspicious_resistors": 0,
       "short_candidates": 0,
       "capacitance_mismatches": 0,
+      "poly_dominant_nets": 4,
       "nets": [
         {
-          "net": "\\$3",
-          "net_id": 3,
+          "net": "\\$2",
+          "net_id": 2,
           "rc_model": "lumped",
           "integrity": {
             "open": {
@@ -84,20 +125,34 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 10.238036,
-              "computed_ff": 10.238036,
+              "declared_ff": 11.534054,
+              "computed_ff": 11.534054,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "flagged",
+              "cause": "gate_poly",
+              "poly_resistance_ohm": 1228.7732,
+              "metal_resistance_ohm": 103.0729,
+              "poly_dead_end_ohm": 1228.7732,
+              "gate_terminal_count": 4,
+              "non_gate_terminal_count": 1,
+              "non_gate_terminals": [
+                "$16.A"
+              ],
+              "details_truncated": false,
+              "reason": "poly series R exceeds metal series R on a net with both MOS gate and non-gate legs; the star kept the measured dead-end gate poly (poly_dead_end_ohm) off the non-gate legs; poly that joins non-gate ports stays on the backbone -- cross-check with --resistance-graph"
             }
           }
         },
         {
-          "net": "\\$5",
-          "net_id": 5,
+          "net": "\\$4",
+          "net_id": 4,
           "rc_model": "lumped",
           "integrity": {
             "open": {
@@ -133,14 +188,30 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 9.906148,
-              "computed_ff": 9.906148,
+              "declared_ff": 10.885053,
+              "computed_ff": 10.885053,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "flagged",
+              "cause": "gate_poly",
+              "poly_resistance_ohm": 638.0484,
+              "metal_resistance_ohm": 467.8197,
+              "poly_dead_end_ohm": 590.7248,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$1.D",
+                "$17.A",
+                "$8.D"
+              ],
+              "details_truncated": false,
+              "reason": "poly series R exceeds metal series R on a net with both MOS gate and non-gate legs; the star kept the measured dead-end gate poly (poly_dead_end_ohm) off the non-gate legs; poly that joins non-gate ports stays on the backbone -- cross-check with --resistance-graph"
             }
           }
         },
@@ -190,6 +261,22 @@
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 0.0,
+              "metal_resistance_ohm": 738.0653,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$6.D",
+                "$9.S",
+                "$3.S"
+              ],
+              "details_truncated": false,
+              "reason": null
             }
           }
         },
@@ -239,6 +326,24 @@
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 0.0,
+              "metal_resistance_ohm": 823.9416,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 5,
+              "non_gate_terminals": [
+                "$1.S",
+                "$5.D",
+                "$8.S",
+                "$7.S",
+                "$2.S"
+              ],
+              "details_truncated": false,
+              "reason": null
             }
           }
         },
@@ -280,14 +385,30 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 9.303445,
-              "computed_ff": 9.303445,
+              "declared_ff": 10.576594,
+              "computed_ff": 10.576594,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "flagged",
+              "cause": "gate_poly",
+              "poly_resistance_ohm": 638.0484,
+              "metal_resistance_ohm": 466.4212,
+              "poly_dead_end_ohm": 590.7248,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$18.B",
+                "$7.D",
+                "$2.D"
+              ],
+              "details_truncated": false,
+              "reason": "poly series R exceeds metal series R on a net with both MOS gate and non-gate legs; the star kept the measured dead-end gate poly (poly_dead_end_ohm) off the non-gate legs; poly that joins non-gate ports stays on the backbone -- cross-check with --resistance-graph"
             }
           }
         },
@@ -329,14 +450,28 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 0.989517,
-              "computed_ff": 0.989517,
+              "declared_ff": 2.127316,
+              "computed_ff": 2.127316,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "expected",
+              "cause": "resistor_routing",
+              "poly_resistance_ohm": 47.3236,
+              "metal_resistance_ohm": 15.4784,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 1,
+              "non_gate_terminals": [
+                "$16.B"
+              ],
+              "details_truncated": false,
+              "reason": "poly series R exceeds metal series R on a net with no MOS gate leg: the poly is this net's own routing, in every terminal's path (expected for a poly resistor's node)"
             }
           }
         },
@@ -378,20 +513,53 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 35.731335,
-              "computed_ff": 35.731335,
+              "declared_ff": 36.047774,
+              "computed_ff": 36.047774,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 0.0,
+              "metal_resistance_ohm": 6560.0731,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 0,
+              "non_gate_terminal_count": 22,
+              "non_gate_terminals": [
+                "$11.S",
+                "$11.D",
+                "$10.S",
+                "$10.D",
+                "$5.S",
+                "$6.S",
+                "$4.D",
+                "$4.S",
+                "$16.W",
+                "$17.W",
+                "$18.W",
+                "$1.B",
+                "$2.B",
+                "$7.B",
+                "$8.B",
+                "$3.B",
+                "$6.B",
+                "$9.B",
+                "$4.B",
+                "$11.B"
+              ],
+              "details_truncated": true,
+              "reason": null
             }
           }
         },
         {
           "net": "OUTN",
-          "net_id": 2,
+          "net_id": 12,
           "rc_model": "lumped",
           "integrity": {
             "open": {
@@ -427,20 +595,36 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 11.879141,
-              "computed_ff": 11.879141,
+              "declared_ff": 11.884114,
+              "computed_ff": 11.884114,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 295.3624,
+              "metal_resistance_ohm": 1026.7646,
+              "poly_dead_end_ohm": 295.3624,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$14.D",
+                "$15.D",
+                "$9.D"
+              ],
+              "details_truncated": false,
+              "reason": null
             }
           }
         },
         {
           "net": "OUTP",
-          "net_id": 4,
+          "net_id": 3,
           "rc_model": "lumped",
           "integrity": {
             "open": {
@@ -476,14 +660,30 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 11.510864,
-              "computed_ff": 11.510864,
+              "declared_ff": 11.512656,
+              "computed_ff": 11.512656,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 295.3624,
+              "metal_resistance_ohm": 1025.0069,
+              "poly_dead_end_ohm": 295.3624,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 3,
+              "non_gate_terminals": [
+                "$3.D",
+                "$12.D",
+                "$13.D"
+              ],
+              "details_truncated": false,
+              "reason": null
             }
           }
         },
@@ -525,14 +725,37 @@
             },
             "capacitance": {
               "status": "pass",
-              "declared_ff": 21.137727,
-              "computed_ff": 21.137727,
+              "declared_ff": 23.254798,
+              "computed_ff": 23.254798,
               "delta_ff": 0.0,
               "reason": null,
               "tolerance": {
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "pass",
+              "cause": null,
+              "poly_resistance_ohm": 390.0097,
+              "metal_resistance_ohm": 1696.1921,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 1,
+              "non_gate_terminal_count": 10,
+              "non_gate_terminals": [
+                "$12.S",
+                "$12.B",
+                "$13.S",
+                "$13.B",
+                "$14.B",
+                "$14.S",
+                "$15.B",
+                "$15.S",
+                "$17.B",
+                "$18.A"
+              ],
+              "details_truncated": false,
+              "reason": null
             }
           }
         },
@@ -582,12 +805,24 @@
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 590.7248,
+              "metal_resistance_ohm": 31.3539,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 0,
+              "non_gate_terminals": [],
+              "details_truncated": false,
+              "reason": "no non-gate leg: every leg is a MOS gate, so the poly term is each leg's own lead resistance"
             }
           }
         },
         {
           "net": "VINP",
-          "net_id": 12,
+          "net_id": 5,
           "rc_model": "lumped",
           "integrity": {
             "open": {
@@ -631,12 +866,25 @@
                 "absolute_ff": 1e-06,
                 "relative": 1e-09
               }
+            },
+            "poly_dominance": {
+              "status": "not_applicable",
+              "cause": null,
+              "poly_resistance_ohm": 590.7248,
+              "metal_resistance_ohm": 30.6821,
+              "poly_dead_end_ohm": null,
+              "gate_terminal_count": 2,
+              "non_gate_terminal_count": 0,
+              "non_gate_terminals": [],
+              "details_truncated": false,
+              "reason": "no non-gate leg: every leg is a MOS gate, so the poly term is each leg's own lead resistance"
             }
           }
         }
       ]
     }
   },
+  "tops": null,
   "body_bias": {
     "status": "biased",
     "unbiased_device_count": 0,
@@ -684,140 +932,168 @@
   "delta": [
     {
       "spec_row": "decision_time_50mV_ns",
+      "testbench": null,
+      "measurement": "decision_time_50mV_ns",
       "corner_id": "tt/1.800V/27C",
       "schematic_value": 0.4024999999999998,
-      "extracted_value": 0.5824999999999996,
-      "delta_pct": 44.72,
+      "extracted_value": 0.5474999999999997,
+      "delta_pct": 36.025,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "kickback_loaded_peak_mV",
+      "testbench": null,
+      "measurement": "kickback_loaded_peak_mV",
       "corner_id": "tt/1.800V/27C",
       "schematic_value": 1.8902499999999822,
-      "extracted_value": 2.293149999999966,
-      "delta_pct": 21.315,
+      "extracted_value": 2.552564000000035,
+      "delta_pct": 35.038,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "decision_time_50mV_ns",
+      "testbench": null,
+      "measurement": "decision_time_50mV_ns",
       "corner_id": "ss/1.800V/-40C",
       "schematic_value": 0.35750000000000004,
-      "extracted_value": 0.5225000000000002,
-      "delta_pct": 46.154,
+      "extracted_value": 0.4875000000000002,
+      "delta_pct": 36.364,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "kickback_loaded_peak_mV",
+      "testbench": null,
+      "measurement": "kickback_loaded_peak_mV",
       "corner_id": "ss/1.800V/-40C",
       "schematic_value": 1.860545999999963,
-      "extracted_value": 2.36018299999996,
-      "delta_pct": 26.854,
+      "extracted_value": 2.642582999999976,
+      "delta_pct": 42.033,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "decision_time_50mV_ns",
+      "testbench": null,
+      "measurement": "decision_time_50mV_ns",
       "corner_id": "ff/1.800V/125C",
       "schematic_value": 0.4975,
-      "extracted_value": 0.6874999999999996,
-      "delta_pct": 38.191,
+      "extracted_value": 0.6524999999999995,
+      "delta_pct": 31.156,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "kickback_loaded_peak_mV",
+      "testbench": null,
+      "measurement": "kickback_loaded_peak_mV",
       "corner_id": "ff/1.800V/125C",
       "schematic_value": 1.767677000000023,
-      "extracted_value": 1.9604269999999868,
-      "delta_pct": 10.904,
+      "extracted_value": 2.1750189999999447,
+      "delta_pct": 23.044,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "decision_time_50mV_ns",
+      "testbench": null,
+      "measurement": "decision_time_50mV_ns",
       "corner_id": "sf/1.800V/-40C",
       "schematic_value": 0.3474999999999995,
-      "extracted_value": 0.5124999999999996,
-      "delta_pct": 47.482,
+      "extracted_value": 0.47749999999999965,
+      "delta_pct": 37.41,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "kickback_loaded_peak_mV",
+      "testbench": null,
+      "measurement": "kickback_loaded_peak_mV",
       "corner_id": "sf/1.800V/-40C",
       "schematic_value": 2.0207730000000312,
-      "extracted_value": 2.7204389999999634,
-      "delta_pct": 34.624,
+      "extracted_value": 3.019192000000004,
+      "delta_pct": 49.408,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "decision_time_50mV_ns",
+      "testbench": null,
+      "measurement": "decision_time_50mV_ns",
       "corner_id": "sf/1.800V/125C",
       "schematic_value": 0.47249999999999975,
-      "extracted_value": 0.6625000000000001,
-      "delta_pct": 40.212,
+      "extracted_value": 0.6275000000000002,
+      "delta_pct": 32.804,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "kickback_loaded_peak_mV",
+      "testbench": null,
+      "measurement": "kickback_loaded_peak_mV",
       "corner_id": "sf/1.800V/125C",
       "schematic_value": 1.7837010000000264,
-      "extracted_value": 2.0079349999999607,
-      "delta_pct": 12.571,
+      "extracted_value": 2.245323999999993,
+      "delta_pct": 25.88,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "decision_time_50mV_ns",
+      "testbench": null,
+      "measurement": "decision_time_50mV_ns",
       "corner_id": "fs/1.800V/-40C",
       "schematic_value": 0.3724999999999997,
-      "extracted_value": 0.5374999999999999,
-      "delta_pct": 44.295,
+      "extracted_value": 0.5024999999999998,
+      "delta_pct": 34.899,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "kickback_loaded_peak_mV",
+      "testbench": null,
+      "measurement": "kickback_loaded_peak_mV",
       "corner_id": "fs/1.800V/-40C",
       "schematic_value": 1.8408009999999475,
-      "extracted_value": 2.2897990000000368,
-      "delta_pct": 24.391,
+      "extracted_value": 2.549852000000019,
+      "delta_pct": 38.519,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "decision_time_50mV_ns",
+      "testbench": null,
+      "measurement": "decision_time_50mV_ns",
       "corner_id": "fs/1.800V/125C",
       "schematic_value": 0.5374999999999999,
-      "extracted_value": 0.7574999999999995,
-      "delta_pct": 40.93,
+      "extracted_value": 0.7174999999999997,
+      "delta_pct": 33.488,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
     },
     {
       "spec_row": "kickback_loaded_peak_mV",
+      "testbench": null,
+      "measurement": "kickback_loaded_peak_mV",
       "corner_id": "fs/1.800V/125C",
       "schematic_value": 1.6091019999999734,
-      "extracted_value": 1.693237000000014,
-      "delta_pct": 5.229,
+      "extracted_value": 1.8789790000000028,
+      "delta_pct": 16.772,
       "status": "pass",
       "schematic_status": "pass",
       "extracted_status": "pass"
@@ -857,6 +1133,7 @@
   "schematic_failed": 0,
   "pin_count_mismatch": null,
   "backend_failure": null,
+  "unfinished": [],
   "flat_dut_mismatch": null,
   "pin_order_mismatch": null,
   "model_mismatch": {
@@ -881,24 +1158,302 @@
     },
     "detail": "the reference (schematic) and extracted netlists instantiate different device models/`.subckt`s, and the two sides may be electrically unrelated, so `delta[]` rows could compare two different physical devices rather than a parasitic effect. Only in the reference netlist: sky130_fd_pr__res_high_po_0p35. Only in the extracted netlist: sky130_fd_pr__res_high_po. A common cause: the layout carries no voltage-domain marker geometry, so `klt extract --pdk` bound every MOS to the PDK family's default flavour while the reference netlist names a different one -- see docs/cli/pex.md's `model_mismatch` section"
   },
+  "instance_params_not_carried": {
+    "sky130_fd_pr__nfet_01v8": [
+      "m",
+      "mult",
+      "nf",
+      "nrd",
+      "nrs",
+      "sa",
+      "sb",
+      "sd"
+    ],
+    "sky130_fd_pr__pfet_01v8": [
+      "m",
+      "mult",
+      "nf",
+      "nrd",
+      "nrs",
+      "sa",
+      "sb",
+      "sd"
+    ]
+  },
+  "device_delta": [
+    {
+      "model": "sky130_fd_pr__nfet_01v8",
+      "parameter": "ad",
+      "reference": [
+        "0.232",
+        "2.32",
+        "2.32",
+        "2.32",
+        "3.77",
+        "3.77",
+        "5.8",
+        "11.6",
+        "11.6"
+      ],
+      "extracted": [
+        "0.336",
+        "2.73",
+        "2.73",
+        "2.73",
+        "2.73",
+        "3.36",
+        "3.36",
+        "3.36",
+        "8.4",
+        "16.8",
+        "16.8"
+      ],
+      "status": "differs"
+    },
+    {
+      "model": "sky130_fd_pr__nfet_01v8",
+      "parameter": "as",
+      "reference": [
+        "0.232",
+        "2.32",
+        "2.32",
+        "2.32",
+        "3.77",
+        "3.77",
+        "5.8",
+        "11.6",
+        "11.6"
+      ],
+      "extracted": [
+        "0.336",
+        "2.73",
+        "2.73",
+        "2.73",
+        "2.73",
+        "3.36",
+        "3.36",
+        "3.36",
+        "8.4",
+        "16.8",
+        "16.8"
+      ],
+      "status": "differs"
+    },
+    {
+      "model": "sky130_fd_pr__nfet_01v8",
+      "parameter": "l",
+      "reference": [
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5"
+      ],
+      "extracted": [
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5",
+        "0.5"
+      ],
+      "status": "differs"
+    },
+    {
+      "model": "sky130_fd_pr__nfet_01v8",
+      "parameter": "pd",
+      "reference": [
+        "2.18",
+        "16.58",
+        "16.58",
+        "16.58",
+        "26.58",
+        "26.58",
+        "40.58",
+        "80.58",
+        "80.58"
+      ],
+      "extracted": [
+        "2.44",
+        "13.84",
+        "13.84",
+        "13.84",
+        "13.84",
+        "16.84",
+        "16.84",
+        "16.84",
+        "40.84",
+        "80.84",
+        "80.84"
+      ],
+      "status": "differs"
+    },
+    {
+      "model": "sky130_fd_pr__nfet_01v8",
+      "parameter": "ps",
+      "reference": [
+        "2.18",
+        "16.58",
+        "16.58",
+        "16.58",
+        "26.58",
+        "26.58",
+        "40.58",
+        "80.58",
+        "80.58"
+      ],
+      "extracted": [
+        "2.44",
+        "13.84",
+        "13.84",
+        "13.84",
+        "13.84",
+        "16.84",
+        "16.84",
+        "16.84",
+        "40.84",
+        "80.84",
+        "80.84"
+      ],
+      "status": "differs"
+    },
+    {
+      "model": "sky130_fd_pr__nfet_01v8",
+      "parameter": "w",
+      "reference": [
+        "0.8",
+        "8",
+        "8",
+        "8",
+        "13",
+        "13",
+        "20",
+        "40",
+        "40"
+      ],
+      "extracted": [
+        "0.8",
+        "6.5",
+        "6.5",
+        "6.5",
+        "6.5",
+        "8",
+        "8",
+        "8",
+        "20",
+        "40",
+        "40"
+      ],
+      "status": "differs"
+    },
+    {
+      "model": "sky130_fd_pr__pfet_01v8",
+      "parameter": "ad",
+      "reference": [
+        "2.32",
+        "2.32",
+        "4.64",
+        "4.64"
+      ],
+      "extracted": [
+        "3.36",
+        "3.36",
+        "6.72",
+        "6.72"
+      ],
+      "status": "differs"
+    },
+    {
+      "model": "sky130_fd_pr__pfet_01v8",
+      "parameter": "as",
+      "reference": [
+        "2.32",
+        "2.32",
+        "4.64",
+        "4.64"
+      ],
+      "extracted": [
+        "3.36",
+        "3.36",
+        "6.72",
+        "6.72"
+      ],
+      "status": "differs"
+    },
+    {
+      "model": "sky130_fd_pr__pfet_01v8",
+      "parameter": "pd",
+      "reference": [
+        "16.58",
+        "16.58",
+        "32.58",
+        "32.58"
+      ],
+      "extracted": [
+        "16.84",
+        "16.84",
+        "32.84",
+        "32.84"
+      ],
+      "status": "differs"
+    },
+    {
+      "model": "sky130_fd_pr__pfet_01v8",
+      "parameter": "ps",
+      "reference": [
+        "16.58",
+        "16.58",
+        "32.58",
+        "32.58"
+      ],
+      "extracted": [
+        "16.84",
+        "16.84",
+        "32.84",
+        "32.84"
+      ],
+      "status": "differs"
+    }
+  ],
   "flatten_schematic": false,
   "schematic_flatten": null,
   "provenance": {
-    "klt_version": "0.8.0",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
     "pdk": {
       "name": "sky130A",
       "source": "PDK_ROOT environment variable",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "install": null,
+      "store_layout": "flat"
     },
     "deck": {
       "name": "sky130",
-      "content_hash": "sha256:ba0f97887e3d231aec8b54f1f52f2941ded0228f0234b6759712bcaca0e942e6",
-      "released": true
+      "content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
+      "released": true,
+      "options": {
+        "parasitic_corner": "nominal"
+      },
+      "options_explicit": {
+        "parasitic_corner": false
+      },
+      "options_hash": "sha256:a433e944a4ca6fd4ae89a3d0239b2c0eb35742dd4ccc3b013da947e9d8c0913d"
     },
     "input": {
-      "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c",
+      "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906",
       "role": "layout"
-    }
+    },
+    "klayout_version_mismatch": false
   }
 }

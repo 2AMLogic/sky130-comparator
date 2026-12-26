@@ -136,7 +136,8 @@ script against a THROWAWAY environment instead:
 
     uv venv /tmp/pex-pin-env
     uv pip install --python /tmp/pex-pin-env/bin/python \
-        "klayout-tools==0.8.0" "klayout==0.30.12"
+        "klayout-tools==<KLT_VERSION>" "klayout==<KLAYOUT_VERSION>"
+    (layout/gen_comparator.py; 0.10.10 / 0.30.14 at the time of writing)
     PATH=/tmp/pex-pin-env/bin:$PATH python3 layout/extract_pex.py
 
 Usage:

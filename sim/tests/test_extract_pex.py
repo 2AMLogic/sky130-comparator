@@ -301,7 +301,7 @@ class TestGuards(unittest.TestCase):
         # -- a connectivity no schematic device has. It is on the latch side,
         # so the preamp-partition assertion above stays satisfied and this
         # test exercises the pairing failure alone.
-        mutated = RAW.replace("X$12 OUTP__t0 OUTN__t1", "X$12 OUTP__t0 OUTP__t1", 1)
+        mutated = RAW.replace("X$12 OUTP__t1 OUTN__t0", "X$12 OUTP__t1 OUTP__t1", 1)
         self.assertNotEqual(mutated, RAW)
         _dut, _preamp, _latch, warnings = pex.rewrite(mutated)
         self.assertTrue(any("pairs with no single schematic device" in w

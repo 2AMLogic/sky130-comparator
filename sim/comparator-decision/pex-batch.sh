@@ -7,11 +7,11 @@
 #
 # Why klt is pip-installed by the SUBMITTER, not baked and not installed here:
 # the `sim` image has ngspice but no klt, and the extraction must run at the
-# repo's own pin (klayout-tools 0.8.0 / klayout 0.30.12, `layout/
+# repo's own pin (klayout-tools 0.10.10 / klayout 0.30.14, `layout/
 # gen_comparator.py`'s constants) because extracted resistances are not
 # stable across klt/klayout builds (`layout/extract_pex.py` refuses an
 # off-pin extraction for exactly that reason). The submitter's first-class
-# `--pip klayout-tools==0.8.0 --pip klayout==0.30.12` installs exactly that
+# `--pip klayout-tools==0.10.10 --pip klayout==0.30.14` installs exactly that
 # pin into the job, so this script installs nothing itself — the route's
 # "fetches nothing and installs nothing" rule is honoured by the submitter,
 # not worked around in-job.
@@ -45,7 +45,7 @@
 #       --script sim/comparator-decision/pex-batch.sh \
 #       --output layout/pex-report.json \
 #       --issue <n> --image-profile sim \
-#       --pip klayout-tools==0.8.0 --pip klayout==0.30.12 \
+#       --pip klayout-tools==0.10.10 --pip klayout==0.30.14 \
 #       --wait-for-capacity 600 \
 #       --out <scratch>/collected
 #
@@ -96,7 +96,7 @@ SCRATCH=layout/.klt/pex
 mkdir -p "$SCRATCH"
 
 # The envelope is `--format json`'s stdout, redirected to the deliverable:
-# the pinned klt 0.8.0 predates `--envelope-out` (#4692), and on a failed
+# klt 0.8.0 predates `--envelope-out` (#4692), and on a failed
 # run the redirect simply leaves a partial/empty file behind a non-zero
 # exit status (the error envelope of that klt vintage goes to stderr, which
 # the harness log keeps).

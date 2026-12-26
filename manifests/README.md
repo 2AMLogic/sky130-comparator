@@ -11,7 +11,7 @@ move.
 | File | What it is |
 | --- | --- |
 | `sky130-comparator.json` | The block manifest — `block` (the fleet roll-up's identity for this repo), `kind`, and per-T1-item evidence citations. Grader contract: `klayout-tools` `docs/cli/signoff.md` → "Tier-verdict report". |
-| `design-evidence-tiers.md` | **Vendored copy** of `2AMLogic/klayout-tools`'s checklist doc, pinned at klayout-tools commit `31a3e3c` (byte-for-byte: SHA-256 `c7a1e7e10627fae396007e0ff951734f37d95028b8f49f2e21e802e9f552f318`, MIT-licensed). It was introduced because klt 0.5.0 shipped a pre-item-11 checklist (10 items) while the doc had already grown an eleventh item — "Power delivery (structural)" — on 2026-09-17 (klayout-tools #2025), refined through #31a3e3c (2026-09-21). **The pinned klt now ships all 11 itself** (0.6.0 reports `build_t1_item_count: 11`), so the vendored copy's job is no longer "restore a missing row" but "pin the checklist revision": `--tiers-doc` keeps the record graded against one fixed, hash-recorded doc (`source_doc_content_hash`) rather than whatever revision the installed klt happens to carry. |
+| `design-evidence-tiers.md` | Vendored from the MIT-licensed `klayout-tools==0.10.10` wheel (`klayout_tools/data/design-evidence-tiers.md`). SHA-256 `ac9a88856243cac0ee170e57d6268f102060c1f4f3511cec71353d4ae3eb67c7`. Passing this file via `--tiers-doc` pins the 11-item checklist and records its digest in `source_doc_content_hash`. |
 | `t1-signoff-report.json` | The committed **evidence record**: byte-for-byte `klt signoff --manifest` JSON output as of the pinned klt version below. This is the single row-per-item verdict (`met`/`unmet` plus per-item `reason`) the tracker (issue #3) points at. |
 | `integrator-view.json` | The **rule-9 integrator view** (issue #36): what a full-chip integrator takes, as structured data at a fixed path — top cell, port list, netlist path (with its regeneration command), GDS path, measured area, maturity rung, provenance. Honest nulls: where an artifact does not exist yet, its field carries a `"not yet produced"` note instead of a fabricated value — the gate accepts a null `gds` or `measured_area` only with that note, and holds a non-null one to the same existence check (`scripts/check-integrator-view.py` rule 5); the file itself is the record of which fields are null today. The maturity rung always agrees with `t1-signoff-report.json`'s graded verdict. Consumers and their requirement rows live in [`spec/consumers.md`](../spec/consumers.md); this file is the data half of that record. |
 | `append-only-waivers.json` | The **append-only waiver manifest** (issue #326, [DR-011](../spec/decision-records/DR-011-append-only-waiver-manifest.md)): the standing, reviewable list of every exception to the rule that committed `sim/` evidence is append-only ([`sim/README.md`](../sim/README.md) → "Append-only rule"). Each entry is `{"decision_record", "paths", "base_sha"}` naming exact protected paths (no globs), and it waives a *removal* only if the cited record, **as read at the comparison base**, has a `Status` beginning `ratified`, contains the path as a literal string, and the path's blob at the base equals its blob at `base_sha`; a modification or type change is never waivable. `scripts/check-sim-append-only.py` validates the manifest on every run, so a malformed one fails the gate even when no protected path changed (issue #349); an absent or empty manifest waives nothing. |
@@ -20,7 +20,7 @@ move.
 
 **T1 is not awarded and no catalog tier is claimed. One row is open:
 item 6 "Statistical claims carry Monte Carlo evidence", `unmet` with
-`reason: partial_coverage` over a declared gap. Every other T1 item is
+`reason: partial_coverage` over declared gaps. Every other T1 item is
 `met`: item 1 "Design sources", item 2 "Layout", item 3 "DRC clean", item
 4 "LVS clean", item 5 "Full corner verification vs a ratified spec" (since
 DR-015; see below), item 7 "Post-layout verification" (cited from
@@ -47,11 +47,14 @@ convention difference
 (the item-5 decision-time measurement's 50 ps trigger convention; the
 interpolated pick-off behind item 6's 64.052698 V/V gain; the item-5 power
 card's retained-period window), and the gap
-rationale under its `gaps/` directory. The open gap: **`noise_ir_tran`** (item 6 — waiting on
-[klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762);
-the transient-noise MC has no `klt sim` expression and its per-draw values
+rationale under its `gaps/` directory. Item 6's **`offset_sigma_extracted`**
+row needs the new extracted body measured on the shared fleet
+([#603](https://github.com/2AMLogic/sky130-comparator/issues/603)).
+The **`noise_ir_tran`** gap is waiting on
+[klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762).
+The transient-noise MC has no `klt sim` expression and its per-draw values
 are not committed, so no `klt yield` report can be derived without inventing
-numbers).
+numbers.
 
 The count of record is the report's own `t1_met_count`/`t1_item_count`; this
 file states the per-item verdicts but deliberately does not restate the tally
@@ -79,7 +82,7 @@ tool-checked layout evidence is items 3, 4 and 11.
 
 **Item 10, "Repo hygiene"** (issue #189) is cited from `evidence/item10.json`,
 the envelope `klt signoff --attest 10 --inventory attest/item10.json -o
-evidence/item10.json` produces (11/11 checks, klt 0.8.0). The manifest cites it
+evidence/item10.json` produces (klt 0.10.10). The manifest cites it
 with the inventory's hash (`sha256:0a3c842f…`), and CI re-runs the same command
 with `--check evidence/item10.json`, which exits 3 (`drifted`) when an
 inventoried file or gate changes. The envelope hashes `README.md`, `LICENSE`,
@@ -91,9 +94,9 @@ byte appended to `LICENSE`): `--check` went `match` (exit 0) to `drifted`
 **Items 1 and 9 — attested** (issues #186, #189). Item 1, "Design sources",
 is cited from `evidence/item1.json`, the envelope `klt signoff --attest 1
 --inventory attest/item1.json -o evidence/item1.json` produces (4/4 checks,
-klt 0.8.0); item 9, "Testbenches shipped", from `evidence/item9.json`, produced
+klt 0.10.10); item 9, "Testbenches shipped", from `evidence/item9.json`, produced
 the same way with `--attest 9 --inventory attest/item9.json` (33/33 checks,
-klt 0.8.0). The manifest cites each with its inventory's hash
+klt 0.10.10). The manifest cites each with its inventory's hash
 (`sha256:5802a001…` and `sha256:c1ded433…`), and CI re-runs both commands with
 `--check`, which exits 3 (`drifted`) when an inventoried file changes. Item 1's
 envelope hashes `design/comparator.sch`, `design/netlist.sh` and
@@ -106,8 +109,8 @@ through xschem), and item 9 a `cold_start` command check (`bash
 sim/selftest.sh --quick`) plus `pin` checks over `sim/pdk.json` /
 `sim/toolchain.json`. Both were produced on a matching host and every such
 check **passed** — item 9's two `pin` checks record `pins.pdk` (sky130A) and
-`pins.tools` (ngspice 46, xschem 3.4.7, klayout 0.30.12, with the klt version
-at `pins.tools.klt` = `0.8.0`; there is no top-level `tools` key), and both
+`pins.tools` (ngspice 46, xschem 3.4.7, klayout 0.30.14, with the klt version
+at `pins.tools.klt` = `0.10.10`; there is no top-level `tools` key), and both
 command checks exited 0. That is why CI re-checks them in the jobs carrying
 those tools (item 9 inside `harness-selftest`'s `sim/selftest.sh
 --require-pdk` run, item 1 in `item1-netlist-check`, which needs xschem) while item 10's PDK-free re-check runs in the signoff job. The worker-toolchain gap
@@ -141,7 +144,7 @@ is run over `layout/comparator.gds` against the item-1 netlist
 `design/netlist.sh` writes out of `design/comparator.sch`, hand-edited
 nowhere); the envelope is committed at
 [`layout/lvs-report.json`](../layout/lvs-report.json) and reports
-`engine: "klayout"` (0.30.12), `status: "match"`, 0 errors, 16/16 devices and
+`engine: "klayout"` (0.30.14), `status: "match"`, 0 errors, 16/16 devices and
 12/12 nets paired, `power_connectivity.status: "unchecked"`. The citation was
 withheld while the three poly resistors were drawn at 0.42 µm against the
 schematic's `res_high_po_0p35` (0.35 µm) and the match held only at klt's
@@ -190,7 +193,7 @@ one `klt pex` envelope over the current `layout/comparator.gds` (input
 content-hash `sha256:d626061f…`, the same GDS pin items 3/4/11 cite), produced
 with `--measure-command scripts/pex-measure-command.py --corners all` and
 `--reference-netlist sim/comparator-decision/testbench/comparator_core.spice`,
-at the repo's toolchain pin (klt 0.8.0 / klayout 0.30.12, open_pdks `f6eeac7`).
+at the repo's toolchain pin (klt 0.10.10 / klayout 0.30.14, open_pdks `f6eeac7`).
 It was run on the batch route (`sim/comparator-decision/pex-batch.sh`, one
 repo-script job on the `sim` image profile with the pin pip-installed by the
 submitter — the #127 operator ruling; a dispatch worker is not a supported
@@ -242,7 +245,7 @@ re-draw representation, 16 drawn vs 18 extracted device cards), and
 caller-supplied adapter, not by `klt sim` testbenches. Offset sigma and
 `noise-tran` are **not** rows of this envelope (Monte Carlo / chunked
 campaigns that cannot fit one `--measure-timeout-s` invocation). Item 6
-covers extracted offset sigma (#412); `noise_ir_tran` remains a gap there.
+has gaps for the current extraction's offset sigma (#603) and `noise_ir_tran`.
 
 **Item 11 ("Power delivery (structural)")** is cited as the compound entry
 `layout/erc-report.json` + `layout/lvs-report.json`. The ERC half is clean:
@@ -265,14 +268,14 @@ supply question only (IR drop/EM are `klt power`, outside it). See
 
 **Items 5 and 6 — the #188 evidence model.** Both items are cited through
 the `spec_rows` multi-citation form (klayout-tools #2959/#2908, carried by
-the pinned klt 0.8.0): the manifest declares each item's row set, each
+the pinned klt 0.10.10): the manifest declares each item's row set, each
 citation names the rows it covers and pins its artifact by content hash, and
 the grader derives coverage from the envelope's own `spec_row`-tagged,
 `limits`-bearing measurements (`row_sources: "derived"`, not the manifest's
 say-so). The envelopes live in
 [`sim/comparator-decision/klt-t1/`](../sim/comparator-decision/klt-t1/README.md):
 `report-regen.json` / `report-kickback.json` / `report-noise.json` /
-`report-power.json` are
+`report-power-klt-0.10.10.json` are
 `klt sim` runs over the seven graded PVT corners with the ratified target
 bounds as graded limits, and `yield/report-{tt_mm,ss_mm}.json` are `klt
 yield` reports over a fresh N=200 offset Monte Carlo run as `klt sim`
@@ -282,15 +285,14 @@ campaigns' own convention — plus a 4×-sigma known-bad leg that grades
 old premise — "the `sim/` harness records evidence as append-only Markdown
 records, not `klt` JSON envelopes, so nothing gradeable can be cited" — is
 what #188 retired, by making the envelope-producing runs themselves klt-native.
-Item 5's `power` gap closed when DR-015 ratified the row. `report-power.json`
+Item 5's `power` gap closed when DR-015 ratified the row. `report-power-klt-0.10.10.json`
 is `run.py power`'s own deck over the extracted DUT at the top of the
 ratified supply range, one card averaging the delivered power over the
 retained periods, and `scripts/t1-items56-envelope.py --check` holds its
 figures to the committed `run.py power` records; with every row derived the
-item grades `met`. Item 6 stays `unmet`/`partial_coverage` because of its
-declared gap (`noise_ir_tran` →
-klayout-tools#7762): a gap blocks the tier by design, and it names
-the issue that would close it.
+item grades `met`. Item 6 grades `unmet`/`partial_coverage` while
+`offset_sigma_extracted` (#603) and `noise_ir_tran` (klayout-tools#7762)
+remain open.
 
 Item 7 renders `met` from the `pex`-kind envelope above (#187); item 6 is
 the open row. Item 8 is the one exception to the "no hand-assembled
@@ -347,56 +349,17 @@ opt-in `"kind": "generic"` envelope, whose pass predicate is literally
 [`sim/characterization-report.md`](../sim/characterization-report.md), checks
 that it covers five rows, or checks that anything in it is true.
 
-So the `met` row is a **claimant assertion**, and this file states its exact
-scope. It asserts two things:
+The item 8 verdict records the existence and freshness of the aggregated
+report. It lists the ratified bounds for all five rows, the schematic
+measurements and each post-layout result measured on the current extraction.
+Only power has post-layout measurements for klt 0.10.10. Its worst corner
+is 461.78 µW at ss/−40 °C against the 750 µW target. The report identifies
+the pending measurements for offset, noise, decision time, kickback and the
+reset screen. [Re-qualification tracker](https://github.com/2AMLogic/sky130-comparator/issues/603)
 
-1. **Aggregation** — one artifact exists that covers all five target-spec rows
-   (Offset sigma, Input-referred noise, Decision time vs. overdrive, Kickback,
-   Supply/power), each with its ratification status, its bounds, the measured
-   figure at every condition that has one — schematic and post-layout, across
-   the seven graded PVT corners with the schematic→post-layout ratio per row —
-   and the `sim/comparator-decision/records/*.md` record each figure rests on.
-2. **Currency** — that report and every artifact its "Evidence index" names are
-   byte-for-byte the ones the citation was generated against. This half is
-   mechanically enforced; see "How freshness is enforced" below.
-
-It asserts **nothing whatsoever about whether any bound is met**, and the rows
-below are live counter-examples that a reader must not smooth over:
-
-- **Input-referred noise.** The bound is RATIFIED, every measured figure clears
-  it, and for a while the row was still **not** compliant-as-read:
-  [DR-006](../spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md)
-  moved its *compliance basis* from RATIFIED-and-clear to **RATIFIED, basis
-  OPEN**, because the post-layout worst corner (`fs`/125 °C, 0.9423 mV rms
-  against a ≤ 1.0 mV target, on a figure the methodology states is a **lower**
-  bound) leaves only 0.335 mV rms of quadrature headroom for the excluded
-  regeneration-phase term, where DR-002 ratified the row on an argument that
-  ~0.90 mV would be needed. **DR-006's closure condition has since run**
-  ([#83](https://github.com/2AMLogic/sky130-comparator/issues/83)): post-layout
-  `noise-tran` at `fs`/125 °C measures 0.2540 mV rms differential
-  regeneration-inclusive (3.94× under the target; 3.32× at its 95% CI's upper
-  bound), and **DR-006 Amendment 1 closes the target-bound basis**. What
-  remains recorded rather than closed: the ≤ 0.6 mV **stretch** figure is still
-  breached at four of seven corners on the AC basis, and five graded corners are
-  still unmeasured post-layout for `noise-tran`. The point for *this* document
-  is unchanged either way — a `met` item 8 never closed that basis, weakened
-  it, or implied it away; the measurement did.
-- **Supply / power.** Ratified by DR-015 at ≤ 750 µW average (stretch
-  ≤ 500 µW), and the design meets the target on both netlists — but the
-  stretch holds only on the extracted netlist, which clears it only because
-  the extractor's lumped wire resistance limits the latch current; the
-  schematic netlist breaches it at five of seven corners. A `met` item 8
-  says a report covers this row honestly, not that every figure of the row
-  is met or that its basis is settled.
-
-This is the same register as the item-4, item-7 and item-11 paragraphs above,
-reached from the other direction. There, real passing evidence is **not** cited
-because citing it would tell a fleet integrator something untrue. Here the
-citation *is* made, because the thing it asserts — "an aggregated, current
-characterization artifact exists" — is exactly what item 8 asks for and is
-exactly true. What must not happen is the two being conflated: a `met` item 8
-next to an open item 6 does not mean the characterization is signed off, it
-means the aggregation exists.
+The [archived klt 0.8.0 report](../sim/characterization-report-klt-0.8.0.md)
+retains the previous layout’s per-corner tables and comparisons. The active
+item 8 evidence index contains only the sources for the current report.
 
 ### How freshness is enforced
 
@@ -410,7 +373,10 @@ Item 8's manifest entry is **command-backed**, not file-backed:
 stdout. The script re-hashes the report and every artifact its Evidence index
 names against the pins committed in
 [`sim/characterization-envelope.json`](../sim/characterization-envelope.json),
-and emits `status: "pass"` only when everything matches — so an edited report,
+and compares each indexed extracted record’s measured DUT hash to the current
+netlist. Noise records hash a corner-specific deck, so the runner also records
+the source extraction and partition hashes. The command emits `status: "pass"`
+only when everything matches — so an edited report,
 a regenerated evidence record, a vanished record, or an index that has drifted
 out of step with the pins each render item 8 `unmet`/`check_failed` rather than
 grading a stale document. Regenerate with
@@ -532,7 +498,7 @@ see "The current verdict, honestly" above, and read them against
 [`layout/README.md`](../layout/README.md)'s claim.
 
 CI (`.github/workflows/t1-signoff.yml`) installs klt **pinned to
-`klayout-tools==0.8.0`** on the **`klayout==0.30.12`** engine — the build
+`klayout-tools==0.10.10`** on the **`klayout==0.30.14`** engine — the build
 that graded the committed record — then runs the gate's hermetic selftest
 and the live gate. Bump the pin deliberately, regenerate the record in the
 same change (see above), and note that a klt whose own checklist differs
