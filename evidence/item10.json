@@ -17,7 +17,7 @@
         "role": "hygiene",
         "path": ".github/workflows/t1-signoff.yml",
         "passed": true,
-        "content_hash": "sha256:0ef532f3500668b0b6faf2ac964786dc63338ed61e0a9ae419f49153d4412c39"
+        "content_hash": "sha256:355ccdcfc9c578c1f9c4fdec1eec2b9c1bdb5477b33cf597f78df46f523953f8"
       },
       {
         "check": "present",
@@ -31,7 +31,7 @@
         "role": "hygiene",
         "path": "README.md",
         "passed": true,
-        "content_hash": "sha256:53b026a8a19e49f4d38d114c77c1342532a5df6b6d69f05f52c6728a07ba99f8"
+        "content_hash": "sha256:df56f480cf51c8a30a3658c8d8e720c9c41ca38326dae63204673fa4ffeacc13"
       },
       {
         "check": "present",
@@ -161,11 +161,14 @@
         "exit_status": 0,
         "passed": true
       }
-    ]
+    ],
+    "description": "T1 item 10 (repo hygiene): README, LICENSE, the spec table and the CI workflow, plus the hermetic (stdlib-only) CI gates and their selftests, each of which exits non-zero on failure."
   },
   "provenance": {
-    "klt_version": "0.8.0",
-    "klayout_version": null,
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": null,
     "input": {

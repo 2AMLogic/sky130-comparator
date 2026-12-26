@@ -234,7 +234,7 @@ class PowerRequestTests(unittest.TestCase):
 
     def test_later_record_at_another_duty_does_not_replace_campaign_evidence(self):
         def add_record(root: Path):
-            path = root / env.POWER_RECORDS_REL / "20261214-071749-df5881a.md"
+            path = root / env.POWER_RECORDS_REL / "20261226-051458-9ed3d26.md"
             later = path.with_name("20261215-071749-df5881a.md")
             later.write_text(path.read_text().replace(path.stem, later.stem)
                              .replace("evaluate duty 0.5", "evaluate duty 0.7")
@@ -246,10 +246,10 @@ class PowerRequestTests(unittest.TestCase):
                               ("| OK |", "| CONVERGENCE: spread exceeds tolerance |")):
             with self.subTest(after=after):
                 def fail_check(root: Path):
-                    path = root / env.POWER_RECORDS_REL / "20261214-071749-df5881a.md"
+                    path = root / env.POWER_RECORDS_REL / "20261226-051458-9ed3d26.md"
                     path.write_text(path.read_text().replace(before, after))
                 (problem,) = self._staged(fail_check)
-                self.assertIn("20261214-071749-df5881a", problem)
+                self.assertIn("20261226-051458-9ed3d26", problem)
                 self.assertIn("self-check", problem)
 
     def test_report_check_bites_on_a_missing_record_and_a_missing_corner(self):

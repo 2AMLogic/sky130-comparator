@@ -24,7 +24,7 @@ manifest citation moves with it.
 | `t_dec` | Decision time vs. overdrive (DR-005) | 5 | covered by `report-regen.json` |
 | `kickback` | Kickback (DR-002) | 5 | covered by `report-kickback.json` |
 | `noise_ir_ac` | Input-referred noise, AC corner-spread basis (DR-002) | 5 | covered by `report-noise.json` |
-| `power` | Supply / power (DR-015) | 5 | covered by `report-power.json` (extracted DUT at 1.98 V, the top of the ratified supply range) |
+| `power` | Supply / power (DR-015) | 5 | covered by `report-power-klt-0.10.10.json` (extracted DUT at 1.98 V, the top of the ratified supply range) |
 | `offset_sigma` | Offset sigma, schematic-DUT MC (DR-002/DR-005) | 6 | covered by `yield/report-tt_mm.json` + `yield/report-ss_mm.json` |
 | `offset_sigma_extracted` | Offset sigma, extracted-DUT N=200 sub-case | 6 | `yield/report-extracted-tt_mm.json` + `yield/report-extracted-ff_mm-calibrated.json` ([#412](https://github.com/2AMLogic/sky130-comparator/issues/412)) |
 | `noise_ir_tran` | Input-referred noise, regeneration-inclusive basis (DR-006 Amdt 1) | 6 | **justified gap**: waiting on [klayout-tools#7762](https://github.com/2AMLogic/klayout-tools/issues/7762) — see [`gaps/noise-tran.md`](gaps/noise-tran.md) |
@@ -77,9 +77,11 @@ figures are not compliance requirements and are compared in prose only.
   corner `fs`/125 °C: **0.8057 mV** against ≤ 1.0 mV (1.24×). This is the
   row's conservative lower-bound basis; the regeneration-inclusive basis and
   its DR-006 history are the item-6 gap above.
-- **`report-power.json`** (request `power-request.json`, body
+- **`report-power-klt-0.10.10.json`** (request `power-request.json`, body
   `bodies/power-body-extracted.spice` = `run.py::_power_deck` with
-  `--dut extracted`, machinery stripped). The row is
+  `--dut extracted`, machinery stripped). Re-measured on the klt 0.10.10
+  extraction (issue #594); `report-power.json` is the same leg on the klt
+  0.8.0 extraction and is kept, uncited. The row is
   [DR-015](../../../spec/decision-records/DR-015-supply-power-at-100mhz.md)'s:
   ≤ 750 µW average at a 100 MHz clock, 50 % evaluate duty, +10 mV about
   0.9 V, 10 fF per output, over 1.62–1.98 V, graded on the extracted
@@ -99,10 +101,11 @@ figures are not compliance requirements and are compared in prose only.
   must agree within `power.py`'s 1 % convergence tolerance). A
   `plausible_range` floor of 0 stands in for `power.py`'s SIGN check, so a
   sign error grades inconclusive instead of passing a one-sided maximum.
-  Worst corner `ss`/−40 °C: **463.354 µW** against ≤ 750 µW (1.62× margin).
+  Worst corner `ss`/−40 °C: **461.816 µW** against ≤ 750 µW (1.62× margin).
   Every corner is within 0.05 % of its record
-  (`../records/20261214-071745-df5881a.md` … `../records/20261214-071808-df5881a.md`;
-  the widest gap is 4.6e−4 relative, at `ff`/125 °C). The stretch
+  (`../records/20261226-051454-9ed3d26.md` … `../records/20261226-051518-9ed3d26.md`;
+  the widest gap is 4.4e−4 relative, at `ff`/125 °C). Against the klt 0.8.0
+  extraction no corner moved by more than 0.33 %. The stretch
   (≤ 500 µW) is not graded here; the
   [characterization report §5](../../characterization-report.md#5-supply--power)
   compares it in prose, where it holds on this netlist at every corner.
@@ -182,6 +185,12 @@ are the conversion's input and are not cited.
 
 ## Provenance
 
+The item-5 power report was re-run on 2026-12-26 for the klt 0.10.10 pin
+(issue #594; receipt `out-power-klt-0.10.10/batch-receipt.json`), and the
+seven extracted `run.py power` records it is held to were minted the same
+day by `power-batch.sh` on the repo-script route. The extracted item-6 legs
+were **not** re-run: their reports still measure the klt 0.8.0 extraction.
+
 The extracted-DUT legs ran on 2026-12-14 with klt 0.10.0 on client and runner
 (`runner_compatibility: match`); the power report on 2026-12-16 with klt
 0.10.0 on the runner and a 0.10.6 development build on the client (also
@@ -208,7 +217,7 @@ Fleet runs (from this directory, one at a time):
 klt sim regen-request.json          -o out-regen          --format json > report-regen.json
 klt sim kickback-request.json       -o out-kickback       --format json > report-kickback.json
 klt sim noise-request.json          -o out-noise          --format json > report-noise.json
-klt sim power-request.json          -o out-power          --format json > report-power.json
+klt sim power-request.json          -o out-power-klt-0.10.10 --format json > report-power-klt-0.10.10.json
 klt sim offset-calib-request.json   -o out-calib          --format json > report-offset-calib.json
 # then: --write --calib-report report-offset-calib.json (bakes the fitted gain)
 klt sim offset-mc-tt_mm-request.json    -o out-offset-mc-tt_mm    --format json > report-offset-mc-tt_mm.json

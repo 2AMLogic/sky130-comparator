@@ -69,11 +69,11 @@
         "content_hash": "sha256:e434ee5a157f25d34b8aed1bd347808dad0123779a3cb25a4c7d553e7fb27ce6"
       },
       {
-        "file": "sim/comparator-decision/klt-t1/report-power.json",
+        "file": "sim/comparator-decision/klt-t1/report-power-klt-0.10.10.json",
         "rows": [
           "power"
         ],
-        "content_hash": "sha256:a02a8729fae5da1c4a3249b8bf374e2ab52801767c01d2bcd149c39a1c925874"
+        "content_hash": "sha256:0ac6eaa47c797bffa513a38304ab0d6b5a53b2abacdba6c25ac416902b38ab8b"
       }
     ],
     "6": [
@@ -108,7 +108,7 @@
     ],
     "7": {
       "file": "layout/pex-report.json",
-      "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c"
+      "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906"
     },
     "8": {
       "command": [
@@ -118,7 +118,7 @@
     },
     "9": {
       "file": "evidence/item9.json",
-      "content_hash": "sha256:c1ded43368ad4d40da2fe9ce497566c8cfc1ad2bc7a1bb297ba90d3592a2d775"
+      "content_hash": "sha256:2202842c337fdf726f1fda0bacdd9e710acd12ed16d3da6b2adc4e5366662161"
     },
     "10": {
       "file": "evidence/item10.json",

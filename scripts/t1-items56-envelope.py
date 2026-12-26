@@ -149,14 +149,19 @@ POWER_RECORDS_REL = "sim/comparator-decision/records"
 # Extracted, 1.98 V references from DR-015's evidence table. Subsequent
 # experiments can use the same corner and supply with a different stimulus.
 POWER_RECORD_IDS = {
-    ("tt", 27): "20261214-071745-df5881a",
-    ("ss", -40): "20261214-071749-df5881a",
-    ("ff", 125): "20261214-071753-df5881a",
-    ("sf", -40): "20261214-071757-df5881a",
-    ("sf", 125): "20261214-071801-df5881a",
-    ("fs", -40): "20261214-071804-df5881a",
-    ("fs", 125): "20261214-071808-df5881a",
+    ("tt", 27): "20261226-051454-9ed3d26",
+    ("ss", -40): "20261226-051458-9ed3d26",
+    ("ff", 125): "20261226-051502-9ed3d26",
+    ("sf", -40): "20261226-051506-9ed3d26",
+    ("sf", 125): "20261226-051510-9ed3d26",
+    ("fs", -40): "20261226-051514-9ed3d26",
+    ("fs", 125): "20261226-051518-9ed3d26",
 }
+#: The power row's report generation. The layout changed under the klt 0.10.10
+#: pin (issue #594), so the row was re-measured and the klt 0.8.0-era
+#: report-power.json stays committed, uncited, at its old name (this
+#: directory's append-only convention for reports).
+POWER_REPORT = "report-power-klt-0.10.10.json"
 POWER_RECORD_REL_TOL = power.POWER_CONV_TOL
 
 #: Offset MC campaign shape -- the committed N=200 campaigns' own
@@ -197,7 +202,7 @@ ITEM5_REPORTS = {
     ROW_T_DEC: "report-regen.json",
     ROW_KICKBACK: "report-kickback.json",
     ROW_NOISE_AC: "report-noise.json",
-    ROW_POWER: "report-power.json",
+    ROW_POWER: POWER_REPORT,
 }
 _ITEM6_LEGS = [*MC_CORNERS, *(f"extracted-{c}" for c in EXTRACTED_MC_CORNERS)]
 ITEM6_REPORTS = {leg: f"yield/report-{leg}.json" for leg in _ITEM6_LEGS}

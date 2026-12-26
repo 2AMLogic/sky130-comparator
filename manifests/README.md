@@ -79,7 +79,7 @@ tool-checked layout evidence is items 3, 4 and 11.
 
 **Item 10, "Repo hygiene"** (issue #189) is cited from `evidence/item10.json`,
 the envelope `klt signoff --attest 10 --inventory attest/item10.json -o
-evidence/item10.json` produces (11/11 checks, klt 0.8.0). The manifest cites it
+evidence/item10.json` produces (klt 0.10.10). The manifest cites it
 with the inventory's hash (`sha256:0a3c842f…`), and CI re-runs the same command
 with `--check evidence/item10.json`, which exits 3 (`drifted`) when an
 inventoried file or gate changes. The envelope hashes `README.md`, `LICENSE`,
@@ -91,9 +91,9 @@ byte appended to `LICENSE`): `--check` went `match` (exit 0) to `drifted`
 **Items 1 and 9 — attested** (issues #186, #189). Item 1, "Design sources",
 is cited from `evidence/item1.json`, the envelope `klt signoff --attest 1
 --inventory attest/item1.json -o evidence/item1.json` produces (4/4 checks,
-klt 0.8.0); item 9, "Testbenches shipped", from `evidence/item9.json`, produced
+klt 0.10.10); item 9, "Testbenches shipped", from `evidence/item9.json`, produced
 the same way with `--attest 9 --inventory attest/item9.json` (33/33 checks,
-klt 0.8.0). The manifest cites each with its inventory's hash
+klt 0.10.10). The manifest cites each with its inventory's hash
 (`sha256:5802a001…` and `sha256:c1ded433…`), and CI re-runs both commands with
 `--check`, which exits 3 (`drifted`) when an inventoried file changes. Item 1's
 envelope hashes `design/comparator.sch`, `design/netlist.sh` and
@@ -106,8 +106,8 @@ through xschem), and item 9 a `cold_start` command check (`bash
 sim/selftest.sh --quick`) plus `pin` checks over `sim/pdk.json` /
 `sim/toolchain.json`. Both were produced on a matching host and every such
 check **passed** — item 9's two `pin` checks record `pins.pdk` (sky130A) and
-`pins.tools` (ngspice 46, xschem 3.4.7, klayout 0.30.12, with the klt version
-at `pins.tools.klt` = `0.8.0`; there is no top-level `tools` key), and both
+`pins.tools` (ngspice 46, xschem 3.4.7, klayout 0.30.14, with the klt version
+at `pins.tools.klt` = `0.10.10`; there is no top-level `tools` key), and both
 command checks exited 0. That is why CI re-checks them in the jobs carrying
 those tools (item 9 inside `harness-selftest`'s `sim/selftest.sh
 --require-pdk` run, item 1 in `item1-netlist-check`, which needs xschem) while item 10's PDK-free re-check runs in the signoff job. The worker-toolchain gap
@@ -141,7 +141,7 @@ is run over `layout/comparator.gds` against the item-1 netlist
 `design/netlist.sh` writes out of `design/comparator.sch`, hand-edited
 nowhere); the envelope is committed at
 [`layout/lvs-report.json`](../layout/lvs-report.json) and reports
-`engine: "klayout"` (0.30.12), `status: "match"`, 0 errors, 16/16 devices and
+`engine: "klayout"` (0.30.14), `status: "match"`, 0 errors, 16/16 devices and
 12/12 nets paired, `power_connectivity.status: "unchecked"`. The citation was
 withheld while the three poly resistors were drawn at 0.42 µm against the
 schematic's `res_high_po_0p35` (0.35 µm) and the match held only at klt's
@@ -190,7 +190,7 @@ one `klt pex` envelope over the current `layout/comparator.gds` (input
 content-hash `sha256:d626061f…`, the same GDS pin items 3/4/11 cite), produced
 with `--measure-command scripts/pex-measure-command.py --corners all` and
 `--reference-netlist sim/comparator-decision/testbench/comparator_core.spice`,
-at the repo's toolchain pin (klt 0.8.0 / klayout 0.30.12, open_pdks `f6eeac7`).
+at the repo's toolchain pin (klt 0.10.10 / klayout 0.30.14, open_pdks `f6eeac7`).
 It was run on the batch route (`sim/comparator-decision/pex-batch.sh`, one
 repo-script job on the `sim` image profile with the pin pip-installed by the
 submitter — the #127 operator ruling; a dispatch worker is not a supported
@@ -265,7 +265,7 @@ supply question only (IR drop/EM are `klt power`, outside it). See
 
 **Items 5 and 6 — the #188 evidence model.** Both items are cited through
 the `spec_rows` multi-citation form (klayout-tools #2959/#2908, carried by
-the pinned klt 0.8.0): the manifest declares each item's row set, each
+the pinned klt 0.10.10): the manifest declares each item's row set, each
 citation names the rows it covers and pins its artifact by content hash, and
 the grader derives coverage from the envelope's own `spec_row`-tagged,
 `limits`-bearing measurements (`row_sources: "derived"`, not the manifest's
@@ -532,7 +532,7 @@ see "The current verdict, honestly" above, and read them against
 [`layout/README.md`](../layout/README.md)'s claim.
 
 CI (`.github/workflows/t1-signoff.yml`) installs klt **pinned to
-`klayout-tools==0.8.0`** on the **`klayout==0.30.12`** engine — the build
+`klayout-tools==0.10.10`** on the **`klayout==0.30.14`** engine — the build
 that graded the committed record — then runs the gate's hermetic selftest
 and the live gate. Bump the pin deliberately, regenerate the record in the
 same change (see above), and note that a klt whose own checklist differs

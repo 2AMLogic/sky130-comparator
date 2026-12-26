@@ -78,11 +78,11 @@ bites: any drift beyond those two keys fails CI naming the file. The committed
 copy keeps the keys its generating host emitted, so either environment can
 regenerate and commit without flip-flopping the gate.
 
-**Toolchain pin.** `klt` (klayout-tools) **0.8.0** on the **klayout
-0.30.12** engine (the engine klt 0.8.0 build-tests against; the LVS, ERC and
-parasitic-extraction envelopes were re-measured under it in issue #204, and
-`gen_comparator.py`, the GDS and the DRC/compose reports were regenerated under
-it in issue #207;
+**Toolchain pin.** `klt` (klayout-tools) **0.10.10** on the **klayout
+0.30.14** engine (the engine klt 0.10.10 build-tests against; the LVS, ERC and
+parasitic-extraction envelopes, `gen_comparator.py`, the GDS and the
+DRC/compose reports were regenerated under it in issue #594, after the 0.8.0 /
+0.30.12 pin of issues #204 and #207;
 `klayout_tools.build_identity.klayout_version_expected()`; issue #123 moved
 both pins together), the same pin as `docs/environment-setup.md` and
 `.github/workflows/t1-signoff.yml`; PDK `sky130A` at open_pdks

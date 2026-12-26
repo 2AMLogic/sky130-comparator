@@ -90,15 +90,15 @@
       "unit": "uW",
       "worst": {
         "corner_id": "ss/novdd/-40C",
-        "value": 463.3542863069,
-        "margin": 286.6457136931,
-        "relative_margin": 0.3821942849241333
+        "value": 461.8161146762,
+        "margin": 288.1838853238,
+        "relative_margin": 0.38424518043173334
       },
       "verdict": "pass",
       "yield": null,
       "sources": [
         {
-          "file": "sim/comparator-decision/klt-t1/report-power.json",
+          "file": "sim/comparator-decision/klt-t1/report-power-klt-0.10.10.json",
           "measurement": "power"
         }
       ]
@@ -187,10 +187,9 @@
   "tier": null,
   "t1_item_count": 11,
   "build_t1_item_count": 11,
-  "t1_met_count": 8,
+  "t1_met_count": 10,
   "unmet_reason_counts": {
-    "partial_coverage": 1,
-    "stale_evidence": 2
+    "partial_coverage": 1
   },
   "source_doc": "manifests/design-evidence-tiers.md",
   "source_doc_content_hash": "sha256:ac9a88856243cac0ee170e57d6268f102060c1f4f3511cec71353d4ae3eb67c7",
@@ -540,13 +539,13 @@
           "input_verified": true
         },
         {
-          "citation": "sim/comparator-decision/klt-t1/report-power.json",
+          "citation": "sim/comparator-decision/klt-t1/report-power-klt-0.10.10.json",
           "rows": [
             "power"
           ],
           "status": "met",
           "reason": null,
-          "content_hash": "sha256:a02a8729fae5da1c4a3249b8bf374e2ab52801767c01d2bcd149c39a1c925874",
+          "content_hash": "sha256:0ac6eaa47c797bffa513a38304ab0d6b5a53b2abacdba6c25ac416902b38ab8b",
           "input_verified": true
         }
       ],
@@ -609,11 +608,11 @@
           }
         },
         {
-          "file": "sim/comparator-decision/klt-t1/report-power.json",
+          "file": "sim/comparator-decision/klt-t1/report-power-klt-0.10.10.json",
           "command": null,
           "kind": "sim",
           "check_status": "pass",
-          "content_hash": "sha256:a02a8729fae5da1c4a3249b8bf374e2ab52801767c01d2bcd149c39a1c925874",
+          "content_hash": "sha256:0ac6eaa47c797bffa513a38304ab0d6b5a53b2abacdba6c25ac416902b38ab8b",
           "input_verified": true,
           "exit_status": 0,
           "sim_closure": {
@@ -747,8 +746,8 @@
         "command": null,
         "kind": "pex",
         "check_status": "pass",
-        "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c",
-        "input_verified": false,
+        "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906",
+        "input_verified": true,
         "exit_status": 0,
         "pex_inputs": [
           {
@@ -795,10 +794,36 @@
       "partition": null,
       "text": "every claimed measurement's testbench committed, with a documented cold-start invocation a third party can run; pinned PDK revision.",
       "notes": [],
-      "status": "unmet",
-      "reason": "stale_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null
+      "citation": {
+        "file": "evidence/item9.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:2202842c337fdf726f1fda0bacdd9e710acd12ed16d3da6b2adc4e5366662161",
+        "input_verified": true,
+        "exit_status": 0,
+        "artifact_binding": {
+          "t1_item": 9,
+          "path": {
+            "path": "attest/item9.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:2202842c337fdf726f1fda0bacdd9e710acd12ed16d3da6b2adc4e5366662161",
+          "input_verified": true,
+          "summary": "T1 item 9 (Testbenches shipped): 64/64 attestation checks passed (klt signoff --attest)",
+          "source": "attest/item9.json",
+          "attestation": {
+            "producer": "klt signoff --attest",
+            "inventory_schema_version": 1,
+            "check_count": 64,
+            "passed_count": 64,
+            "description": "T1 item 9 (testbenches shipped): every bench directory under sim/ -- including all eight sibling modules the comparator-decision driver was split into by issue #224, not just its run.py CLI -- the harness that runs them, and the cold-start self-test. cold_start is the --quick tier (unit tests + environment check, no ngspice) so it runs on a host without the PDK; sim/selftest.sh without --quick is the full simulation tier CI runs in its sim job."
+          }
+        }
+      }
     },
     {
       "tier": "T1",
@@ -807,19 +832,34 @@
       "partition": null,
       "text": "a README stating what the block is, its spec table, and how to reproduce every result; a license; CI that at minimum keeps the harness and evidence formats valid.",
       "notes": [],
-      "status": "unmet",
-      "reason": "stale_evidence",
+      "status": "met",
+      "reason": null,
       "graded_by_build": true,
-      "citation": null,
-      "detail": {
+      "citation": {
+        "file": "evidence/item10.json",
+        "command": null,
+        "kind": "generic",
+        "check_status": "pass",
+        "content_hash": "sha256:dcb10145e46076ae4da28a98437eb2230651cafa44ce408c4f1c619c6c9397dc",
+        "input_verified": true,
+        "exit_status": 0,
         "artifact_binding": {
-          "members": [
-            {
-              "path": ".github/workflows/t1-signoff.yml",
-              "content_hash": "sha256:615303666b5c054bf40c8cd3104efd4e4fb85e41c8f3bad1e8b8d9c0dfac75d2",
-              "status": "stale"
-            }
-          ]
+          "t1_item": 10,
+          "path": {
+            "path": "attest/item10.json",
+            "scope": "repo"
+          },
+          "content_hash": "sha256:dcb10145e46076ae4da28a98437eb2230651cafa44ce408c4f1c619c6c9397dc",
+          "input_verified": true,
+          "summary": "T1 item 10 (Repo hygiene): 13/13 attestation checks passed (klt signoff --attest)",
+          "source": "attest/item10.json",
+          "attestation": {
+            "producer": "klt signoff --attest",
+            "inventory_schema_version": 1,
+            "check_count": 13,
+            "passed_count": 13,
+            "description": "T1 item 10 (repo hygiene): README, LICENSE, the spec table and the CI workflow, plus the hermetic (stdlib-only) CI gates and their selftests, each of which exits non-zero on failure."
+          }
         }
       }
     },
