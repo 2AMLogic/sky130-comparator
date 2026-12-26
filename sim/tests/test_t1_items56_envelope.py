@@ -145,6 +145,114 @@ def _signoff_gate(root: Path):
          "--fresh-report", str(tier_report)], capture_output=True, text=True)
 
 
+class OffsetReplacementTests(unittest.TestCase):
+    def setUp(self):
+        scratch = tempfile.TemporaryDirectory()
+        self.addCleanup(scratch.cleanup)
+        self.root = Path(scratch.name)
+        _stage_inputs(self.root)
+        self.t1 = self.root / env.KLT_T1_DIR.relative_to(REPO_ROOT)
+        self.campaign = self.t1 / "replacement"
+        self.campaign.mkdir()
+        body_hash = env.sha256_file(self.t1 / "bodies" / env.EXTRACTED_BODY)[7:]
+        for name in env.EXTRACTED_OFFSET_REPORTS:
+            data = (self.t1 / name).read_text()
+            old_hash = json.loads(data)["environment"]["netlist_sha256"]
+            report = json.loads(data.replace(old_hash, body_hash))
+            # Reordering genuine draws preserves the yield statistics while
+            # distinguishing both populations from their archived samples.
+            report["corners"].reverse()
+            (self.campaign / name).write_text(json.dumps(report))
+
+        self.manifest_path = self.root / "manifests/sky130-comparator.json"
+        self.manifest = json.loads(self.manifest_path.read_text())
+        with unittest.mock.patch.object(env, "REPO_ROOT", self.root), \
+             unittest.mock.patch.object(env, "KLT_T1_DIR", self.t1):
+            self.assertEqual(env.main(["--write", "--update", "--extracted-calib-report",
+                                       str(self.campaign / env.EXTRACTED_CALIB_REPORT)]), 0)
+            self.citations = [self.make_yield(corner) for corner in env.EXTRACTED_MC_CORNERS]
+        self.manifest["evidence"]["6.analog"] = self.manifest["evidence"]["6"] + self.citations
+        self.manifest_path.write_text(json.dumps(self.manifest))
+        self.ff_samples = self.campaign / env.ITEM6_SAMPLES["extracted-ff_mm"]
+
+    def make_yield(self, corner):
+        leg = f"extracted-{corner}"
+        # Supply the uncalibrated klt yield-samples output from the new inputs.
+        raw = json.loads((self.t1 / f"yield/samples-{leg}.json").read_text())
+        measurement, = raw["measurements"]
+        for role, population in (("nominal", measurement), ("negative_control", measurement["negative_control"])):
+            source = raw["derivation"][role]
+            path = self.campaign / Path(source["path"]).name
+            source.update(path=str(path.relative_to(self.root)), content_hash=env.sha256_file(path))
+            population["samples"].reverse()
+        result = subprocess.CompletedProcess([], 0, stdout=json.dumps(raw))
+        with unittest.mock.patch.object(env.subprocess, "run", return_value=result) as run:
+            self.assertEqual(env.main(["--yield-step", corner, "--extracted", "--campaign-dir", "replacement"]), 0)
+        for role in ("nominal", "negative_control"):
+            self.assertIn(raw["derivation"][role]["path"], run.call_args.args[0])
+
+        samples = self.campaign / env.ITEM6_SAMPLES[leg]
+        report = json.loads((self.t1 / env.ITEM6_REPORTS[leg]).read_text())
+        report["samples"] = str(samples.relative_to(self.root))
+        versioned = samples.with_name(f"qualified-{corner}-v2.json")
+        versioned.write_text(json.dumps(report))
+        return {"file": str(versioned.relative_to(self.root)), "rows": [env.ROW_OFFSET_EXTRACTED],
+                "content_hash": env.sha256_file(samples)}
+
+    def repin_ff(self, samples):
+        self.ff_samples.write_text(json.dumps(samples))
+        self.citations[-1]["content_hash"] = env.sha256_file(self.ff_samples)
+        self.manifest_path.write_text(json.dumps(self.manifest))
+
+    def assert_rejected(self, diagnostic):
+        self.assertIn(diagnostic, "\n".join(env._check_tree(self.root)))
+        gate = _signoff_gate(self.root)
+        self.assertEqual(gate.returncode, 1, gate.stdout + gate.stderr)
+        self.assertIn(diagnostic, gate.stdout)
+
+    def test_versioned_campaign_passes_with_archived_samples_preserved(self):
+        for corner in env.EXTRACTED_MC_CORNERS:
+            path = env.ITEM6_SAMPLES[f"extracted-{corner}"]
+            doc = json.loads((self.campaign / path).read_text())
+            archive = json.loads((self.t1 / path).read_text())
+            self.assertNotEqual(doc["measurements"][0]["samples"], archive["measurements"][0]["samples"])
+            for role, source in env.supporting_reports(self.campaign, corner).items():
+                self.assertEqual(doc["derivation"][role], {"path": str(source.relative_to(self.root)),
+                                                          "content_hash": env.sha256_file(source)})
+        self.assertEqual(env._check_tree(self.root), [])
+        gate = _signoff_gate(self.root)
+        self.assertEqual(gate.returncode, 0, gate.stdout + gate.stderr)
+
+    def test_repinned_archived_samples_or_calibration_are_stale(self):
+        archive = json.loads((self.t1 / env.ITEM6_SAMPLES["extracted-ff_mm"]).read_text())
+        current = json.loads(self.ff_samples.read_text())
+        self.repin_ff(dict(current, measurements=archive["measurements"]))
+        self.assert_rejected("samples disagree")
+
+        old = self.t1 / env.FF_CALIB_REPORT
+        current["derivation"]["calibration"] = {"path": str(old.relative_to(self.root)),
+                                                "content_hash": env.sha256_file(old)}
+        self.repin_ff(current)
+        self.assert_rejected("stale extracted offset report")
+
+    def test_yield_statistics_must_match_the_measured_draws(self):
+        path = self.root / self.citations[-1]["file"]
+        result = json.loads(path.read_text())
+        result["measurements"][0]["distribution"]["mean"] += 1
+        path.write_text(json.dumps(result))
+        self.assert_rejected("stale yield distribution")
+
+    def test_repinned_calibration_with_an_old_worker_receipt_is_stale(self):
+        calibration = self.campaign / env.FF_CALIB_REPORT
+        report = json.loads(calibration.read_text())
+        report["environment"]["remote"]["runner_netlist_closure"] = [{"sha256": "0" * 64}]
+        calibration.write_text(json.dumps(report))
+        samples = json.loads(self.ff_samples.read_text())
+        samples["derivation"]["calibration"]["content_hash"] = env.sha256_file(calibration)
+        self.repin_ff(samples)
+        self.assert_rejected("Spot worker receipt")
+
+
 class OffsetCitationTests(unittest.TestCase):
     def test_qualified_citations_take_precedence_in_both_gates(self):
         with tempfile.TemporaryDirectory() as d:

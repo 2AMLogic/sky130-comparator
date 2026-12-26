@@ -115,8 +115,9 @@ from _gate_common import analog_citations, report_cases, sha256_file  # noqa: E4
 from _t1_offset_evidence import (  # noqa: E402
     EXTRACTED_BODY, EXTRACTED_CALIB_REPORT, EXTRACTED_MC_CORNERS, EXTRACTED_OFFSET_REPORTS,
     FF_ARCHIVED_GAIN, FF_CALIB_REPORT, ITEM6_REPORTS, ITEM6_SAMPLES, MC_CORNERS, MC_TEMP_C,
+    CONTROL_DESCRIPTION, MC_N, MC_SEED, MC_CONTROL_SEED, MC_CONTROL_SCALE,
     ROW_OFFSET_EXTRACTED, calib_points, calibrate_ff_samples, check_offset_citations,
-    fit_slope_from_calib_report,
+    fit_slope_from_calib_report, sample_provenance, supporting_reports,
 )
 from _t1_power_evidence import (  # noqa: E402
     POWER_BODY, POWER_RECORD_IDS, POWER_RECORDS_REL, ROW_POWER, check_power_citations,
@@ -151,22 +152,10 @@ OFFSET_TARGET_SIGMA = 3.0
 #: directory's append-only convention for reports).
 POWER_REPORT = "report-power-klt-0.10.10.json"
 
-#: DR-005 nominal population size and starting seed.
-MC_N = 200
-MC_SEED = 1
 #: The calibration leg ran before the fleet's post-layout runtime was known,
 #: so it allowed offset.py's 35-285 s worker figure; it measured 3.4 s a deck.
 EXTRACTED_CALIB_TIMEOUT_S = 900
 EXTRACTED_MC_TIMEOUT_S = 120
-#: Known-bad leg: 4x nominal per-instance mismatch sigma, independently
-#: seeded. 4x is the smallest round scale that degrades the +/-15 mV window
-#: far enough for N=200 to separate the control's Clopper-Pearson interval
-#: from the nominal's (the yield report's `negative_control.verdict` must
-#: read `detected`; a 3x sigma sits ~2.15 sigma from the window edge and
-#: N=200 cannot resolve that at 95% confidence).
-MC_CONTROL_SCALE = 4.0
-MC_CONTROL_SEED = 424242
-
 #: `klt yield` producer pin: the release that runs the yield steps. The
 #: grading side is the repo's klt signoff pin (0.8.0) and reads schema-1
 #: yield reports regardless of which newer producer wrote them.
@@ -605,9 +594,19 @@ def _recorded_gain(t1_dir: Path, name: str = "offset-gain.json") -> float | None
     return json.loads(gain_file.read_text())["gain_v_per_v"]
 
 
+def _extracted_calibration(t1_dir: Path) -> Path:
+    """The tt sweep used to emit the current measurement cards."""
+    gain = t1_dir / "offset-extracted-gain.json"
+    source = json.loads(gain.read_text())["source"] if gain.exists() else EXTRACTED_CALIB_REPORT
+    path = (t1_dir / source).resolve()
+    path.relative_to(t1_dir.resolve())
+    return path
+
+
 def _generated_files(gain_v_per_v: float | None, fragment: Path = FRAGMENT,
                      extracted_gain: float | None = None,
-                     pex_fragment: Path = PEX_FRAGMENT) -> dict[str, str]:
+                     pex_fragment: Path = PEX_FRAGMENT,
+                     extracted_calibration: str = EXTRACTED_CALIB_REPORT) -> dict[str, str]:
     files = {}
     files.update({f"bodies/{k}": v for k, v in _emit_bodies(fragment, pex_fragment).items()})
     files.update(_emit_requests(gain_v_per_v, extracted_gain))
@@ -615,7 +614,7 @@ def _generated_files(gain_v_per_v: float | None, fragment: Path = FRAGMENT,
     for name, gain, source, fit in (
         ("offset-gain.json", gain_v_per_v, "report-offset-calib.json",
          "zero-intercept least squares of pkdiff_mv over vindiff_mv"),
-        ("offset-extracted-gain.json", extracted_gain, EXTRACTED_CALIB_REPORT,
+        ("offset-extracted-gain.json", extracted_gain, extracted_calibration,
          "least-squares slope (free intercept) of pkdiff_mv over vindiff_mv"),
     ):
         if gain is not None:
@@ -638,13 +637,17 @@ def cmd_write(update: bool, calib_report: str | None,
         print("note: no gain recorded yet; Monte Carlo requests deferred "
               "(run the calibration leg, then --write --calib-report)")
     extracted_gain = _recorded_gain(KLT_T1_DIR, "offset-extracted-gain.json")
-    source = KLT_T1_DIR / EXTRACTED_CALIB_REPORT
+    source = _extracted_calibration(KLT_T1_DIR)
     if extracted_calib_report:
-        source = Path(extracted_calib_report)
+        source = Path(extracted_calib_report).resolve()
     if extracted_calib_report or source.is_file():
         extracted_gain = fit_slope_from_calib_report(json.loads(source.read_text()))
         print(f"fitted post-layout pick-off gain: {extracted_gain:.6f} V/V")
-    files = _generated_files(gain, extracted_gain=extracted_gain)
+    # A scratch calibration can still be used to prepare requests before its
+    # report is staged. The gate refits the committed source when it is cited.
+    source_name = (str(source.relative_to(KLT_T1_DIR)) if source.is_relative_to(KLT_T1_DIR)
+                   else EXTRACTED_CALIB_REPORT)
+    files = _generated_files(gain, extracted_gain=extracted_gain, extracted_calibration=source_name)
     KLT_T1_DIR.mkdir(parents=True, exist_ok=True)
     (KLT_T1_DIR / "bodies").mkdir(exist_ok=True)
     (KLT_T1_DIR / "yield").mkdir(exist_ok=True)
@@ -672,17 +675,20 @@ def _check_tree(root: Path) -> list[str]:
     manifest = json.loads((root / "manifests/sky130-comparator.json").read_text())
     citations = analog_citations(manifest, "6")
     extracted_gain = _recorded_gain(t1_dir, "offset-extracted-gain.json")
+    source = _extracted_calibration(t1_dir)
     if any(ROW_OFFSET_EXTRACTED in (entry.get("rows") or []) for entry in citations):
         # Refit the source sweep independently of the optional --write inputs.
         # Losing both the gain and all its derived files must fail closed.
-        source = t1_dir / EXTRACTED_CALIB_REPORT
-        if source.is_file():
+        if not source.is_file():
+            problems.append(f"missing: {source.name}")
+        else:
             try:
                 extracted_gain = fit_slope_from_calib_report(json.loads(source.read_text()))
             except (ValueError, KeyError, SystemExit) as error:
                 problems.append(f"invalid {source.name}: {error}")
     files = _generated_files(
-        _recorded_gain(t1_dir), fragment, extracted_gain, pex_fragment)
+        _recorded_gain(t1_dir), fragment, extracted_gain, pex_fragment,
+        str(source.relative_to(t1_dir)))
     for rel, text in sorted(files.items()):
         path = t1_dir / rel
         if not path.exists():
@@ -750,31 +756,34 @@ def cmd_check() -> int:
     return 1 if problems else 0
 
 
-def cmd_pins() -> int:
+def cmd_pins(campaign_dir: Path | None = None) -> int:
+    campaign_dir = campaign_dir or KLT_T1_DIR
     pins: dict[str, str] = {}
     for row, rel in ITEM5_REPORTS.items():
         report = json.loads((KLT_T1_DIR / rel).read_text())
         pins[rel] = report["provenance"]["input"]["content_hash"]
     for corner, rel in ITEM6_REPORTS.items():
         samples = ITEM6_SAMPLES[corner]
-        if corner == "extracted-ff_mm" and not (KLT_T1_DIR / samples).exists():
+        directory = campaign_dir if corner.startswith("extracted-") else KLT_T1_DIR
+        if corner == "extracted-ff_mm" and not (directory / samples).exists():
             continue  # pins are only available after the ff calibration
-        pins[rel] = sha256_file(KLT_T1_DIR / samples)
+        pins[str((directory / rel).relative_to(KLT_T1_DIR))] = sha256_file(directory / samples)
     print(json.dumps(pins, indent=2))
     return 0
 
 
-def cmd_yield_step(corner: str, extracted: bool = False) -> int:
+def cmd_yield_step(corner: str, extracted: bool = False, campaign_dir: Path | None = None) -> int:
+    campaign_dir = campaign_dir or KLT_T1_DIR
     corners = EXTRACTED_MC_CORNERS if extracted else MC_CORNERS
     tag = "extracted-" if extracted else ""
     if corner not in corners:
         raise SystemExit(f"corner must be one of {corners}")
-    nominal = KLT_T1_DIR / f"report-offset-{tag}mc-{corner}.json"
-    control = KLT_T1_DIR / f"report-offset-{tag}ctl-{corner}.json"
+    nominal = campaign_dir / f"report-offset-{tag}mc-{corner}.json"
+    control = campaign_dir / f"report-offset-{tag}ctl-{corner}.json"
     for p in (nominal, control):
         if not p.exists():
             raise SystemExit(f"missing {p.name}: run both Monte Carlo legs first")
-    out = KLT_T1_DIR / ITEM6_SAMPLES[tag + corner]
+    out = campaign_dir / ITEM6_SAMPLES[tag + corner]
     # Repo-relative paths from the repo root, the convention committed
     # artifacts follow (klt yield's report echoes the samples path as given,
     # and the signoff grader resolves it against its own working directory;
@@ -783,9 +792,7 @@ def cmd_yield_step(corner: str, extracted: bool = False) -> int:
     argv = [
         "uvx", "--from", YIELD_UVX_FROM, "klt", "yield-samples",
         rel(nominal), "--negative-control", rel(control),
-        "--description",
-        f"per-instance mismatch sigma scaled {MC_CONTROL_SCALE:g}x "
-        f"(monte_carlo.mismatch_scale), seed {MC_CONTROL_SEED}",
+        "--description", CONTROL_DESCRIPTION,
         "--format", "json",
     ]
     proc = subprocess.run(argv, capture_output=True, text=True, cwd=str(REPO_ROOT))
@@ -794,18 +801,16 @@ def cmd_yield_step(corner: str, extracted: bool = False) -> int:
         raise SystemExit(f"klt yield-samples exited {proc.returncode}")
     doc = json.loads(proc.stdout)
     if extracted and corner == "ff_mm":
-        calibrate_ff_samples(doc, KLT_T1_DIR / FF_CALIB_REPORT)
+        calibrate_ff_samples(doc, campaign_dir / FF_CALIB_REPORT)
+    if extracted and campaign_dir != KLT_T1_DIR:
+        for role, path in supporting_reports(campaign_dir, corner).items():
+            doc["derivation"][role] = {"path": rel(path), "content_hash": sha256_file(path)}
     # Run provenance, the block the yield report records on its own source:
     # seed/N from the campaign, the corner matrix the row's MC basis covers,
     # and the RNG identity (sky130 AGAUSS per-instance terms via the
     # mc_mm_switch the mismatch_scale leg scaled).
-    doc["provenance"] = {
-        "seed": MC_SEED,
-        "rng": "ngspice AGAUSS per-instance mismatch (sky130 mc_mm_switch)",
-        "draws_per_population": MC_N,
-        "common_random_numbers": False,
-        "corner_matrix": corners,
-    }
+    doc["provenance"] = sample_provenance(corners)
+    out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(_dump_json(doc))
     print(f"wrote {out}")
     return 0
@@ -814,18 +819,13 @@ def cmd_yield_step(corner: str, extracted: bool = False) -> int:
 def _selftest_files() -> list[str]:
     """The repo-relative files `_check_tree()` reads: fragment, manifest,
     generated files, and the cited item-5/6 reports plus their samples."""
-    t1 = "sim/comparator-decision/klt-t1"
-    cited = (*ITEM5_REPORTS.values(), *ITEM6_REPORTS.values(), *ITEM6_SAMPLES.values())
     return [
         "sim/comparator-decision/testbench/comparator_core.spice",
         "layout/comparator.pex.spice",
         "manifests/sky130-comparator.json",
-        *(f"{t1}/{rel}" for rel in _generated_files(
-            _recorded_gain(KLT_T1_DIR),
-            extracted_gain=_recorded_gain(KLT_T1_DIR, "offset-extracted-gain.json"))),
-        *(f"{t1}/{rel}" for rel in (*cited, "yield/samples-extracted-ff_mm.json",
-                                    *EXTRACTED_OFFSET_REPORTS)
-          if (KLT_T1_DIR / rel).is_file()),
+        *(str(path.relative_to(REPO_ROOT)) for path in KLT_T1_DIR.rglob("*.json")
+          if not any(part.startswith("out-") for part in path.relative_to(KLT_T1_DIR).parts)),
+        *(str(path.relative_to(REPO_ROOT)) for path in (KLT_T1_DIR / "bodies").glob("*.spice")),
         *(f"{POWER_RECORDS_REL}/{record_id}.md" for record_id in POWER_RECORD_IDS.values()),
     ]
 
@@ -862,10 +862,12 @@ def run_selftest() -> int:
         doc["measurements"][0]["limits"]["max"] = 99e-9
         req.write_text(_dump_json(doc))
 
-    def cite(root: Path, item: str, entry: dict) -> None:
+    def cite(root: Path, item: str, *entries: dict) -> None:
         path = root / manifest
         doc = json.loads(path.read_text())
-        doc.setdefault("evidence", {})[item] = [entry]
+        evidence = doc.setdefault("evidence", {})
+        key = f"{item}.analog" if f"{item}.analog" in evidence else item
+        evidence[key] = list(entries)
         path.write_text(_dump_json(doc))
 
     def inflate_power_report(root: Path) -> None:
@@ -899,10 +901,13 @@ def run_selftest() -> int:
         for corner in EXTRACTED_MC_CORNERS for leg in ("mc", "ctl", "det"))
 
     def cite_extracted_campaign(root: Path) -> None:
-        leg = "extracted-tt_mm"
-        cite(root, "6", {"file": f"{t1}/{ITEM6_REPORTS[leg]}",
-                         "rows": [ROW_OFFSET_EXTRACTED],
-                         "content_hash": sha256_file(root / t1 / ITEM6_SAMPLES[leg])})
+        entries = []
+        for corner in EXTRACTED_MC_CORNERS:
+            leg = f"extracted-{corner}"
+            entries.append({"file": f"{t1}/{ITEM6_REPORTS[leg]}",
+                            "rows": [ROW_OFFSET_EXTRACTED],
+                            "content_hash": sha256_file(root / t1 / ITEM6_SAMPLES[leg])})
+        cite(root, "6", *entries)
 
     def remove_extracted_files(root: Path) -> None:
         cite_extracted_campaign(root)
@@ -916,9 +921,9 @@ def run_selftest() -> int:
     def set_extracted_report_hashes(root: Path, body_hash: str) -> None:
         for name in EXTRACTED_OFFSET_REPORTS:
             path = root / t1 / name
-            report = json.loads(path.read_text())
-            report["environment"]["netlist_sha256"] = body_hash
-            path.write_text(_dump_json(report))
+            data = path.read_text()
+            old_hash = json.loads(data)["environment"]["netlist_sha256"]
+            path.write_text(data.replace(old_hash, body_hash))
 
     def stale_extracted_reports(root: Path) -> None:
         cite_extracted_campaign(root)
@@ -927,12 +932,23 @@ def run_selftest() -> int:
     def current_extracted_reports(root: Path) -> None:
         body_hash = sha256_file(root / t1 / "bodies" / EXTRACTED_BODY).removeprefix("sha256:")
         set_extracted_report_hashes(root, body_hash)
-        path = root / t1 / ITEM6_SAMPLES["extracted-tt_mm"]
-        samples = json.loads(path.read_text())
-        for key in ("nominal", "negative_control"):
-            source = samples["derivation"][key]
-            source["content_hash"] = sha256_file(root / source["path"])
-        path.write_text(_dump_json(samples))
+        # This fixture cites the original reports even if the real campaign
+        # moved. Re-emit their tt measurement cards from their own sweep.
+        sweep = json.loads((root / t1 / EXTRACTED_CALIB_REPORT).read_text())
+        generated = _generated_files(None, extracted_gain=fit_slope_from_calib_report(sweep))
+        for name, contents in generated.items():
+            if name.startswith("offset-extracted-"):
+                (root / t1 / name).write_text(contents)
+        for corner in EXTRACTED_MC_CORNERS:
+            path = root / t1 / ITEM6_SAMPLES[f"extracted-{corner}"]
+            samples = json.loads(path.read_text())
+            derivation = samples["derivation"]
+            for key in ("nominal", "negative_control"):
+                source = derivation[key]
+                source["content_hash"] = sha256_file(root / source["path"])
+            if corner == "ff_mm":
+                derivation["input_referral"]["calibration_sha256"] = sha256_file(root / t1 / FF_CALIB_REPORT)
+            path.write_text(_dump_json(samples))
         cite_extracted_campaign(root)
 
     cases = [("untouched tree checks clean", check() == [])]
@@ -1003,10 +1019,20 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--yield-step", metavar="CORNER")
     parser.add_argument("--extracted", action="store_true",
                         help="--yield-step: the post-layout legs")
+    parser.add_argument("--campaign-dir", metavar="DIR",
+                        help="subdirectory of klt-t1 for a replacement extracted --yield-step or --pins")
     parser.add_argument("--update", action="store_true")
     parser.add_argument("--calib-report", metavar="JSON")
     parser.add_argument("--extracted-calib-report", metavar="JSON")
     args = parser.parse_args(argv)
+
+    campaign_dir = KLT_T1_DIR
+    if args.campaign_dir:
+        if not (args.pins or (args.yield_step and args.extracted)):
+            parser.error("--campaign-dir requires --pins or --yield-step with --extracted")
+        campaign_dir = (KLT_T1_DIR / args.campaign_dir).resolve()
+        if not campaign_dir.is_relative_to(KLT_T1_DIR):
+            parser.error("--campaign-dir must be inside klt-t1")
 
     if args.selftest:
         return run_selftest()
@@ -1015,9 +1041,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.check:
         return cmd_check()
     if args.pins:
-        return cmd_pins()
+        return cmd_pins(campaign_dir)
     if args.yield_step:
-        return cmd_yield_step(args.yield_step, args.extracted)
+        return cmd_yield_step(args.yield_step, args.extracted, campaign_dir)
     return 2
 
 

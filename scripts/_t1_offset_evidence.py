@@ -1,7 +1,7 @@
 """Freshness and calibration of the comparator's extracted T1 offset campaign."""
 
-import json
 import math
+import statistics
 import sys
 from pathlib import Path
 
@@ -13,6 +13,15 @@ import offset  # noqa: E402
 ROW_OFFSET_EXTRACTED = "offset_sigma_extracted"
 MC_CORNERS = ["tt_mm", "ss_mm"]
 MC_TEMP_C = 27
+#: DR-005 nominal population and independent known-bad control.
+MC_N = 200
+MC_SEED = 1
+# Four times nominal sigma separates the two Clopper-Pearson intervals at
+# 95% confidence within the N=200 budget for the +/-15 mV window.
+MC_CONTROL_SCALE = 4.0
+MC_CONTROL_SEED = 424242
+CONTROL_DESCRIPTION = (f"per-instance mismatch sigma scaled {MC_CONTROL_SCALE:g}x "
+                       f"(monte_carlo.mismatch_scale), seed {MC_CONTROL_SEED}")
 #: The extracted-DUT legs (issue #412): tt_mm plus the largest measured
 #: post-layout cell of the N=16 evidence (ff_mm), not the schematic pair.
 EXTRACTED_MC_CORNERS = ["tt_mm", "ff_mm"]
@@ -34,6 +43,23 @@ ITEM6_SAMPLES = {leg: f"yield/samples-{leg}.json" for leg in _ITEM6_LEGS}
 # Keep the first ff_mm yield artifacts alongside their source reports.
 ITEM6_REPORTS["extracted-ff_mm"] = "yield/report-extracted-ff_mm-calibrated.json"
 ITEM6_SAMPLES["extracted-ff_mm"] = "yield/samples-extracted-ff_mm-calibrated.json"
+
+
+def sample_provenance(corners: list[str]) -> dict:
+    return {
+        "seed": MC_SEED,
+        "rng": "ngspice AGAUSS per-instance mismatch (sky130 mc_mm_switch)",
+        "draws_per_population": MC_N,
+        "common_random_numbers": False,
+        "corner_matrix": corners,
+    }
+
+
+def supporting_reports(directory: Path, corner: str) -> dict[str, Path]:
+    return {
+        "calibration": directory / (FF_CALIB_REPORT if corner == "ff_mm" else EXTRACTED_CALIB_REPORT),
+        "mismatch_off": directory / f"report-offset-extracted-det-{corner}.json",
+    }
 
 
 def calib_points(report: dict) -> tuple[list[float], list[float]]:
@@ -79,17 +105,11 @@ def fit_slope_from_calib_report(report: dict, process: str = "tt") -> float:
     return slope
 
 
-def calibrate_ff_samples(doc: dict, calibration: Path) -> None:
-    """Recover the archived output differences, then refer them to the ff input."""
+def _ff_referral(calibration: Path) -> dict:
     if not calibration.is_file():
         raise SystemExit(f"missing {calibration.name}: run the interpolated ff sweep first")
-    gain = fit_slope_from_calib_report(json.loads(calibration.read_text()), "ff")
-    measurement, = doc["measurements"]
-    if measurement["name"] != "vos_ir_mv" or measurement["unit"] != "mV":
-        raise ValueError("expected archived input-referred offset in mV")
-    for population in (measurement, measurement["negative_control"]):
-        population["samples"] = [v * FF_ARCHIVED_GAIN / gain for v in population["samples"]]
-    doc["derivation"]["input_referral"] = {
+    gain = fit_slope_from_calib_report(load_json(calibration, "ff calibration"), "ff")
+    return {
         "formula": "sample_mV * archived_gain / ff_gain",
         "archived_gain": FF_ARCHIVED_GAIN,
         "ff_gain": gain,
@@ -99,82 +119,179 @@ def calibrate_ff_samples(doc: dict, calibration: Path) -> None:
     }
 
 
-def _check_extracted_offset_reports(t1_dir: Path) -> list[str]:
-    """Bind each cited campaign's measured reports to the current staged body."""
-    body = t1_dir / "bodies" / EXTRACTED_BODY
-    if not body.is_file():
-        return [f"missing: bodies/{EXTRACTED_BODY}"]
-    expected = sha256_file(body).removeprefix("sha256:")
+def _input_referred(samples: list[float], ff_gain: float) -> list[float]:
+    return [value * FF_ARCHIVED_GAIN / ff_gain for value in samples]
+
+
+def calibrate_ff_samples(doc: dict, calibration: Path) -> None:
+    """Convert both populations from the measurement-card gain to the measured ff gain."""
+    referral = _ff_referral(calibration)
+    measurement, = doc["measurements"]
+    if measurement["name"] != "vos_ir_mv" or measurement["unit"] != "mV":
+        raise ValueError("expected input-referred offset in mV")
+    for population in (measurement, measurement["negative_control"]):
+        population["samples"] = _input_referred(population["samples"], referral["ff_gain"])
+    doc["derivation"]["input_referral"] = referral
+
+
+def _repo_path(root: Path, base: Path, name: str) -> Path:
+    """Resolve a path recorded in evidence, confined to the checkout."""
+    if not isinstance(name, str) or not name or Path(name).is_absolute():
+        raise ValueError(f"invalid campaign path: {name!r}")
+    path = (base / name).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise ValueError(f"campaign path outside repository: {name}")
+    return path
+
+
+def _draws(report: dict, corner: str, scale: float) -> list[float]:
+    """Read the N independent or mismatch-off draws from the indicated leg."""
+    mc = report["environment"]["monte_carlo"]
+    seed = MC_CONTROL_SEED if scale == MC_CONTROL_SCALE else MC_SEED
+    if (mc["seed"], mc["n"], mc.get("mismatch_scale", 1)) != (seed, MC_N, scale):
+        raise ValueError(f"expected {corner} N={MC_N}, seed {seed}, mismatch scale {scale:g}")
+    name = "pkdiff_mv" if scale == 0 and corner == "ff_mm" else "vos_ir_mv"
+    draws = report["corners"]
+    if report["status"] != "pass" or len(draws) != MC_N:
+        raise ValueError(f"expected {MC_N} passing {corner} draws")
+    values = []
+    for draw in draws:
+        measurement, = draw["measurements"]
+        if ((draw["process"], draw["temperature_c"], draw["status"]) != (corner, MC_TEMP_C, "pass")
+                or (measurement["name"], measurement["unit"], measurement["status"]) != (name, "mV", "pass")
+                or not math.isfinite(measurement["value"])):
+            raise ValueError(f"invalid {corner} {name} draw at {draw['corner_id']}")
+        values.append(measurement["value"])
+    return values
+
+
+def _source_paths(root: Path, derivation: dict, corner: str) -> dict[str, Path]:
+    paths = {role: _repo_path(root, root, derivation[role]["path"])
+             for role in ("nominal", "negative_control")}
+    # Older sample documents identify the ancillary legs alongside the
+    # nominal report. The ff correction also records its calibration name.
+    directory = paths["nominal"].parent
+    for role, default in supporting_reports(directory, corner).items():
+        if role in derivation:
+            paths[role] = _repo_path(root, root, derivation[role]["path"])
+        elif role == "calibration" and corner == "ff_mm":
+            name = derivation.get("input_referral", {}).get("calibration", default.name)
+            paths[role] = _repo_path(root, directory, name)
+        else:
+            paths[role] = default
+    return paths
+
+
+def _read_sources(paths: dict, derivation: dict, samples: Path, body_hash: str) -> tuple[dict, list[str]]:
+    reports = {}
     problems = []
-    for name in EXTRACTED_OFFSET_REPORTS:
-        report = t1_dir / name
-        if not report.is_file():
-            problems.append(f"missing: {name}")
+    for role, path in paths.items():
+        if not path.is_file():
+            problems.append(f"missing: {path.name}")
             continue
-        try:
-            environment = json.loads(report.read_text()).get("environment", {})
-            measured = environment.get("netlist_sha256")
-        except (json.JSONDecodeError, AttributeError) as error:
-            problems.append(f"invalid {name}: {error}")
-            continue
-        if measured != expected:
-            problems.append(
-                f"stale extracted offset report: {name} measured {measured!r}, "
-                f"bodies/{EXTRACTED_BODY} hashes to {expected}"
-            )
-    return problems
+        if role in derivation and derivation[role].get("content_hash") != sha256_file(path):
+            problems.append(f"stale {role} source for {samples.name}: expected {path.name}")
+        report = reports[role] = load_json(path, role)
+        env = report["environment"]
+        measured = env.get("netlist_sha256")
+        remote = env.get("remote") or {}
+        if measured != body_hash:
+            problems.append(f"stale extracted offset report: {path.name} measured {measured!r}, "
+                            f"bodies/{EXTRACTED_BODY} hashes to {body_hash}")
+        elif (report["provenance"]["input"]["content_hash"] != f"sha256:{body_hash}"
+              or remote.get("spot") is not True or remote.get("netlist_closure_verified_by") != "worker"
+              or body_hash not in {item["sha256"] for item in remote.get("runner_netlist_closure", [])}):
+            problems.append(f"{path.name}: input provenance or Spot worker receipt disagrees with the body")
+    return reports, problems
 
 
-def _check_yield(root: Path, t1_dir: Path, entry: dict, corner: str) -> list[str]:
+def _check_yield_summary(result: dict, measurement: dict) -> list[str]:
+    """A freshly pinned sample file must still support the numbers in the yield."""
+    nominal = measurement["samples"]
+    dist = result["distribution"]
+    for key, value in (("mean", statistics.mean(nominal)), ("stddev", statistics.stdev(nominal)),
+                       ("min", min(nominal)), ("max", max(nominal))):
+        if not math.isclose(dist[key], value, rel_tol=1e-12, abs_tol=1e-12):
+            return [f"stale yield distribution: {key} disagrees with nominal draws"]
+    limits = result["limits"]
+    for role, values, summary in (("nominal", nominal, result),
+                                  ("negative control", measurement["negative_control"]["samples"],
+                                   result["negative_control"])):
+        inside = sum(limits["min"] <= value <= limits["max"] for value in values)
+        if summary["n"] != len(values) or summary["yield"]["empirical"]["estimate"] != inside / len(values):
+            return [f"stale yield estimate or count for {role} draws"]
+    return []
+
+
+def _check_yield(root: Path, t1_dir: Path, entry: dict, report: dict, body_hash: str) -> list[str]:
     rel = entry["file"]
-    report = load_json(root / rel, "extracted offset yield")
-    samples = t1_dir / ITEM6_SAMPLES[f"extracted-{corner}"]
-    if report.get("samples") != str(samples.relative_to(root)):
-        return [f"{rel} must cite the campaign samples for {corner}"]
+    result, = report["measurements"]
+    origin, = result["source_corners"]
+    corner = origin.split("/")[0]
+    if (corner not in EXTRACTED_MC_CORNERS or origin != f"{corner}/novdd/{MC_TEMP_C}C"
+            or result["spec_row"] != ROW_OFFSET_EXTRACTED or result["name"] != "vos_ir_mv"):
+        raise ValueError(f"unexpected extracted offset measurement at {origin}")
 
+    samples = _repo_path(root, root, report["samples"])
     problems = []
     if entry.get("content_hash") != sha256_file(samples):
         problems.append(f"citation pin mismatch: {rel} must pin its campaign samples")
     doc = load_json(samples, "offset samples")
-    for key, leg in (("nominal", "mc"), ("negative_control", "ctl")):
-        measured = t1_dir / f"report-offset-extracted-{leg}-{corner}.json"
-        source = doc.get("derivation", {}).get(key, {})
-        if (not measured.is_file()
-                or source.get("path") != str(measured.relative_to(root))
-                or source.get("content_hash") != sha256_file(measured)):
-            problems.append(f"stale {key} source for {samples.name}: expected {measured.name}")
+    measurement, = doc["measurements"]
+    if (measurement["source_corners"] != [origin] or measurement["name"] != "vos_ir_mv"
+            or measurement["spec_row"] != ROW_OFFSET_EXTRACTED or measurement["unit"] != "mV"):
+        raise ValueError(f"unexpected offset samples for {origin}")
 
+    derivation = doc["derivation"]
+    if (doc["provenance"] != sample_provenance(EXTRACTED_MC_CORNERS)
+            or report["source"]["provenance"] != doc["provenance"]
+            or derivation["negative_control"]["description"] != CONTROL_DESCRIPTION
+            or measurement["negative_control"]["description"] != CONTROL_DESCRIPTION):
+        problems.append(f"drifted: {corner} sample provenance or negative control")
+    paths = _source_paths(root, derivation, corner)
+    reports, source_errors = _read_sources(paths, derivation, samples, body_hash)
+    problems.extend(source_errors)
+    if problems:
+        return problems
+    referral = None
+    if len(set(_draws(reports["mismatch_off"], corner, 0))) != 1:
+        problems.append(f"{paths['mismatch_off'].name}: mismatch-off draws have nonzero spread")
     if corner == "ff_mm":
-        expected = load_json(t1_dir / "yield/samples-extracted-ff_mm.json", "original ff_mm samples")
-        calibrate_ff_samples(expected, t1_dir / FF_CALIB_REPORT)
-        if doc != expected:
-            problems.append("drifted: calibrated ff_mm samples or derivation")
+        referral = _ff_referral(paths["calibration"])
+        if derivation.get("input_referral") != referral:
+            problems.append(f"drifted: ff_mm input referral for {samples.name}")
+    else:
+        gain = load_json(t1_dir / "offset-extracted-gain.json", "extracted measurement card gain")
+        slope = fit_slope_from_calib_report(reports["calibration"])
+        if (round(slope, 6) != gain["gain_v_per_v"]
+                or _repo_path(root, t1_dir, gain["source"]) != paths["calibration"]):
+            problems.append(f"{samples.name}: tt calibration disagrees with the measurement card gain")
+    for role, scale, population in (("nominal", 1, measurement),
+                                    ("negative_control", MC_CONTROL_SCALE, measurement["negative_control"])):
+        expected = _draws(reports[role], corner, scale)
+        if referral is not None:
+            expected = _input_referred(expected, referral["ff_gain"])
+        if population["samples"] != expected:
+            problems.append(f"drifted: {corner} {role} samples disagree with the measured draws")
+    if not problems:
+        problems.extend(_check_yield_summary(result, measurement))
     return problems
 
 
 def check_offset_citations(root: Path, manifest: dict) -> list[str]:
-    """Verify the measured body and sample derivation behind each extracted yield."""
+    """Follow the graded yield to its samples and their measured inputs."""
     t1_dir = root / "sim/comparator-decision/klt-t1"
-    yields = {t1_dir / ITEM6_REPORTS[f"extracted-{corner}"]: corner
-              for corner in EXTRACTED_MC_CORNERS}
     problems = []
-    cited_campaign = False
     for entry in analog_citations(manifest, "6"):
         rel = entry.get("file")
-        path = root / rel if isinstance(rel, str) else None
-        if path == t1_dir / "yield/report-extracted-ff_mm.json":
-            problems.append("uncalibrated ff_mm yield citation (archived tt gain)")
-        corner = yields.get(path)
-        if corner is None and ROW_OFFSET_EXTRACTED not in (entry.get("rows") or []):
-            continue
-        cited_campaign = True
-        if corner is None:
-            problems.append(f"unexpected extracted offset yield citation: {rel}")
-            continue
         try:
-            problems.extend(_check_yield(root, t1_dir, entry, corner))
+            report = load_json(_repo_path(root, root, rel), "offset yield")
+            if (ROW_OFFSET_EXTRACTED not in (entry.get("rows") or [])
+                    and not any(m.get("spec_row") == ROW_OFFSET_EXTRACTED
+                                for m in report.get("measurements", []))):
+                continue
+            body_hash = sha256_file(t1_dir / "bodies" / EXTRACTED_BODY).removeprefix("sha256:")
+            problems.extend(_check_yield(root, t1_dir, entry, report, body_hash))
         except (AttributeError, KeyError, OSError, TypeError, ValueError, SystemExit) as error:
             problems.append(f"invalid extracted offset citation {rel}: {error}")
-    if cited_campaign:
-        problems.extend(_check_extracted_offset_reports(t1_dir))
     return problems

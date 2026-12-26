@@ -251,10 +251,6 @@ klt sim offset-calib-request.json   -o out-calib          --format json > report
 # then: --write --calib-report report-offset-calib.json (bakes the fitted gain)
 klt sim offset-mc-tt_mm-request.json    -o out-offset-mc-tt_mm    --format json > report-offset-mc-tt_mm.json
 # ... likewise mc-ss_mm, ctl-tt_mm, ctl-ss_mm, det-tt_mm
-# extracted DUT: offset-extracted-calib, then --write --extracted-calib-report,
-# the archived offset-extracted-{mc,ctl}-{tt_mm,ff_mm} and -det-tt_mm use that gain.
-# For the ff calibration, mismatch-off run and input referral, see above.
-# --yield-step <corner> --extracted, and --limits yield/spec-limits-extracted.json
 python3 ../../../scripts/t1-items56-envelope.py --yield-step tt_mm
 python3 ../../../scripts/t1-items56-envelope.py --yield-step ss_mm
 # then, from the repo root:
@@ -264,6 +260,32 @@ uvx --from "klayout-tools[yield]==0.9.2" klt yield \
     --format json > sim/comparator-decision/klt-t1/yield/report-tt_mm.json
 # ... likewise ss_mm
 ```
+
+For an extracted-offset replacement, write the eight fleet reports into a new
+subdirectory of `klt-t1/`, keeping the `report-offset-extracted-*.json` names
+within it. After the tt calibration and before the Monte Carlo runs, use
+`--write --update --extracted-calib-report <path-to-new-tt-report>` so the
+tt measurement cards use its fitted gain. The ff cards retain their recorded
+divisor and the yield step applies the new ff calibration. From the repository
+root, derive the two yields once the calibration, nominal, 4× and mismatch-off
+reports for both corners are present.
+
+```sh
+t1=sim/comparator-decision/klt-t1
+campaign=offset-klt-0.10.10
+for corner in tt_mm ff_mm; do
+    python3 scripts/t1-items56-envelope.py --yield-step "$corner" --extracted --campaign-dir "$campaign"
+    leg="extracted-$corner"
+    if [ "$corner" = ff_mm ]; then leg="$leg-calibrated"; fi
+    uvx --from "klayout-tools[yield]==0.9.2" klt yield "$t1/$campaign/yield/samples-$leg.json" \
+        --limits "$t1/yield/spec-limits-extracted.json" --format json > "$t1/$campaign/yield/report-$leg.json"
+done
+python3 scripts/t1-items56-envelope.py --pins --campaign-dir "$campaign"
+```
+
+Versioned samples record the paths and hashes of all four input reports.
+Stage the reports and samples so klt can resolve their paths from Git. Use
+the printed pins when citing the replacement yields in the manifest.
 
 After any re-run, move the manifest citations (`--pins` prints the new
 content hashes) and regenerate `manifests/t1-signoff-report.json` per
