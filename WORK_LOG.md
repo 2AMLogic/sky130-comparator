@@ -9,6 +9,19 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-26
+
+- **PR #606**: chore(loom): resync installed Loom to v0.20.187
+- **PR #605**: ci: skip the recursive cold start in the PDK-free item-9 signoff step (#604)
+- **PR #601**: chore(loom): resync installed Loom to v0.20.186
+- **Issue #604** (closed): Skip the recursive cold start in the PDK-free item-9 signoff step
+
+### 2026-12-25
+
+- **PR #600**: chore(loom): resync installed Loom to v0.20.184
+- **PR #598**: ci: drop harness-selftest's duplicate item-9 re-check
+- **Issue #592** (closed): Drop the harness-selftest job's standalone item-9 re-check: sim/selftest.sh --require-pdk already runs it in the same job
+
 ### 2026-12-24
 
 - **PR #591**: chore(loom): resync installed Loom to v0.20.176
