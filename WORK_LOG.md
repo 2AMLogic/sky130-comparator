@@ -432,9 +432,3 @@ Chronological record of merged pull requests and closed issues, maintained by th
 - **PR #208**: fix(layout): widen router metal for klt 0.8.0 via enclosure; retire 0.7.0 side venv
 - **Issue #207** (closed): Bump klayout-tools pin 0.7.0 → 0.8.0
 
-### 2026-10-27
-
-- **PR #205**: build: re-measure LVS/ERC/extraction envelopes under klt 0.8.0
-- **Issue #204** (closed): Bump klayout-tools pin 0.7.0 → 0.8.0
-- **PR #201**: feat: attest T1 item 10 with klt 0.8.0 and gate it in CI
-
