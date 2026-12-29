@@ -1095,7 +1095,7 @@ class _FakeNgspiceDecks:
         if log_name.startswith(("injcal", "trncal")):
             return "cal_std=8.6e-04\n"
         if log_name.startswith("gaincal_"):
-            vindiff_mv = float(log_name[len("gaincal_"):-len("mV")])
+            vindiff_mv = float(log_name[len("gaincal_"):-len("mV")].replace("neg", "-"))
             diff = self.GAIN_V_PER_V * vindiff_mv / 1000.0
         elif log_name.startswith("po_"):
             diff = 1e-3 * (2.0 * self._unit(log_name) - 1.0)
@@ -2163,12 +2163,13 @@ class TestOffsetResumableCampaign(unittest.TestCase):
         # No deck dropped and none repeated across all the chunks.
         self.assertEqual(sorted(self.fake.calls), sorted(plain_calls))
         self.assertEqual(len(self.fake.calls), len(set(self.fake.calls)))
-        self.assertEqual(len(self.fake.calls), 4 + 2 * self.N)
+        self.assertEqual(len(self.fake.calls), 5 + 2 * self.N)
+        self.assertEqual(self.fake.calls.count("gaincal_neg1mV"), 1)
 
     def test_completed_negative_control_is_part_of_the_resumed_result(self):
         with self._stubbed(), tempfile.TemporaryDirectory() as tmp:
             result, _ = _finish_in_chunks(
-                lambda: self._run(resume_dir=Path(tmp), chunk_decks=4 + self.N + 1))
+                lambda: self._run(resume_dir=Path(tmp), chunk_decks=5 + self.N + 1))
         self.assertEqual(len(result.negctrl_offset_v), self.N)
         self.assertEqual(len(set(result.negctrl_offset_v)), 1)
         self.assertEqual(len(result.draws_offset_v), self.N)

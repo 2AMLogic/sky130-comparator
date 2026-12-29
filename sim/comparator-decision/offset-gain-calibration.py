@@ -11,7 +11,9 @@ the same draws by the larger gain gives a smaller input-referred spread.
 
 This script re-derives, per corner, from ONLY what an archived record prints
 (its four calibration pairs, the positive-control mean and stdev, and the
-negative-control mean):
+negative-control mean). Records written since #515 also print f(0), f(+1 mV)
+and G_0 themselves; for those, G_0 is taken from the printed full-precision
+values and checked against the record's own figure:
 
   G_to    the record's own zero-intercept fit (reproduced as a check);
   G_0     the proposed near-zero calibration, the 0 -> +1 mV secant from the
@@ -96,6 +98,10 @@ class OffsetRecord:
     negctrl_mean_mv: float        # negative-control mean, input-referred (under G_to)
     negctrl_stdev_mv: float       # must be 0
     negctrl_mean_hw_mv: float     # rounding half-width of the printed control mean
+    # Records written since #515 print these; archived records leave them None.
+    zero_input_v: float | None = None      # f(0): mean raw control pick-off (V)
+    plus_one_v: float | None = None        # f(+1 mV), full precision (V)
+    gain_zero_recorded: float | None = None  # V/V, the record's printed G_0
 
 
 def _section(text: str, heading: str) -> str:
@@ -143,7 +149,17 @@ def parse_record(text: str) -> OffsetRecord:
     nrow = _table_floats(nc, 3)
     if len(nrow) != 1 or int(nrow[0][0]) != n:
         raise ValueError(f"{record_id}: negative control row not found / N mismatch")
-    printed = _first(r"^\| " + str(n) + r" \| ([0-9.]+) \| [0-9.]+ \|$", nc)
+    printed = _first(r"^\| " + str(n) + r" \| (-?[0-9.]+) \| [0-9.]+ \|$", nc)
+    zero: dict[str, float] = {}
+    if "\n## Zero-overdrive gain" in text:
+        z = _section(text, "## Zero-overdrive gain")
+        number = r"([0-9.e+-]+)"
+        zero = {
+            "zero_input_v": float(_first(r"^- \*\*f\(0\)\*\*.*: " + number + r" V$", z)),
+            "plus_one_v": float(_first(r"^- \*\*f\(\+1 mV\)\*\*.*: " + number + r" V$", z)),
+            "gain_zero_recorded": float(_first(
+                r"^Zero-overdrive gain G_0 .*: \*\*" + number + r" V/V\*\*", z)),
+        }
     decimals = len(printed.partition(".")[2])
     return OffsetRecord(
         record_id=record_id, corner=corner, n=n, gain_recorded=gain,
@@ -151,6 +167,7 @@ def parse_record(text: str) -> OffsetRecord:
         min_v=min_v, max_v=max_v,
         negctrl_mean_mv=nrow[0][1], negctrl_stdev_mv=nrow[0][2],
         negctrl_mean_hw_mv=0.5 * 10.0 ** -decimals,
+        **zero,
     )
 
 
@@ -310,7 +327,9 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
     if rec.negctrl_stdev_mv != 0.0:
         raise ValueError(f"{rec.record_id}: negative control stdev is not 0")
     pts = rec.cal_points
-    y0_mv = rec.negctrl_mean_mv * rec.gain_recorded
+    # A #515 record prints f(0) itself; an archived one only the referred mean.
+    y0_mv = (rec.negctrl_mean_mv * rec.gain_recorded if rec.zero_input_v is None
+             else rec.zero_input_v * 1000.0)
     stdev_out = rec.stdev_v * rec.gain_recorded
     # Three-point forward difference: the interpolating quadratic's tangent at zero.
     outputs_v = dict(pts)
@@ -321,6 +340,12 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
         "free": free_intercept_fit(pts)[0],
         "quadratic": (4.0 * y1 - 3.0 * y0_mv - y2) / 2.0,
     }
+    if rec.gain_zero_recorded is not None:
+        # From the full-precision f(+1 mV), not the table's six digits.
+        gains["zero"] = (rec.plus_one_v - rec.zero_input_v) * 1000.0
+        if abs(gains["zero"] - rec.gain_zero_recorded) > 5e-4:
+            raise ValueError(f"{rec.record_id}: G_0 {gains['zero']:.4f} does not "
+                             f"reproduce the record's {rec.gain_zero_recorded:.4f}")
     if abs(gains["to"] - rec.gain_recorded) > 5e-4:
         raise ValueError(f"{rec.record_id}: through-origin gain {gains['to']:.4f} "
                          f"does not reproduce the record's {rec.gain_recorded:.4f}")
@@ -350,8 +375,8 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
         secants_from_zero=from_zero,
         line_residuals_mv=residuals,
         intercept_leak_v_per_v=y0_mv * sum(x for x, _ in pts) / sum(x * x for x, _ in pts),
-        three_sigma_hw_mv=three_sigma["zero"] * rec.negctrl_mean_hw_mv * rec.gain_recorded
-        / (y1 - y0_mv),
+        three_sigma_hw_mv=0.0 if rec.zero_input_v is not None else
+        three_sigma["zero"] * rec.negctrl_mean_hw_mv * rec.gain_recorded / (y1 - y0_mv),
     )
 
 

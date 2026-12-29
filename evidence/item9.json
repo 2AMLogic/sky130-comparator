@@ -45,7 +45,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/offset.py",
         "passed": true,
-        "content_hash": "sha256:3c71a745001c591997091aa9deb1306525143873bd7c0e50c6b3d8d39bf6ff5a"
+        "content_hash": "sha256:a7be8ddaac4cbe2474a047e66e7e2c176a937e827ea3dfeca4034db48458fe08"
       },
       {
         "check": "present",

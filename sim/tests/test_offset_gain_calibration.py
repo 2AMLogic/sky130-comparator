@@ -18,7 +18,9 @@ import math
 import re
 import statistics
 import sys
+import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 SIM_DIR = Path(__file__).resolve().parent.parent
@@ -333,6 +335,104 @@ class TestSchematicCompanion(unittest.TestCase):
         self.assertTrue(all(1.199 < x < 1.233 for x in at_zero), at_zero)
         self.assertAlmostEqual(min(at_to), 1.028, delta=5e-4)
         self.assertAlmostEqual(max(at_to), 1.232, delta=5e-4)
+
+
+def _load_offset():
+    experiment = str(_MODULE_PATH.parent)
+    for path in (experiment, str(SIM_DIR)):
+        if path not in sys.path:
+            sys.path.insert(0, path)
+    import offset
+    return offset
+
+
+class TestNewFormatRecord(unittest.TestCase):
+    """Issue #515: what `offset.py` writes, read back by this script. The
+    fixture has a nonzero control and asymmetric +/-1 mV points, so fitting
+    the -1 mV point or taking f(0) = 0 changes every asserted figure."""
+
+    F0 = 0.0250
+    F_PLUS = 0.0612345678
+    F_MINUS = -0.0150
+    CAL = [(1, F_PLUS), (2, 0.0950), (5, 0.2000), (10, 0.3700)]
+    DRAWS = [0.010, -0.004, 0.021, 0.003, -0.017, 0.008, 0.002, -0.011,
+             0.015, -0.006, 0.004, 0.012, -0.002, 0.007, -0.013, 0.005]
+
+    @classmethod
+    def setUpClass(cls):
+        cls.mod = _load_module()
+        cls.offset = _load_offset()
+        cls.legacy = cls.mod.through_origin_gain(cls.CAL)
+        cls.g0 = (cls.F_PLUS - cls.F0) * 1000.0
+        cls.text = cls._write(cls.F0, cls.F_MINUS)
+
+    @classmethod
+    def _write(cls, f0, f_minus):
+        """The record text `write_offset_evidence` produces for the fixture."""
+        offset = cls.offset
+        result = offset.OffsetResult(
+            gain_v_per_v=cls.legacy,
+            gain_cal_points=[(x / 1000.0, y) for x, y in cls.CAL],
+            draws_pickoff=list(cls.DRAWS),
+            draws_offset_v=[d / cls.legacy for d in cls.DRAWS],
+            negctrl_pickoff=[f0] * 16,
+            negctrl_offset_v=[f0 / cls.legacy] * 16,
+            seed=1, n=16, corner="tt", mismatch_corner="tt_mm",
+            mirror_pickoff=f_minus,
+        )
+        written = []
+        with tempfile.TemporaryDirectory() as tmp, \
+                unittest.mock.patch.object(
+                    offset, "_begin_dut_record",
+                    lambda sub: (None, "fixture", "0" * 64, Path(tmp) / "r.md", Path(tmp))), \
+                unittest.mock.patch.object(offset, "post_layout_delta_lines",
+                                           lambda *a, **k: []), \
+                unittest.mock.patch.object(
+                    offset, "_finalize_record",
+                    lambda lines, path, *a, **k: written.extend(lines) or path):
+            offset.write_offset_evidence(result)
+        return "\n".join(written) + "\n"
+
+    def test_calibration_table_holds_only_the_fitted_points(self):
+        rec = self.mod.parse_record(self.text)
+        self.assertEqual([x for x, _ in rec.cal_points], [1.0, 2.0, 5.0, 10.0])
+        self.assertEqual(self.offset.VINDIFF_GAIN_CAL_MV, [1, 2, 5, 10])
+
+    def test_reader_reproduces_legacy_gain_and_g0(self):
+        rec = self.mod.parse_record(self.text)
+        self.assertEqual(rec.zero_input_v, self.F0)
+        a = self.mod.analyze(rec)
+        self.assertEqual(f"{a.gains['to']:.4f}", f"{self.legacy:.4f}")
+        self.assertEqual(f"{rec.gain_recorded:.4f}", f"{self.legacy:.4f}")
+        self.assertAlmostEqual(a.gains["zero"], self.g0, delta=1e-8)
+        self.assertEqual(f"{rec.gain_zero_recorded:.4f}", f"{self.g0:.4f}")
+        self.assertEqual(a.three_sigma_hw_mv, 0.0)
+
+    def test_record_prints_signed_secants_and_states_their_difference(self):
+        left = (self.F0 - self.F_MINUS) * 1000.0
+        rel = 100.0 * (left - self.g0) / self.g0
+        self.assertIn(f"| {left:+.4f} | {self.g0:+.4f} | {rel:+.4f} |", self.text)
+        self.assertIn("100 * (left - right) / right", self.text)
+        self.assertIn("The two secants differ", self.text)
+        self.assertIn("f(-1 mV)", self.text)
+        same = self._write(self.F0, 2 * self.F0 - self.F_PLUS)
+        self.assertIn("agree to the printed four decimals", same)
+        self.assertNotIn("The two secants differ", same)
+
+    def test_record_gives_three_sigma_and_exact_interval_under_both_gains(self):
+        sp = statistics.pstdev(self.DRAWS)
+        f = self.mod.sigma_interval_factors(16)
+        for label, g in (("legacy zero-intercept fit", self.legacy), ("G_0", self.g0)):
+            s3 = 3.0 * sp * 1000.0 / g
+            self.assertIn(
+                f"| {label} | {g:.4f} | {s3:.4f} | "
+                f"[{s3 * f['lower']:.4f}, {s3 * f['upper']:.4f}] |", self.text)
+
+    def test_negative_zero_input_endpoint_parses(self):
+        rec = self.mod.parse_record(self._write(-0.0250, -0.0600))
+        self.assertLess(rec.negctrl_mean_mv, 0.0)
+        self.assertAlmostEqual(self.mod.analyze(rec).gains["zero"],
+                               (self.F_PLUS + 0.0250) * 1000.0, delta=1e-8)
 
 
 class TestReportAgreement(unittest.TestCase):
