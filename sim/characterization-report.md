@@ -9,7 +9,7 @@ The schematic measurements use ngspice 47 and sky130A at open_pdks
 
 | Ratified target-spec row | Target | Stretch | Schematic result | Current extracted result |
 |---|---|---|---|---|
-| Offset sigma | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | At N=200, 3σ is 6.9592 mV at tt_mm and 7.1346 mV at ss_mm | Awaiting calibration, controls and mismatch populations |
+| Offset sigma | ≤ 15 mV, 3σ | ≤ 8 mV, 3σ | At N=200, 3σ is 6.9592 mV at tt_mm and 7.1346 mV at ss_mm | Awaiting calibration, controls and mismatch populations. DR-014’s gain convention is proposed |
 | Input-referred noise | ≤ 1.0 mV rms differential | ≤ 0.6 mV rms | Fixed-time transient pick-off up to 0.1554 mV at the three measured corners | Awaiting AC and clocked transient measurements |
 | Decision time at +50 mV | ≤ 1.5 ns | ≤ 0.8 ns | Worst of seven corners is 0.5375 ns | Awaiting seven regeneration sweeps |
 | Kickback into 1 kΩ | ≤ 5 mV | ≤ 2 mV | Worst of seven corners is 2.0208 mV | Awaiting seven kickback sweeps |
@@ -44,6 +44,13 @@ and links to their append-only records.
 N=16 relative standard error (≈ 18 % on a stdev) at every corner. DR-012 records the change per corner. The schematic campaign
 changed the PDK and simulator together. Its largest new point estimate is
 at `ss_mm`.
+
+At 1.8 V and 27 °C, referring the same 16 schematic draws through the
+measured 0 to +1 mV gain gives 3σ of 6.5433–6.7008 mV across the five
+corners. DR-014 proposes this gain convention. Its extracted comparison
+used the klt 0.8.0 layout. The current extracted offset still awaits
+measurement. [DR-014](../spec/decision-records/DR-014-zero-overdrive-offset-gain.md)
+and [archived gain analysis](characterization-report-klt-0.8.0.md#1-offset-sigma)
 
 ### Schematic-level, N=200 (the yield-fraction campaigns)
 
@@ -397,3 +404,5 @@ python3 scripts/characterization-envelope.py --selftest
 | `spec/decision-records/DR-005-full-corner-campaign.md` | 1–4 | the full-corner campaign; ratifies row 3 |
 | `spec/decision-records/DR-006-post-layout-noise-headroom-reopened.md` | 2 | re-opens row 2's compliance basis; Amendment 1 re-closes it |
 | `spec/decision-records/DR-007-systematic-decision-offset-row.md` | 1 | proposes the decision-referred systematic-offset companion row (the `offset-bisect` records above) |
+| `sim/comparator-decision/offset-gain-calibration.py` | 1 | Recomputes the schematic N=16 spreads at the proposed gain from the five indexed schematic records |
+| `spec/decision-records/DR-014-zero-overdrive-offset-gain.md` | 1 | Proposed gain convention for the offset stretch reading |
