@@ -62,6 +62,13 @@ PEX_PREAMP_FRAGMENT = LAYOUT_DIR / "comparator.pex-preamp.spice"
 PEX_LATCH_FRAGMENT = LAYOUT_DIR / "comparator.pex-latch.spice"
 PEX_ENVELOPE = LAYOUT_DIR / "extract-parasitics.json"
 
+# Noise records hash the generated deck, which varies by corner. Also record
+# the extraction it came from and the partitions used by its AC measurements.
+NOISE_EXTRACTION_INPUTS = {
+    "noise": (PEX_FRAGMENT.name, PEX_PREAMP_FRAGMENT.name),
+    "noise-tran": (PEX_FRAGMENT.name, PEX_PREAMP_FRAGMENT.name, PEX_LATCH_FRAGMENT.name),
+}
+
 DUT_PROVENANCES = ("schematic", "extracted")
 # Module-level rather than threaded through ~15 deck builders and their
 # callers: provenance is a property of the whole run, set once by main() (or
@@ -947,6 +954,26 @@ def _begin_dut_record(
     return info, record_id, netlist_sha, record_path, logs_dir
 
 
+def extraction_input_hashes(cmd: str) -> dict[str, str]:
+    """sha256 of each extraction file `cmd` measures (none for schematic)."""
+    if dut_provenance() != "extracted":
+        return {}
+    return {name: evidence.sha256_file(LAYOUT_DIR / name)
+            for name in NOISE_EXTRACTION_INPUTS.get(cmd, ())}
+
+
+def require_unchanged_inputs(cmd: str, measured: dict[str, str]) -> None:
+    """Refuse to publish if an input moved after it was measured."""
+    current = extraction_input_hashes(cmd)
+    changed = sorted(n for n in set(current) | set(measured)
+                     if current.get(n) != measured.get(n))
+    if changed:
+        raise RuntimeError(
+            f"extraction input(s) changed during the {cmd} campaign: "
+            f"{', '.join(changed)} -- rerun with a fresh --resume-dir"
+        )
+
+
 def _finalize_record(
     lines: list[str],
     record_path: Path,
@@ -955,12 +982,21 @@ def _finalize_record(
     cmd: str,
     extra: dict[str, str] | None = None,
     supersedes: str = "",
+    inputs: dict[str, str] | None = None,
 ) -> Path:
     """Shared tail: append the environment block + append-only footer and
     write the record. `cmd` is the subcommand name, used in the "Written by"
     attribution. The PDK and ngspice identity lines are resolved here from
     `info` so no caller has to repeat that derivation."""
     pdk_line, ngspice_line = simulation_versions(info)
+    if inputs is None:
+        inputs = extraction_input_hashes(cmd)
+    else:
+        require_unchanged_inputs(cmd, inputs)
+    if inputs:
+        extra = dict(extra or {})
+        for name, digest in inputs.items():
+            extra[f"Extraction input {name} sha256"] = f"`{digest}`"
     lines.extend(evidence.environment_block(
         pdk_line=pdk_line, ngspice_line=ngspice_line,
         netlist_sha256=netlist_sha,

@@ -1,11 +1,14 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "engine": "klayout",
   "layout": {
     "path": "layout/comparator.gds",
     "scope": "repo"
   },
-  "reference": "sim/comparator-decision/testbench/comparator_core.spice",
+  "reference": {
+    "path": "sim/comparator-decision/testbench/comparator_core.spice",
+    "scope": "repo"
+  },
   "top": "gen_compose_0",
   "reference_top": ".TOP",
   "reference_conversion": {
@@ -23,7 +26,7 @@
   "options": {
     "combine_devices": true,
     "combine_devices_per_circuit": null,
-    "combine_devices_max_attempts": 5,
+    "combine_devices_max_attempts": 25,
     "flatten_layout": false,
     "flatten_reference": false,
     "netgen_setup": null,
@@ -38,6 +41,7 @@
     "anchor_top_level_pins": null,
     "strict_top_level_pin_count": false,
     "compare_mos_flavour": false,
+    "ignore_mos_bulk": false,
     "supply_nets": [
       "GND",
       "VCC",
@@ -46,7 +50,8 @@
       "VPWR",
       "VSS"
     ],
-    "finfet_bulk": null
+    "finfet_bulk": null,
+    "normalize_stacks": false
   },
   "hints_applied": null,
   "constant_nets_applied": null,
@@ -59,6 +64,9 @@
     "instance_count": 0,
     "expected_nets": null,
     "unchecked_expected_pins": [],
+    "excluded_pins": [],
+    "well_pin_method": null,
+    "substrate_pin_method": null,
     "findings": [],
     "finding_count": 0
   },
@@ -67,10 +75,71 @@
     "reason": null,
     "device_classes": [],
     "device_count": 0,
+    "inspected_count": 13,
     "findings": [],
     "finding_count": 0
   },
+  "top_level_pin_anchoring": {
+    "enabled": false,
+    "anchored_pin_count": 0
+  },
   "device_parameter_coverage": [
+    {
+      "class": "nfet",
+      "device_kind": "mos",
+      "layout_devices": 9,
+      "reference_devices": 9,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
+    {
+      "class": "pfet",
+      "device_kind": "mos",
+      "layout_devices": 4,
+      "reference_devices": 4,
+      "compared": [
+        "L",
+        "W"
+      ],
+      "not_compared": [
+        {
+          "parameter": "AS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "AD",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PS",
+          "reason": "secondary"
+        },
+        {
+          "parameter": "PD",
+          "reason": "secondary"
+        }
+      ]
+    },
     {
       "class": "res_high_po",
       "device_kind": "resistor",
@@ -96,6 +165,7 @@
       ]
     }
   ],
+  "mismatches_omitted": false,
   "mismatch_count": 4,
   "error_count": 0,
   "category_counts": {
@@ -122,6 +192,31 @@
       "matched": 7
     }
   },
+  "pin_set_difference": {
+    "deck_synthesized_layout_pins": [],
+    "layout_only_pins": [
+      "CLK",
+      "GND",
+      "OUTN",
+      "OUTP",
+      "VDD",
+      "VINN",
+      "VINP"
+    ],
+    "layout_only_pins_count": 7,
+    "layout_only_pins_truncated": false,
+    "reference_only_pins": [],
+    "reference_only_pins_count": 0,
+    "reference_only_pins_truncated": false
+  },
+  "ignored_layers": [
+    {
+      "layer": 95,
+      "datatype": 20,
+      "shapes": 18
+    }
+  ],
+  "warnings": [],
   "device_classes": [
     "nfet",
     "pfet",
@@ -140,23 +235,32 @@
   ],
   "environment": {
     "engine": "klayout",
-    "engine_version": "0.30.12",
+    "engine_version": "0.30.14",
     "netgen_binary": null,
-    "layout_sha256": "d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c",
+    "layout_sha256": "db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906",
     "reference_sha256": "e83be11dee6279b1a97a81c7cc27764147f15dabbac7f13df5134b75ad835ab4",
+    "reference_netlist_closure": [
+      {
+        "path": "sim/comparator-decision/testbench/comparator_core.spice",
+        "scope": "repo",
+        "sha256": "e83be11dee6279b1a97a81c7cc27764147f15dabbac7f13df5134b75ad835ab4"
+      }
+    ],
     "extracted_netlist": null
   },
   "provenance": {
-    "klt_version": "0.8.0",
-    "klayout_version": "0.30.12",
+    "klt_version": "0.10.10",
+    "klt_git_commit": "a798840becfaaf58afc60767ee10e6721539611d",
+    "klt_reinstall_spec": "klayout-tools==0.10.10",
+    "klayout_version": "0.30.14",
     "pdk": null,
     "deck": {
       "name": "sky130",
-      "content_hash": "sha256:ba0f97887e3d231aec8b54f1f52f2941ded0228f0234b6759712bcaca0e942e6",
+      "content_hash": "sha256:293a797ec83ffe99843aefb706a2af006bb4a99ebb918687cc7f4ada0c7fa257",
       "released": true
     },
     "input": {
-      "content_hash": "sha256:d626061fb4c125432fdba3f8a35aa5c9ee541d0ade0266e65ad86c12cd56434c",
+      "content_hash": "sha256:db54d1fa4105fc55a37d87d81cf0783e7fe93303368bc325de8dad2848da1906",
       "role": "layout"
     },
     "klayout_version_mismatch": false
@@ -261,62 +365,278 @@
   "net_correspondence": [
     {
       "layout": "CLK",
+      "layout_id": 8,
+      "layout_structural_id": "$16.b",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 20,
+        "bbox_um": {
+          "left": 45.45,
+          "bottom": 43.9,
+          "right": 47.61,
+          "top": 46.1
+        }
+      },
       "reference": "CLK",
+      "reference_id": 11,
+      "reference_structural_id": "_CLKS.b",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": true
     },
     {
-      "layout": "\\$3",
+      "layout": "\\$2",
+      "layout_id": 0,
+      "layout_structural_id": "$10.g,$13.g,$14.g,$16.a,$6.g",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 20,
+        "bbox_um": {
+          "left": 15.42,
+          "bottom": 40.85,
+          "right": 15.92,
+          "top": 49.97
+        }
+      },
       "reference": "CLKT",
+      "reference_id": 8,
+      "reference_structural_id": "_CLKCAP.g,_CLKS.a,_RST_N.g,_RST_P.g,_TAIL2.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": false
     },
     {
       "layout": "GND",
+      "layout_id": 11,
+      "layout_structural_id": "$1.b,$10.b,$10.d,$10.s,$11.b,$11.d,$11.s,$16.w,$17.w,$18.w,$2.b,$3.b,$4.b,$4.d,$4.s,$5.b,$5.s,$6.b,$6.s,$9.b",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 0.215,
+          "bottom": 42.215,
+          "right": 0.385,
+          "top": 42.385
+        }
+      },
       "reference": "GND",
+      "reference_id": 2,
+      "reference_structural_id": "_C1N.b,_C1N.d,_C1N.s,_C1P.b,_C1P.d,_C1P.s,_CLKCAP.b,_CLKCAP.d,_CLKCAP.s,_CLKS.w,_LN.w,_LP.w,_PINN.b,_PINP.b,_PTAIL.b,_PTAIL.s,_STN_N.b,_STN_P.b,_TAIL2.b,_TAIL2.s",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "OUTN",
+      "layout_id": 10,
+      "layout_structural_id": "$12.g,$14.d,$15.d,$9.d",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 20,
+        "bbox_um": {
+          "left": 18.92,
+          "bottom": 28.09,
+          "right": 19.42,
+          "top": 45.21
+        }
+      },
       "reference": "OUTN",
+      "reference_id": 10,
+      "reference_structural_id": "_LATP_N.d,_LATP_P.g,_RST_N.d,_STN_N.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": true
     },
     {
-      "layout": "\\$5",
+      "layout": "\\$4",
+      "layout_id": 2,
+      "layout_structural_id": "$1.d,$11.g,$17.a,$9.g",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 20,
+        "bbox_um": {
+          "left": 5.5,
+          "bottom": 64.075,
+          "right": 7.66,
+          "top": 66.275
+        }
+      },
       "reference": "OUTN1",
+      "reference_id": 3,
+      "reference_structural_id": "_C1N.g,_LP.a,_PINN.d,_STN_N.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": false
     },
     {
       "layout": "OUTP",
+      "layout_id": 1,
+      "layout_structural_id": "$12.d,$13.d,$15.g,$3.d",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 20,
+        "bbox_um": {
+          "left": 18.92,
+          "bottom": 45.61,
+          "right": 19.42,
+          "top": 62.73
+        }
+      },
       "reference": "OUTP",
+      "reference_id": 9,
+      "reference_structural_id": "_LATP_N.g,_LATP_P.d,_RST_P.d,_STN_P.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "\\$9",
+      "layout_id": 7,
+      "layout_structural_id": "$18.b,$2.d,$3.g,$4.g",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 20,
+        "bbox_um": {
+          "left": 11.42,
+          "bottom": 36.09,
+          "right": 11.92,
+          "top": 45.21
+        }
+      },
       "reference": "OUTP1",
+      "reference_id": 5,
+      "reference_structural_id": "_C1P.g,_LN.a,_PINP.d,_STN_P.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": false
     },
     {
       "layout": "\\$6",
+      "layout_id": 4,
+      "layout_structural_id": "$3.s,$6.d,$9.s",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 11.125,
+          "bottom": 40.155,
+          "right": 11.295,
+          "top": 40.325
+        }
+      },
       "reference": "TAIL2",
+      "reference_id": 7,
+      "reference_structural_id": "_STN_N.s,_STN_P.s,_TAIL2.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": false
     },
     {
       "layout": "\\$7",
+      "layout_id": 5,
+      "layout_structural_id": "$1.s,$2.s,$5.d",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 44,
+        "bbox_um": {
+          "left": 3.045,
+          "bottom": 44.915,
+          "right": 3.215,
+          "top": 45.085
+        }
+      },
       "reference": "TAILP",
+      "reference_id": 0,
+      "reference_structural_id": "_PINN.s,_PINP.s,_PTAIL.d",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": false
     },
     {
       "layout": "VDD",
+      "layout_id": 9,
+      "layout_structural_id": "$12.b,$12.s,$13.b,$13.s,$14.b,$14.s,$15.b,$15.s,$17.b,$18.a,$5.g",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 20,
+        "bbox_um": {
+          "left": 2.42,
+          "bottom": 44.45,
+          "right": 2.92,
+          "top": 46.37
+        }
+      },
       "reference": "VDD",
+      "reference_id": 1,
+      "reference_structural_id": "_LATP_N.b,_LATP_N.s,_LATP_P.b,_LATP_P.s,_LN.b,_LP.b,_PTAIL.g,_RST_N.b,_RST_N.s,_RST_P.b,_RST_P.s",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "VINN",
+      "layout_id": 6,
+      "layout_structural_id": "$1.g",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 20,
+        "bbox_um": {
+          "left": 5.92,
+          "bottom": 37.59,
+          "right": 6.42,
+          "top": 45.21
+        }
+      },
       "reference": "VINN",
+      "reference_id": 4,
+      "reference_structural_id": "_PINN.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": true
     },
     {
       "layout": "VINP",
+      "layout_id": 3,
+      "layout_structural_id": "$2.g",
+      "layout_circuit": "gen_compose_0",
+      "layout_anchor": {
+        "cell": "gen_compose_0",
+        "layer": 66,
+        "datatype": 20,
+        "bbox_um": {
+          "left": 5.92,
+          "bottom": 45.61,
+          "right": 6.42,
+          "top": 53.23
+        }
+      },
       "reference": "VINP",
+      "reference_id": 6,
+      "reference_structural_id": "_PINP.g",
+      "reference_circuit": "_TOP",
+      "reference_anchor": null,
       "pin": true
     }
   ]

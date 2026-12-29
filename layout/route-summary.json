@@ -30,15 +30,15 @@
       "y": 36.239999999999995
     },
     "absorb": {
-      "x": 30.0,
+      "x": 33.54,
       "y": 4.240000000000002
     },
     "clkcap": {
-      "x": 34.0,
+      "x": 37.54,
       "y": 35.0
     },
     "rclks": {
-      "x": 38.0,
+      "x": 41.54,
       "y": 44.825
     }
   },
@@ -94,23 +94,23 @@
   },
   "nets": {
     "CLK": {
-      "met1_area_um2": 1.048,
+      "met1_area_um2": 1.8976,
       "met2_area_um2": 0.1024,
-      "wire_area_um2": 1.1504,
+      "wire_area_um2": 2.0,
       "via_count": 1,
       "mcon_count": 1
     },
     "CLKT": {
-      "met1_area_um2": 9.3488,
+      "met1_area_um2": 10.7648,
       "met2_area_um2": 21.0496,
-      "wire_area_um2": 30.3984,
+      "wire_area_um2": 31.8144,
       "via_count": 11,
       "mcon_count": 5
     },
     "GND": {
-      "met1_area_um2": 14.6336,
+      "met1_area_um2": 15.7664,
       "met2_area_um2": 40.4672,
-      "wire_area_um2": 55.1008,
+      "wire_area_um2": 56.2336,
       "via_count": 13,
       "mcon_count": 9
     },
@@ -122,9 +122,9 @@
       "mcon_count": 4
     },
     "OUTN1": {
-      "met1_area_um2": 10.7728,
-      "met2_area_um2": 16.0448,
-      "wire_area_um2": 26.8176,
+      "met1_area_um2": 11.6224,
+      "met2_area_um2": 15.4048,
+      "wire_area_um2": 27.0272,
       "via_count": 7,
       "mcon_count": 5
     },
@@ -136,9 +136,9 @@
       "mcon_count": 4
     },
     "OUTP1": {
-      "met1_area_um2": 9.752,
-      "met2_area_um2": 14.7648,
-      "wire_area_um2": 24.5168,
+      "met1_area_um2": 10.9568,
+      "met2_area_um2": 14.9248,
+      "wire_area_um2": 25.8816,
       "via_count": 7,
       "mcon_count": 5
     },
@@ -157,9 +157,9 @@
       "mcon_count": 5
     },
     "VDD": {
-      "met1_area_um2": 10.6624,
+      "met1_area_um2": 11.7952,
       "met2_area_um2": 42.6496,
-      "wire_area_um2": 53.312,
+      "wire_area_um2": 54.4448,
       "via_count": 14,
       "mcon_count": 8
     },
@@ -197,11 +197,11 @@
         "OUTN1"
       ],
       "wire_area_um2": [
-        24.5168,
-        26.8176
+        25.8816,
+        27.0272
       ],
-      "delta_um2": 2.3008,
-      "delta_percent": 8.96
+      "delta_um2": 1.1456,
+      "delta_percent": 4.33
     },
     {
       "pair": [

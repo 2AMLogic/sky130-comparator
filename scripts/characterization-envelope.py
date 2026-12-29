@@ -74,9 +74,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from _gate_common import report_cases  # noqa: E402
-
+from _gate_common import load_json, report_cases  # noqa: E402
 REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT / "sim/comparator-decision"))
+from _shared import NOISE_EXTRACTION_INPUTS  # noqa: E402
+from _t1_offset_evidence import ROW_OFFSET_EXTRACTED, check_offset_yield  # noqa: E402
 
 REPORT_REL = "sim/characterization-report.md"
 PINS_REL = "sim/characterization-envelope.json"
@@ -203,6 +205,67 @@ def compute_pins(root: Path) -> dict:
     }
 
 
+def record_input_errors(root: Path, rel: str) -> list[str]:
+    """Check the measured input separately from the hash of the record itself."""
+    if not _RECORD_PATH_RE.fullmatch(rel):
+        return []
+    try:
+        record = (root / rel).read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        return [f"cannot read measurement record {rel}: {exc}"]
+    provenance = re.findall(
+        r"^(?:- )?\*\*Netlist provenance\*\*:?[ \t]+(.+)$", record, re.M
+    )
+    if len(provenance) != 1:
+        return [f"{rel}: missing or ambiguous netlist provenance"]
+    if provenance[0].startswith("schematic-derived"):
+        return []
+    if not provenance[0].startswith("POST-LAYOUT / EXTRACTED"):
+        return [f"{rel}: unrecognized netlist provenance"]
+
+    writer = re.search(
+        r"^Written by `sim/comparator-decision/run\.py ([\w-]+)`", record, re.M
+    )
+    sources = NOISE_EXTRACTION_INPUTS.get(writer[1]) if writer else None
+    if sources:
+        fields = [(f"Extraction input {name} sha256", name) for name in sources]
+    else:
+        fields = [("DUT netlist sha256", "comparator.pex.spice")]
+    errors = []
+    for label, name in fields:
+        digests = re.findall(
+            rf"^- {re.escape(label)}: `([0-9a-f]{{64}})`(?:[ \t].*)?$", record, re.M
+        )
+        actual = sha256_file(root / "layout" / name)
+        if actual is None or len(digests) != 1 or f"sha256:{digests[0]}" != actual:
+            errors.append(f"{rel}: measured {label} {digests} does not match layout/{name} ({actual})")
+    return errors
+
+
+def measurement_input_errors(root: Path, rel: str) -> list[str]:
+    path = Path(rel)
+    if not (path.is_relative_to("sim/comparator-decision/klt-t1") and path.suffix == ".json"):
+        return record_input_errors(root, rel)
+    try:
+        report = load_json(root / path, "characterization evidence")
+        if "samples" in report and any(
+            m.get("spec_row") == ROW_OFFSET_EXTRACTED for m in report.get("measurements", [])
+        ):
+            _, errors = check_offset_yield(root, report)
+            return [f"{rel}: {error}" for error in errors]
+        netlist = report.get("netlist")
+        if isinstance(netlist, dict) and netlist.get("scope") == "repo":
+            source = (root / netlist["path"]).resolve()
+            if not source.is_relative_to(root.resolve()):
+                return [f"{rel}: netlist is outside the repository"]
+            measured = report["environment"]["netlist_sha256"]
+            if f"sha256:{measured}" != sha256_file(source):
+                return [f"{rel}: measured netlist does not match {netlist['path']}"]
+    except (AttributeError, KeyError, OSError, TypeError, ValueError, SystemExit) as error:
+        return [f"{rel}: invalid characterization evidence: {error}"]
+    return []
+
+
 def verify(root: Path) -> tuple[str, dict, list[str]]:
     """Re-hash the report and its cited artifacts against the committed pins.
 
@@ -300,7 +363,12 @@ def verify(root: Path) -> tuple[str, dict, list[str]]:
                 "with --update"
             )
         else:
-            verification["artifacts"]["verified"] += 1
+            errors = measurement_input_errors(root, rel)
+            if errors:
+                failures.extend(errors)
+                verification["artifacts"]["drifted"].append(rel)
+            else:
+                verification["artifacts"]["verified"] += 1
 
     # The index must agree with the pins in BOTH directions, and the report
     # body must not cite an evidence record the index forgot: a pin set that
@@ -365,15 +433,9 @@ def build_envelope(status: str, verification: dict, failures: list[str]) -> dict
     pinned = verification["artifacts"]["pinned"]
     if status == "pass":
         summary = (
-            f"sky130-comparator characterization report: all five target-spec "
-            f"rows aggregated; {REPORT_REL} and {verified}/{pinned} cited "
-            "artifacts re-hashed and current. Asserts aggregation and "
-            "currency only -- not that any bound is met (the Supply/power row's "
-            "stretch figure holds only on the extracted netlist, and the "
-            "Input-referred noise row's stretch figure is breached at 4 of 7 "
-            "corners on the AC basis -- its target-bound compliance basis was "
-            "re-opened by DR-006 and re-closed by DR-006 Amendment 1, "
-            "issue #83)."
+            f"{REPORT_REL} and {verified}/{pinned} cited artifacts match their pins. "
+            "Indexed post-layout measurements match the current extraction. "
+            "The report identifies the available measurements and gaps for each spec row."
         )
     else:
         summary = (
@@ -435,6 +497,14 @@ def run_update(root: Path, quiet: bool = False) -> int:
                 file=sys.stderr,
             )
         return 1
+    errors = [
+        error for entry in freshness["artifacts"]
+        for error in measurement_input_errors(root, entry["path"])
+    ]
+    if errors:
+        for error in errors:
+            print(f"characterization-envelope: FAIL: {error}", file=sys.stderr)
+        return 1
     doc = {
         "schema_version": ENVELOPE_SCHEMA_VERSION,
         "kind": "generic",
@@ -495,7 +565,7 @@ def _make_fixture(
     (root / REPORT_REL).write_text(report_text, encoding="utf-8")
     (
         root / "sim/comparator-decision/records/20260101-000000-abc1234.md"
-    ).write_text("fixture record\n", encoding="utf-8")
+    ).write_text("- **Netlist provenance**: schematic-derived\n", encoding="utf-8")
     (root / "spec/decision-records/DR-000-fixture.md").write_text(
         "fixture DR\n", encoding="utf-8"
     )
@@ -588,6 +658,46 @@ def run_selftest() -> int:
         return env
 
     env = scenario("drift-free tree emits status: pass", expect_status="pass")
+
+    # Keep the record and its pin identical while changing just the extraction.
+    # For noise the recorded DUT netlist hash is the per-corner deck hash.
+    fixture_id = "sim/comparator-decision/records/20260101-000000-abc1234.md"
+    for bench in ("power", "noise", "noise-tran"):
+        layout = {"layout/comparator.pex.spice": "full DUT\n"}
+        lines = ["- **Netlist provenance**: POST-LAYOUT / EXTRACTED"]
+        measured = layout["layout/comparator.pex.spice"] if bench == "power" else "test deck\n"
+        lines.append(f"- DUT netlist sha256: `{hashlib.sha256(measured.encode()).hexdigest()}`")
+        for name in NOISE_EXTRACTION_INPUTS.get(bench, ()):
+            contents = layout.setdefault("layout/" + name, name + "\n")
+            digest = hashlib.sha256(contents.encode()).hexdigest()
+            lines.append(f"- Extraction input {name} sha256: `{digest}`")
+        lines.append(f"Written by `sim/comparator-decision/run.py {bench}`.")
+        template = _make_fixture(
+            templates / bench, extra_files={fixture_id: "\n".join(lines), **layout}
+        )
+        scenario(f"current extracted {bench} record passes", expect_status="pass", template=template)
+        for path in layout:
+            scenario(
+                f"{bench} record with a stale {path} fails despite matching its pin",
+                lambda root, path=path: (root / path).write_text("new extraction\n"),
+                template=template,
+            )
+
+    body_path = "sim/comparator-decision/klt-t1/bodies/power-body-extracted.spice"
+    report_path = "sim/comparator-decision/klt-t1/report-power.json"
+    body = "* measured body\n"
+    power_report = {
+        "netlist": {"scope": "repo", "path": body_path},
+        "environment": {"netlist_sha256": hashlib.sha256(body.encode()).hexdigest()},
+    }
+    template = _make_fixture(
+        templates / "power-envelope",
+        _FIXTURE_REPORT + f"| `{report_path}` | 5 | power |\n",
+        {report_path: json.dumps(power_report), body_path: body},
+    )
+    scenario("a measured power envelope passes", expect_status="pass", template=template)
+    scenario("a power envelope from an older body fails despite matching its pin",
+             lambda root: (root / body_path).write_text("* new body\n"), template=template)
 
     cases.append(
         (

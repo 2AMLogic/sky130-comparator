@@ -248,12 +248,21 @@ class TestDutRecordSnapshot(unittest.TestCase):
             corner="ff",
             temp_c=125.0,
         )
-        with unittest.mock.patch.object(
-            cd_run.noise, "_noise_deck", return_value=deck
-        ) as generate:
-            record = cd_run.noise.write_noise_evidence(result)
-        generate.assert_called_once_with(self.info, result.corner, result.temp_c)
-        self.assert_record_snapshot(record, deck)
+        shared = cd_run._shared
+        for provenance in ("schematic", "extracted"):
+            with self.subTest(provenance=provenance), contextlib.ExitStack() as stack:
+                stack.enter_context(unittest.mock.patch.object(shared, "_DUT_PROVENANCE", provenance))
+                generate = stack.enter_context(
+                    unittest.mock.patch.object(cd_run.noise, "_noise_deck", return_value=deck)
+                )
+                record = cd_run.noise.write_noise_evidence(result)
+                generate.assert_called_once_with(self.info, result.corner, result.temp_c)
+                self.assert_record_snapshot(record, deck)
+        extracted = record.read_text().splitlines()
+        for source in (shared.PEX_FRAGMENT, shared.PEX_PREAMP_FRAGMENT):
+            digest = hashlib.sha256(source.read_bytes()).hexdigest()
+            self.assertIn(f"- Extraction input {source.name} sha256: `{digest}`",
+                          extracted)
 
 
 class TestNoiseDeckPreampSubModel(unittest.TestCase):
@@ -1250,6 +1259,27 @@ class TestNoiseTranResumableCampaign(unittest.TestCase):
             self.assertEqual(sorted(set(first) | set(second)), self._expected_deck_names())
             self.assertEqual([c for c in second if c.startswith("injcal")], [])
             self.assertEqual(len(result.pickoff_diffs), self.N_PICKOFF)
+
+    def test_an_edited_partition_refuses_resume_and_publication(self):
+        self.addCleanup(cd_run.set_dut_provenance, cd_run._shared.dut_provenance())
+        cd_run.set_dut_provenance("extracted")
+        names = cd_run._shared.NOISE_EXTRACTION_INPUTS["noise-tran"]
+        with tempfile.TemporaryDirectory(prefix="noise-tran-inputs-") as tmp:
+            layout, resume_dir = Path(tmp) / "layout", Path(tmp) / "resume"
+            layout.mkdir()
+            for name in names:
+                shutil.copy2(cd_run._shared.LAYOUT_DIR / name, layout / name)
+            with unittest.mock.patch.object(cd_run._shared, "LAYOUT_DIR", layout):
+                with _stubbed_noise_tran(_FakeNgspiceDecks()):
+                    with self.assertRaises(cd_run.NoiseTranCampaignIncomplete):
+                        self._campaign(resume_dir=resume_dir, chunk_decks=5)
+                    result = self._campaign()
+                    preamp = layout / "comparator.pex-preamp.spice"
+                    preamp.write_text(preamp.read_text() + "* edited\n")
+                    with self.assertRaisesRegex(RuntimeError, "DIFFERENT campaign"):
+                        self._campaign(resume_dir=resume_dir)
+                with self.assertRaisesRegex(RuntimeError, "pex-preamp.spice"):
+                    cd_run.noise_tran.write_noise_tran_evidence(result)
 
     def test_a_resumed_campaign_matches_an_unchunked_run_at_the_same_n(self):
         with _stubbed_noise_tran(_FakeNgspiceDecks()):

@@ -37,6 +37,7 @@ underscore): a helper module for this directory's gates, not a published
 interface.
 """
 
+import hashlib
 import json
 from pathlib import Path
 
@@ -69,6 +70,21 @@ def load_json(path, what: str, *, parse_float=float) -> dict:
     if not isinstance(doc, dict):
         raise ValueError(f"{what} file is not a JSON object: {path}")
     return doc
+
+
+def sha256_file(path: Path) -> str:
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def analog_citations(manifest: dict, item: str) -> list[dict]:
+    """Return the citations klt selects for this analog block, in manifest order."""
+    evidence = manifest.get("evidence", {})
+    value = evidence.get(f"{item}.analog")
+    if value is None:
+        value = evidence.get(item, [])
+    entries = value if isinstance(value, list) else [value]
+    return [entry if isinstance(entry, dict) else {"file": entry}
+            for entry in entries if isinstance(entry, (dict, str))]
 
 
 def report_cases(case_results) -> int:

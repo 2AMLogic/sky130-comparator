@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "entries": [
+    {
+      "sha256": "a3b43b5945e4f3ae289abb09d5d28f9c622d916fbc460bda90ce279398663567",
+      "size": 1312,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.10",
+        "loom.repo": "2AMLogic/sky130-comparator",
+        "commit": "5cf88560dd2ebb7dcfbe31017cfdae04fcdd8be3"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-comparator/a3/a3b43b5945e4f3ae289abb09d5d28f9c622d916fbc460bda90ce279398663567",
+      "name": "sim/comparator-decision/corners/20261226-051547-9ed3d26/power_tt_27p0c.log"
+    },
+    {
+      "sha256": "187f848aafdd42b4e8a16a1bb1ad21fbd9aef9c6e79d6dcf6d2e265e5b0acb74",
+      "size": 13891,
+      "kind": "evidence",
+      "producer": {
+        "tool": "klt",
+        "version": "0.10.10",
+        "loom.repo": "2AMLogic/sky130-comparator",
+        "commit": "5cf88560dd2ebb7dcfbe31017cfdae04fcdd8be3"
+      },
+      "uri": "artifact:evidence/2AMLogic__sky130-comparator/18/187f848aafdd42b4e8a16a1bb1ad21fbd9aef9c6e79d6dcf6d2e265e5b0acb74",
+      "name": "sim/comparator-decision/netlist-snapshots/20261226-051547-9ed3d26.spice"
+    }
+  ]
+}

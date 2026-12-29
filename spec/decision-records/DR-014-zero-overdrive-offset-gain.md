@@ -18,7 +18,7 @@
   `sim/comparator-decision/records/20261122-123618-a22c816.md` …
   `…/20261122-123622-a22c816.md`, re-derived by
   `sim/comparator-decision/offset-gain-calibration.py` and documented in
-  `sim/characterization-report.md` §1 → "Which gain refers the spread to
+  `sim/characterization-report-klt-0.8.0.md` §1 → "Which gain refers the spread to
   the input".
 
 ## Context
@@ -178,11 +178,11 @@ If and only if this record is ratified:
   disposition re-opened (DR-014)". The **Basis** cell (condensed by DR-009
   since this record was drafted) points at report §1 and states no stretch
   multiple, so it needs no other change.
-- `sim/characterization-report.md` already carries the analysis and marks
-  the change **proposed**; on ratification its summary row 1 drops
-  "awaiting ratification". Both tables should identify the 8.0020–8.1246 mV
-  results as extracted sample 3σ at 1.8 V and 27 °C under the adopted
-  secant, and keep the population stretch open.
+- The klt 0.8.0 report carries the proposed analysis. Its 8.0020–8.1246 mV
+  results are extracted sample 3σ at 1.8 V and 27 °C on that layout under
+  the proposed secant. On ratification, update the active report's gain
+  convention and grade each layout from its own measurements. The archived
+  campaign leaves the population stretch open.
 - Referring the fixed-time pick-off at zero input through G₀ gives
   0.7001–0.7165 mV (0.6515–0.6622 mV at the recorded gain). Subtracting
   that constant shifts the draws' mean and preserves their spread. DR-007
@@ -222,5 +222,5 @@ If and only if this record is ratified:
   with a nonzero control mean carries the same bias. Filed as
   [sky130-sar-adc#1203](https://github.com/2AMLogic/sky130-sar-adc/issues/1203).
 - Rejecting this proposal leaves the analysis true and recorded in
-  `sim/characterization-report.md` §1; it leaves row 1's stretch reading
+  `sim/characterization-report-klt-0.8.0.md` §1; it leaves row 1's stretch reading
   resting on a gain 7.5–8.3 % above the measured near-zero secant.

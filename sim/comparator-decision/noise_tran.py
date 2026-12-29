@@ -537,6 +537,7 @@ class NoiseTranResult:
     decision_points: list[dict]         # per |vod| point: {v_mv, plus_ones, minus_ones, unresolved, m}
     sigma_decision_mv: float            # inverse-variance-weighted mean over pairs
     logs: dict[str, str] = field(default_factory=dict)
+    input_hashes: dict | None = None     # captured before measuring
 
 
 # ---------------------------------------------------------------------------
@@ -685,6 +686,9 @@ def run_noise_tran(
     chunk_decks: int | None = None, chunk_seconds: float | None = None,
 ) -> NoiseTranResult:
     info = pdk.resolve_or_raise()
+    # Captured before any measurement. The partitions join the resume key
+    # (extracted runs only), so cached AC results cannot cross an edit.
+    inputs = _shared.extraction_input_hashes("noise-tran")
     campaign = NoiseTranCampaign(
         root=resume_dir,
         key={
@@ -694,6 +698,7 @@ def run_noise_tran(
             "seeds_per_point": int(seeds_per_point),
             "dut": dut_provenance(),
             "netlist_sha256": evidence.sha256_file(_dut_fragment()),
+            **({"extraction_inputs": inputs} if inputs else {}),
         },
         chunk_decks=chunk_decks, chunk_seconds=chunk_seconds, quiet=quiet,
     )
@@ -915,7 +920,9 @@ def run_noise_tran(
     else:
         sigma_decision = float("nan")
 
+    _shared.require_unchanged_inputs("noise-tran", inputs)
     return NoiseTranResult(
+        input_hashes=inputs,
         corner=corner, temp_c=temp_c, preamp=preamp, latch=latch,
         trnoise_factor=factor, na_input=na_input, na_gate=na_gate,
         cal_achieved_input_rms_v=achieved.get("input", float("nan")),
@@ -1039,6 +1046,9 @@ def two_statistics_line(result: NoiseTranResult) -> str:
 def write_noise_tran_evidence(
     result: NoiseTranResult, note: str = "", supersedes: str = "",
 ) -> Path:
+    # Before anything is reserved or written.
+    if result.input_hashes is not None:
+        _shared.require_unchanged_inputs("noise-tran", result.input_hashes)
     info, record_id, netlist_sha, record_path, runs_dir = _begin_dut_record(
         "corners",
         netlist_text_fn=lambda info: _noise_tran_pickoff_deck(
@@ -1208,4 +1218,5 @@ def write_noise_tran_evidence(
             "noise-tran seeds/sign/decision point": str(seeds),
         },
         supersedes=supersedes,
+        inputs=result.input_hashes,
     )

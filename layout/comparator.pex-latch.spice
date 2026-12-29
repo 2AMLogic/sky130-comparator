@@ -34,19 +34,19 @@
 *
 * --- netlist ---
 * device instance $3 r0 *1 11.67,40.24 nfet
-XM_STN_P OUTP__t3 OUTP1__t4 TAIL2__t2 GND__t15 sky130_fd_pr__nfet_01v8 L=0.5 W=8 AS=3.36 AD=3.36 PS=16.84 PD=16.84
+XM_STN_P OUTP__t0 OUTP1__t4 TAIL2__t2 GND__t15 sky130_fd_pr__nfet_01v8 L=0.5 W=8 AS=3.36 AD=3.36 PS=16.84 PD=16.84
 * device instance $6 r0 *1 15.67,45 nfet
 XM_TAIL2 TAIL2__t0 CLKT__t0 GND__t5 GND__t16 sky130_fd_pr__nfet_01v8 L=0.5 W=8 AS=3.36 AD=3.36 PS=16.84 PD=16.84
 * device instance $9 r0 *1 11.67,49.76 nfet
-XM_STN_N OUTN__t0 OUTN1__t4 TAIL2__t1 GND__t17 sky130_fd_pr__nfet_01v8 L=0.5 W=8 AS=3.36 AD=3.36 PS=16.84 PD=16.84
-* device instance _3_t0 r0 *1 0,0
-R_CLKT__t0_CLKT CLKT__t0 CLKT 357.328511994
-* device instance _3 r0 *1 0,0
-C_CLKT_vsubs CLKT vsubs 1.0238036e-14
-* device instance _5_t4 r0 *1 0,0
-R_OUTN1__t4_OUTN1 OUTN1__t4 OUTN1 98.7474814997
-* device instance _5 r0 *1 0,0
-C_OUTN1_vsubs OUTN1 vsubs 9.906148e-15
+XM_STN_N OUTN__t3 OUTN1__t4 TAIL2__t1 GND__t17 sky130_fd_pr__nfet_01v8 L=0.5 W=8 AS=3.36 AD=3.36 PS=16.84 PD=16.84
+* device instance _2_t0 r0 *1 0,0
+R_CLKT__t0_CLKT CLKT__t0 CLKT 377.581875875
+* device instance _2 r0 *1 0,0
+C_CLKT_vsubs CLKT vsubs 1.1534054e-14
+* device instance _4_t4 r0 *1 0,0
+R_OUTN1__t4_OUTN1 OUTN1__t4 OUTN1 342.785309635
+* device instance _4 r0 *1 0,0
+C_OUTN1_vsubs OUTN1 vsubs 1.0885053e-14
 * device instance _6_t0 r0 *1 0,0
 R_TAIL2__t0_TAIL2 TAIL2__t0 TAIL2 156.787929129
 * device instance _6_t1 r0 *1 0,0
@@ -56,39 +56,35 @@ R_TAIL2__t2_TAIL2 TAIL2__t2 TAIL2 290.638685436
 * device instance _6 r0 *1 0,0
 C_TAIL2_vsubs TAIL2 vsubs 3.954834e-15
 * device instance _9_t4 r0 *1 0,0
-R_OUTP1__t4_OUTP1 OUTP1__t4 OUTP1 81.0300268944
+R_OUTP1__t4_OUTP1 OUTP1__t4 OUTP1 334.940208654
 * device instance _9 r0 *1 0,0
-C_OUTP1_vsubs OUTP1 vsubs 9.303445e-15
+C_OUTP1_vsubs OUTP1 vsubs 1.0576594e-14
 * device instance GND_t5 r0 *1 0,0
-R_GND__t5_GND GND__t5 GND 92.7048430922
+R_GND__t5_GND GND__t5 GND 114.55076581
 * device instance GND_t15 r0 *1 0,0
-R_GND__t15_GND GND__t15 GND 199.058537964
+R_GND__t15_GND GND__t15 GND 208.798329539
 * device instance GND_t16 r0 *1 0,0
-R_GND__t16_GND GND__t16 GND 92.7048430922
+R_GND__t16_GND GND__t16 GND 114.55076581
 * device instance GND_t17 r0 *1 0,0
-R_GND__t17_GND GND__t17 GND 165.875393678
+R_GND__t17_GND GND__t17 GND 182.492609614
 * device instance GND r0 *1 0,0
-C_GND_vsubs GND vsubs 3.5731335e-14
-* device instance OUTN_t0 r0 *1 0,0
-R_OUTN__t0_OUTN OUTN__t0 OUTN 309.428769076
+C_GND_vsubs GND vsubs 3.6047774e-14
+* device instance OUTN_t3 r0 *1 0,0
+R_OUTN__t3_OUTN OUTN__t3 OUTN 240.302562695
 * device instance OUTN r0 *1 0,0
-C_OUTN_vsubs OUTN vsubs 1.1879141e-14
-* device instance OUTP_t3 r0 *1 0,0
-R_OUTP__t3_OUTP OUTP__t3 OUTP 309.017376002
+C_OUTN_vsubs OUTN vsubs 1.1884114e-14
+* device instance OUTP_t0 r0 *1 0,0
+R_OUTP__t0_OUTP OUTP__t0 OUTP 239.891174857
 * device instance OUTP r0 *1 0,0
-C_OUTP_vsubs OUTP vsubs 1.1510864e-14
-* device instance cc__3_GND r0 *1 0,0
+C_OUTP_vsubs OUTP vsubs 1.1512656e-14
+* device instance cc__2_GND r0 *1 0,0
 C_CLKT_GND CLKT GND 7.1819e-17
-* device instance cc__3_OUTN r0 *1 0,0
+* device instance cc__2_OUTN r0 *1 0,0
 C_CLKT_OUTN CLKT OUTN 2.7415e-17
-* device instance cc__3_OUTP r0 *1 0,0
+* device instance cc__2_OUTP r0 *1 0,0
 C_CLKT_OUTP CLKT OUTP 4.2763e-17
-* device instance cc__5__9 r0 *1 0,0
-C_OUTN1_OUTP1 OUTN1 OUTP1 8.5526e-17
-* device instance cc__5_OUTN r0 *1 0,0
-C_OUTN1_OUTN OUTN1 OUTN 1.5348e-17
-* device instance cc__5_OUTP r0 *1 0,0
-C_OUTN1_OUTP OUTN1 OUTP 1.3707e-17
+* device instance cc__4__9 r0 *1 0,0
+C_OUTN1_OUTP1 OUTN1 OUTP1 9.9233e-17
 * device instance cc__6_GND r0 *1 0,0
 C_TAIL2_GND TAIL2 GND 3.0697e-17
 * device instance cc__6_OUTN r0 *1 0,0

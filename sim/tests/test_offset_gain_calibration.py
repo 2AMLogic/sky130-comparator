@@ -4,7 +4,7 @@
 three `ff_mm` figures the issue quotes, and the chi-squared sampling
 interval; the property the referral rests on (a constant shift leaves the
 stdev alone, the gain scales it by the inverse ratio) must hold on
-synthetic draws; and every figure the characterization report's row 1 gain
+synthetic draws; and every figure the archived characterization report's row 1 gain
 section prints must be the script's own output, with the summary row naming
 the decision record that awaits ratification.
 
@@ -27,7 +27,8 @@ from unittest.mock import patch
 SIM_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = SIM_DIR.parent
 _MODULE_PATH = SIM_DIR / "comparator-decision" / "offset-gain-calibration.py"
-_REPORT = REPO_ROOT / "sim" / "characterization-report.md"
+_ARCHIVED_REPORT = SIM_DIR / "characterization-report-klt-0.8.0.md"
+_LIVE_REPORT = SIM_DIR / "characterization-report.md"
 _DECISION_RECORDS = REPO_ROOT / "spec" / "decision-records"
 
 #: The issue's quoted `ff_mm` figures, recomputed by the Curator and the
@@ -502,14 +503,13 @@ class TestNewFormatRecord(unittest.TestCase):
 
 
 class TestReportAgreement(unittest.TestCase):
-    """sim/characterization-report.md row 1 prints the script's own rows and
-    names the decision record whose ratification is pending."""
+    """Keep the gain analysis tied to the layout that supplied its records."""
 
     @classmethod
     def setUpClass(cls):
         cls.mod = _load_module()
         cls.results = cls.mod.analyze_all()
-        cls.report = _REPORT.read_text(encoding="utf-8")
+        cls.report = _ARCHIVED_REPORT.read_text(encoding="utf-8")
 
     def _section_1(self):
         start = self.report.index("\n## 1. Offset sigma")
@@ -536,13 +536,30 @@ class TestReportAgreement(unittest.TestCase):
         self.assertEqual(len(records), 1, records)
         number = records[0].name.split("-")[1]
         self.assertIn(f"DR-{number}", row)
+        # The archive records the proposal as it stood for the old layout.
+        self.assertIn("PROPOSED", row)
+        self.assertIn("awaiting ratification", row)
+        live_row = next(line for line in _LIVE_REPORT.read_text().splitlines()
+                        if line.startswith("| Offset sigma |"))
+        self.assertIn(f"DR-{number}", live_row)
         status = re.search(r"^- \*\*Status\*\*: \**(proposed|ratified|superseded)",
                            records[0].read_text(encoding="utf-8"), re.M).group(1)
-        self.assertIn("PROPOSED" if status == "proposed" else status, row)
-        if status == "proposed":
-            self.assertIn("awaiting ratification", row)
-        else:
-            self.assertNotIn("awaiting ratification", row)
+        self.assertIn(status, live_row.lower())
+
+    def test_live_report_credits_only_the_schematic_side_of_the_archived_comparison(self):
+        live = _LIVE_REPORT.read_text(encoding="utf-8")
+        index = live.split("## Evidence index", 1)[1]
+        for _, record_id in self.mod.EXTRACTED_N16_RECORDS:
+            with self.subTest(record_id=record_id):
+                self.assertNotIn(record_id, index)
+        for _, record_id in self.mod.SCHEMATIC_N16_RECORDS:
+            with self.subTest(record_id=record_id):
+                self.assertIn(record_id, index)
+
+        spreads = [self.mod.analyze(self.mod.load_record(rid)).three_sigma_mv["zero"]
+                   for _, rid in self.mod.SCHEMATIC_N16_RECORDS]
+        self.assertIn(f"{min(spreads):.4f}–{max(spreads):.4f} mV", live)
+        self.assertIn(_ARCHIVED_REPORT.name, live)
 
     def test_summary_row_carries_the_zero_overdrive_worst_cell(self):
         row = next(line for line in self.report.splitlines()
@@ -552,7 +569,7 @@ class TestReportAgreement(unittest.TestCase):
         self.assertIn(f"{worst.three_sigma_mv['to']:.4f} mV", row)
 
     def test_sampling_sensitivity_is_not_transferred_to_extracted_g0(self):
-        calib = (_REPORT.parent / "comparator-decision/klt-t1/report-offset-calib.json"
+        calib = (SIM_DIR / "comparator-decision/klt-t1/report-offset-calib.json"
                  ).read_text(encoding="utf-8")
         self.assertIn("67.4943894", calib)
         schematic = self.mod.analyze(self.mod.load_record(
@@ -568,13 +585,12 @@ class TestReportAgreement(unittest.TestCase):
             self.assertIn("27 °C and 1.8 V", flat.replace("**", ""))
 
     def test_evidence_index_pins_the_analysis_script_and_the_record(self):
-        index = self.report[self.report.index("## Evidence index"):].splitlines()
-        for rel in (
-            "sim/comparator-decision/offset-gain-calibration.py",
-            *(p.relative_to(REPO_ROOT).as_posix()
-              for p in _DECISION_RECORDS.glob("DR-*-zero-overdrive-offset-gain.md")),
-        ):
-            self.assertTrue(any(line.startswith(f"| `{rel}` |") for line in index), rel)
+        for report in (_ARCHIVED_REPORT, _LIVE_REPORT):
+            with self.subTest(report=report.name):
+                index = report.read_text().split("## Evidence index", 1)[1].splitlines()
+                for path in (_MODULE_PATH, *_DECISION_RECORDS.glob("DR-*-zero-overdrive-offset-gain.md")):
+                    rel = path.relative_to(REPO_ROOT).as_posix()
+                    self.assertTrue(any(line.startswith(f"| `{rel}` |") for line in index), rel)
 
 
 if __name__ == "__main__":
