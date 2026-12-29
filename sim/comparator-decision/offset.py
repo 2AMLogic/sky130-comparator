@@ -12,12 +12,11 @@ verbatim from run.py by issue #224.
 
 from __future__ import annotations
 
-import importlib.util
-import math
 import statistics
 import sys
 import tempfile
 from dataclasses import dataclass, field
+from importlib import import_module
 from pathlib import Path
 
 _EXPERIMENT_DIR = str(Path(__file__).resolve().parent)
@@ -53,6 +52,9 @@ from regen import (  # noqa: E402
     _classify_decision,
 )
 from harness import corners as corners_mod, evidence, pdk, toolchain  # noqa: E402
+
+# Use the reader's calibration arithmetic so the printed gains round identically.
+gain_calibration = import_module("offset-gain-calibration")
 
 
 # Methodology (ported from 2AMLogic/sky130-sar-adc's sim/comparator-decision/
@@ -162,27 +164,12 @@ class OffsetResult:
     @property
     def zero_overdrive_gain_v_per_v(self) -> float:
         """G_0 = [f(+1 mV) - f(0)] / 1 mV, the right-hand secant."""
-        return (self.plus_one_pickoff - self.zero_input_pickoff) / 1e-3
+        return gain_calibration.one_mv_secant(self.zero_input_pickoff, self.plus_one_pickoff)
 
     @property
     def left_secant_v_per_v(self) -> float:
         """[f(0) - f(-1 mV)] / 1 mV."""
-        return (self.zero_input_pickoff - self.mirror_pickoff) / 1e-3
-
-
-def _sigma_interval_factors(n: int) -> dict[str, float]:
-    """The exact chi-squared interval factors on a population stdev, from the
-    one implementation the archive reader uses (loaded by path: its name is
-    hyphenated)."""
-    name = "offset_gain_calibration"
-    module = sys.modules.get(name)
-    if module is None:
-        spec = importlib.util.spec_from_file_location(
-            name, Path(_EXPERIMENT_DIR) / "offset-gain-calibration.py")
-        module = importlib.util.module_from_spec(spec)
-        sys.modules[name] = module
-        spec.loader.exec_module(module)
-    return module.sigma_interval_factors(n)
+        return gain_calibration.one_mv_secant(self.mirror_pickoff, self.zero_input_pickoff)
 
 
 # ---------------------------------------------------------------------------
@@ -301,17 +288,14 @@ def run_offset_mc(
         ] + [(MIRROR_DECK_NAME, _pickoff_deck(
             info, corner, temp_c, VINDIFF_MIRROR_MV, MIRROR_DECK_NAME))])
         mirror_pickoff = cal_values[MIRROR_DECK_NAME]
-        cal_points: list[tuple[float, float]] = []
-        for vindiff_mv in VINDIFF_GAIN_CAL_MV:
-            diff = cal_values[f"gaincal_{vindiff_mv}mV"]
-            cal_points.append((vindiff_mv / 1000.0, diff))
-            if not quiet:
-                print(f"  gain-cal vindiff={vindiff_mv}mV -> pickoff_diff={diff:.6g}")
-        sxy = sum(x * y for x, y in cal_points)
-        sxx = sum(x * x for x, y in cal_points)
-        gain = sxy / sxx if sxx else float("nan")
+        cal_points_mv = [(v, cal_values[f"gaincal_{v}mV"]) for v in VINDIFF_GAIN_CAL_MV]
+        gain = gain_calibration.through_origin_gain(cal_points_mv)
+        if gain == 0.0:
+            raise ValueError("zero-intercept gain is zero: cannot refer offset draws to the input")
         if not quiet:
-            print(f"  gain = {gain:.4f} V/V (from {len(cal_points)} calibration points)")
+            for vindiff_mv, diff in cal_points_mv:
+                print(f"  gain-cal vindiff={vindiff_mv}mV -> pickoff_diff={diff:.6g}")
+            print(f"  gain = {gain:.4f} V/V (from {len(cal_points_mv)} calibration points)")
             print(f"  gain-cal vindiff={VINDIFF_MIRROR_MV}mV -> pickoff_diff="
                   f"{mirror_pickoff:.6g} (mirror point, not fitted)")
 
@@ -339,7 +323,7 @@ def run_offset_mc(
     negctrl_offset_v = [d / gain for d in negctrl_pickoff]
 
     return OffsetResult(
-        gain_v_per_v=gain, gain_cal_points=cal_points,
+        gain_v_per_v=gain, gain_cal_points=[(x / 1000.0, y) for x, y in cal_points_mv],
         draws_pickoff=draws_pickoff, draws_offset_v=draws_offset_v,
         negctrl_pickoff=negctrl_pickoff, negctrl_offset_v=negctrl_offset_v,
         seed=seed, n=n, corner=corner, mismatch_corner=mismatch_corner,
@@ -354,22 +338,22 @@ def zero_overdrive_lines(result: OffsetResult) -> list[str]:
     f_plus, f_minus = result.plus_one_pickoff, result.mirror_pickoff
     left = result.left_secant_v_per_v
     g0 = result.zero_overdrive_gain_v_per_v
-    rel_pct = 100.0 * (left - g0) / g0 if g0 else float("nan")
+    rel_pct = f"{100.0 * (left - g0) / g0:+.4f}" if g0 else "undefined (zero gain)"
     lines = ["## Zero-overdrive gain", ""]
     a = lines.append
     a(
         f"- **f(0)** (mean raw negative-control pick-off, measured, not assumed "
-        f"zero): {f0:.12g} V"
+        f"zero): {f0} V"
     )
-    a(f"- **f(+1 mV)** (raw pick-off): {f_plus:.12g} V")
+    a(f"- **f(+1 mV)** (raw pick-off): {f_plus} V")
     a(
         f"- **f(-1 mV)** (raw pick-off, calibration mirror point, NOT part of the "
-        f"zero-intercept fit): {f_minus:.12g} V"
+        f"zero-intercept fit): {f_minus} V"
     )
     a("")
     a("| secant -1 -> 0 mV (V/V) | secant 0 -> +1 mV (V/V) | relative difference (%) |")
     a("|---|---|---|")
-    a(f"| {left:+.4f} | {g0:+.4f} | {rel_pct:+.4f} |")
+    a(f"| {left:+.4f} | {g0:+.4f} | {rel_pct} |")
     a("")
     a(
         "Signed secants: left = [f(0) - f(-1 mV)] / 0.001 V, right = "
@@ -379,7 +363,7 @@ def zero_overdrive_lines(result: OffsetResult) -> list[str]:
     if f"{left:.4f}" != f"{g0:.4f}":
         a(
             f"- **The two secants differ** at the printed precision (left "
-            f"{left:.4f}, right {g0:.4f} V/V, {rel_pct:+.4f} %): the transfer is "
+            f"{left:.4f}, right {g0:.4f} V/V): the transfer is "
             "not linear through zero input, so the slope at zero is not "
             "established more closely than this pair. G_0 is the right (0 -> "
             "+1 mV) secant; no average or smoothing is applied."
@@ -391,13 +375,16 @@ def zero_overdrive_lines(result: OffsetResult) -> list[str]:
     a("")
 
     sp = statistics.pstdev(result.draws_pickoff) if len(result.draws_pickoff) > 1 else 0.0
-    factors = _sigma_interval_factors(result.n) if result.n > 1 else None
+    factors = gain_calibration.sigma_interval_factors(result.n) if result.n > 1 else None
     a("| gain | gain (V/V) | 3-sigma (mV) | 95 % CI on 3-sigma (mV) |")
     a("|---|---|---|---|")
     for label, g in (
         ("legacy zero-intercept fit", result.gain_v_per_v), ("G_0", g0),
     ):
-        three = 3.0 * sp * 1000.0 / abs(g) if g else math.inf
+        if g == 0.0:
+            a(f"| {label} | {g:.4f} | undefined (zero gain) | undefined (zero gain) |")
+            continue
+        three = 3.0 * sp * 1000.0 / abs(g)
         ci = (
             f"[{three * factors['lower']:.4f}, {three * factors['upper']:.4f}]"
             if factors else "undefined (N < 2)"
@@ -459,7 +446,7 @@ def write_offset_evidence(
     )
     a(
         f"- **Positive control**: N={result.n} draws at the `{result.mismatch_corner}` "
-        f"corner (mismatch ENABLED) offset stdev={draws_stdev:.6g} V "
+        f"corner (mismatch ENABLED) offset stdev={draws_stdev} V "
         f"({'> 0, shows genuine spread -- PASS' if draws_stdev > 0 else 'FAIL: zero spread despite mismatch enabled'})"
     )
     if note:
@@ -472,7 +459,7 @@ def write_offset_evidence(
     a("| Vindiff (mV) | pick-off diff (V) |")
     a("|---|---|")
     for x, y in result.gain_cal_points:
-        a(f"| {x * 1000:.2f} | {y:.6g} |")
+        a(f"| {x * 1000:.2f} | {y} |")
     a(f"\nFitted gain (zero-intercept least squares): **{result.gain_v_per_v:.4f} V/V**")
     a("")
     lines.extend(zero_overdrive_lines(result))

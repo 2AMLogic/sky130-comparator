@@ -20,8 +20,9 @@ import statistics
 import sys
 import tempfile
 import unittest
-import unittest.mock
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
 
 SIM_DIR = Path(__file__).resolve().parent.parent
 REPO_ROOT = SIM_DIR.parent
@@ -354,7 +355,8 @@ class TestNewFormatRecord(unittest.TestCase):
     F0 = 0.0250
     F_PLUS = 0.0612345678
     F_MINUS = -0.0150
-    CAL = [(1, F_PLUS), (2, 0.0950), (5, 0.2000), (10, 0.3700)]
+    # Rounding the +10 mV pick-off to six digits changes the four-decimal fit.
+    CAL = [(1, F_PLUS), (2, 0.0950), (5, 0.2000), (10, 0.3700004)]
     DRAWS = [0.010, -0.004, 0.021, 0.003, -0.017, 0.008, 0.002, -0.011,
              0.015, -0.006, 0.004, 0.012, -0.002, 0.007, -0.013, 0.005]
 
@@ -362,41 +364,47 @@ class TestNewFormatRecord(unittest.TestCase):
     def setUpClass(cls):
         cls.mod = _load_module()
         cls.offset = _load_offset()
-        cls.legacy = cls.mod.through_origin_gain(cls.CAL)
+        cls.result = cls._run(cls.F0, cls.F_MINUS, cls.CAL)
+        cls.legacy = cls.result.gain_v_per_v
         cls.g0 = (cls.F_PLUS - cls.F0) * 1000.0
-        cls.text = cls._write(cls.F0, cls.F_MINUS)
+        cls.text = cls._write(cls.result)
 
     @classmethod
-    def _write(cls, f0, f_minus):
-        """The record text `write_offset_evidence` produces for the fixture."""
-        offset = cls.offset
-        result = offset.OffsetResult(
-            gain_v_per_v=cls.legacy,
-            gain_cal_points=[(x / 1000.0, y) for x, y in cls.CAL],
-            draws_pickoff=list(cls.DRAWS),
-            draws_offset_v=[d / cls.legacy for d in cls.DRAWS],
-            negctrl_pickoff=[f0] * 16,
-            negctrl_offset_v=[f0 / cls.legacy] * 16,
-            seed=1, n=16, corner="tt", mismatch_corner="tt_mm",
-            mirror_pickoff=f_minus,
-        )
-        written = []
-        with tempfile.TemporaryDirectory() as tmp, \
-                unittest.mock.patch.object(
-                    offset, "_begin_dut_record",
-                    lambda sub: (None, "fixture", "0" * 64, Path(tmp) / "r.md", Path(tmp))), \
-                unittest.mock.patch.object(offset, "post_layout_delta_lines",
-                                           lambda *a, **k: []), \
-                unittest.mock.patch.object(
-                    offset, "_finalize_record",
-                    lambda lines, path, *a, **k: written.extend(lines) or path):
-            offset.write_offset_evidence(result)
-        return "\n".join(written) + "\n"
+    def _run(cls, f0, f_minus, cal):
+        """Feed synthetic ngspice samples through the production fit and referral."""
+        pickoffs = {f"gaincal_{x}mV": y for x, y in cal}
+        pickoffs["gaincal_neg1mV"] = f_minus
+        for i, draw in enumerate(cls.DRAWS):
+            pickoffs[f"draw_{i}"] = draw
+            pickoffs[f"negctrl_{i}"] = f0
+
+        def simulate(_deck, scratch, name):
+            (scratch / f"{name}.csv").write_text(f"0 {pickoffs[name]} 0 0\n")
+            return "fixture log"
+
+        info = SimpleNamespace(ngspice_lib="fixture.lib")
+        with (
+            patch.object(cls.offset.pdk, "resolve_or_raise", return_value=info),
+            patch.object(cls.offset, "simulation_versions", return_value=("fixture", "fixture")),
+            patch.object(cls.offset._shared, "_run", simulate),
+        ):
+            return cls.offset.run_offset_mc(n=len(cls.DRAWS), quiet=True)
+
+    @classmethod
+    def _write(cls, result):
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(cls.offset._shared, "EXPERIMENT_DIR", Path(tmp)),
+            patch.object(cls.offset._shared, "simulation_versions",
+                         return_value=("fixture", "fixture")),
+        ):
+            return cls.offset.write_offset_evidence(result).read_text()
 
     def test_calibration_table_holds_only_the_fitted_points(self):
         rec = self.mod.parse_record(self.text)
-        self.assertEqual([x for x, _ in rec.cal_points], [1.0, 2.0, 5.0, 10.0])
-        self.assertEqual(self.offset.VINDIFF_GAIN_CAL_MV, [1, 2, 5, 10])
+        self.assertEqual(rec.cal_points, tuple(self.CAL))
+        # Including the asymmetric mirror in run_offset_mc would give 37.9102.
+        self.assertEqual(f"{self.result.gain_v_per_v:.4f}", "38.0865")
 
     def test_reader_reproduces_legacy_gain_and_g0(self):
         rec = self.mod.parse_record(self.text)
@@ -415,7 +423,7 @@ class TestNewFormatRecord(unittest.TestCase):
         self.assertIn("100 * (left - right) / right", self.text)
         self.assertIn("The two secants differ", self.text)
         self.assertIn("f(-1 mV)", self.text)
-        same = self._write(self.F0, 2 * self.F0 - self.F_PLUS)
+        same = self._write(self._run(self.F0, 2 * self.F0 - self.F_PLUS, self.CAL))
         self.assertIn("agree to the printed four decimals", same)
         self.assertNotIn("The two secants differ", same)
 
@@ -429,10 +437,61 @@ class TestNewFormatRecord(unittest.TestCase):
                 f"[{s3 * f['lower']:.4f}, {s3 * f['upper']:.4f}] |", self.text)
 
     def test_negative_zero_input_endpoint_parses(self):
-        rec = self.mod.parse_record(self._write(-0.0250, -0.0600))
+        rec = self.mod.parse_record(self._write(self._run(-0.0250, -0.0600, self.CAL)))
         self.assertLess(rec.negctrl_mean_mv, 0.0)
         self.assertAlmostEqual(self.mod.analyze(rec).gains["zero"],
                                (self.F_PLUS + 0.0250) * 1000.0, delta=1e-8)
+
+    def test_reader_rejects_an_error_in_the_last_displayed_gain_digit(self):
+        for printed, corrupted in (("36.2346", "36.2347"), ("38.0865", "38.0864")):
+            with self.subTest(printed=printed):
+                record = self.text.replace(f"{printed} V/V", f"{corrupted} V/V")
+                with self.assertRaisesRegex(ValueError, "does not reproduce"):
+                    self.mod.analyze(self.mod.parse_record(record))
+
+    def test_negative_gains_preserve_signed_offsets_and_positive_spreads(self):
+        for polarity, f0 in ((1, 0.070), (-1, -0.070), (-1, -self.F0)):
+            with self.subTest(polarity=polarity, f0=f0):
+                cal = [(x, polarity * y) for x, y in self.CAL]
+                result = self._run(f0, polarity * self.F_MINUS, cal)
+                text = self._write(result)
+                a = self.mod.analyze(self.mod.parse_record(text))
+                g0 = (polarity * self.F_PLUS - f0) * 1000.0
+                self.assertAlmostEqual(a.gains["zero"], g0)
+                self.assertAlmostEqual(a.gains["to"], polarity * self.legacy)
+                self.assertAlmostEqual(a.stdev_out_v, statistics.pstdev(self.DRAWS))
+                referred = [(draw - f0) / g0 * 1000.0 for draw in self.DRAWS]
+                for actual, expected in zip(a.offset_range_mv, (min(referred), max(referred))):
+                    self.assertAlmostEqual(actual, expected, delta=0.001)  # printed extrema
+                self.assertAlmostEqual(a.random_mean_mv, statistics.mean(referred), delta=0.001)
+                expected_se = statistics.stdev(referred) / math.sqrt(a.record.n)
+                self.assertAlmostEqual(a.random_mean_se_mv, expected_se)
+                for key, label in (("zero", "G_0"), ("to", "legacy zero-intercept fit")):
+                    spread = 3 * statistics.pstdev(self.DRAWS) * 1000 / abs(a.gains[key])
+                    self.assertAlmostEqual(a.three_sigma_mv[key], spread)
+                    lo, hi = a.interval(key)
+                    self.assertLess(lo, hi)
+                    self.assertIn(f"| {label} | {a.gains[key]:.4f} | {spread:.4f} | "
+                                  f"[{lo:.4f}, {hi:.4f}] |", text)
+
+    def test_equal_endpoints_identify_undefined_zero_gain_referral(self):
+        result = self._run(self.F_PLUS, self.F_MINUS, self.CAL)
+        text = self._write(result)
+        self.assertIn("| G_0 | 0.0000 | undefined (zero gain) | undefined (zero gain) |", text)
+        with self.assertRaisesRegex(ValueError, "G_0 is zero"):
+            self.mod.analyze(self.mod.parse_record(text))
+
+    def test_small_nonzero_gain_survives_endpoint_round_trip(self):
+        f0 = math.nextafter(self.F_PLUS, 0.0)
+        result = self._run(f0, self.F_MINUS, self.CAL)
+        rec = self.mod.parse_record(self._write(result))
+        self.assertEqual(rec.gain_zero_recorded, 0.0)  # printed to four decimals
+        self.assertEqual(rec.zero_input_v, f0)
+        self.assertEqual(self.mod.analyze(rec).gains["zero"], (self.F_PLUS - f0) * 1000.0)
+
+    def test_zero_legacy_gain_diagnosed_before_referring_draws(self):
+        with self.assertRaisesRegex(ValueError, "zero-intercept gain is zero"):
+            self._run(self.F0, self.F_MINUS, [(x, 0.0) for x, _ in self.CAL])
 
 
 class TestReportAgreement(unittest.TestCase):

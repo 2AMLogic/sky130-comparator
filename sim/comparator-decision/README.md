@@ -217,7 +217,8 @@ issue's own scope statement (issue #9) cites in full.
   and reports, under `## Zero-overdrive gain`, the −1 → 0 and 0 → +1 mV
   secants, G₀ = [f(+1 mV) − f(0)] / 1 mV with f(0) the mean raw
   negative-control pick-off, and 3σ under both G₀ and the legacy fit with
-  exact-χ² 95 % intervals.
+  exact-χ² 95 % intervals. The secants retain their signs. Input-referred
+  spreads use the gain magnitude and are undefined at zero gain.
 - **`noise`**: break the latch's positive-feedback loop to get a
   well-posed small-signal `.noise` analysis -- the standard "break the loop
   for small-signal analysis" circuit-analysis technique, not specific to
