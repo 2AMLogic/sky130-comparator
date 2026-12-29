@@ -3,21 +3,21 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 64/64 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 66/66 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 64,
-    "passed_count": 64,
+    "check_count": 66,
+    "passed_count": 66,
     "checks": [
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/comparator-decision/_shared.py",
         "passed": true,
-        "content_hash": "sha256:0597d4a1590019d09c1d1c4769558e32b929b6b19367c74567d2e40785b49eb8"
+        "content_hash": "sha256:8d5f0339e7cd03a59f9c4cf64a1e43cdd115e64907a89b7dbb09862ade9192b3"
       },
       {
         "check": "present",
@@ -38,14 +38,21 @@
         "role": "testbench",
         "path": "sim/comparator-decision/noise_tran.py",
         "passed": true,
-        "content_hash": "sha256:d0929616e6f421a09a6ebf6d645c7bdacee91951157f4f83f987227329692588"
+        "content_hash": "sha256:eb52ff0bce588ce17e47d6964d0925cf19d520e7af19b9fe378cad89919dc91c"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
+        "path": "sim/comparator-decision/offset-gain-calibration.py",
+        "passed": true,
+        "content_hash": "sha256:81f5cfcbb0ed3a18c90d5e6ad23249b368a4f5cd7780e602f5f0a67a005c1f07"
       },
       {
         "check": "present",
         "role": "testbench",
         "path": "sim/comparator-decision/offset.py",
         "passed": true,
-        "content_hash": "sha256:3c71a745001c591997091aa9deb1306525143873bd7c0e50c6b3d8d39bf6ff5a"
+        "content_hash": "sha256:29f1a37681c688caaf327cc3e018984bd2c17ac897846260c0dbafb25ff4cde0"
       },
       {
         "check": "present",
@@ -73,7 +80,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/run.py",
         "passed": true,
-        "content_hash": "sha256:0552e750ffcab1b09eeb9124de59d6cbd2bb94ec0d582aa62769c486271484b7"
+        "content_hash": "sha256:8f90580e9d887874d661871d6e59a1d73558ac6cbda3b61ba058a8e19fcbf88e"
       },
       {
         "check": "present",
@@ -259,6 +266,13 @@
         "check": "dependency_binding",
         "role": "testbench",
         "testbench": "sim/comparator-decision/noise_tran.py",
+        "declared": 0,
+        "passed": true
+      },
+      {
+        "check": "dependency_binding",
+        "role": "testbench",
+        "testbench": "sim/comparator-decision/offset-gain-calibration.py",
         "declared": 0,
         "passed": true
       },
@@ -472,7 +486,7 @@
         "value": "0.10.10"
       }
     ],
-    "description": "T1 item 9 (testbenches shipped): every bench directory under sim/ -- including all eight sibling modules the comparator-decision driver was split into by issue #224, not just its run.py CLI -- the harness that runs them, and the cold-start self-test. cold_start is the --quick tier (unit tests + environment check, no ngspice) so it runs on a host without the PDK; sim/selftest.sh without --quick is the full simulation tier CI runs in its sim job."
+    "description": "T1 item 9 (testbenches shipped): every bench directory under sim/ -- including the comparator-decision CLI, its eight sibling modules from issue #224 and the offset gain calibration reader used at runtime -- the harness that runs them, and the cold-start self-test. cold_start is the --quick tier (unit tests + environment check, no ngspice) so it runs on a host without the PDK; sim/selftest.sh without --quick is the full simulation tier CI runs in its sim job."
   },
   "provenance": {
     "klt_version": "0.10.10",
@@ -486,7 +500,7 @@
         "path": "attest/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:2202842c337fdf726f1fda0bacdd9e710acd12ed16d3da6b2adc4e5366662161"
+      "content_hash": "sha256:093ec9655380d3098566c18674b60438c1d73c1763bdef49a85a4e224207b965"
     }
   }
 }

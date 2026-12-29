@@ -747,7 +747,7 @@
         "command": null,
         "kind": "generic",
         "check_status": "pass",
-        "content_hash": "sha256:2202842c337fdf726f1fda0bacdd9e710acd12ed16d3da6b2adc4e5366662161",
+        "content_hash": "sha256:093ec9655380d3098566c18674b60438c1d73c1763bdef49a85a4e224207b965",
         "input_verified": true,
         "exit_status": 0,
         "artifact_binding": {
@@ -756,16 +756,16 @@
             "path": "attest/item9.json",
             "scope": "repo"
           },
-          "content_hash": "sha256:2202842c337fdf726f1fda0bacdd9e710acd12ed16d3da6b2adc4e5366662161",
+          "content_hash": "sha256:093ec9655380d3098566c18674b60438c1d73c1763bdef49a85a4e224207b965",
           "input_verified": true,
-          "summary": "T1 item 9 (Testbenches shipped): 64/64 attestation checks passed (klt signoff --attest)",
+          "summary": "T1 item 9 (Testbenches shipped): 66/66 attestation checks passed (klt signoff --attest)",
           "source": "attest/item9.json",
           "attestation": {
             "producer": "klt signoff --attest",
             "inventory_schema_version": 1,
-            "check_count": 64,
-            "passed_count": 64,
-            "description": "T1 item 9 (testbenches shipped): every bench directory under sim/ -- including all eight sibling modules the comparator-decision driver was split into by issue #224, not just its run.py CLI -- the harness that runs them, and the cold-start self-test. cold_start is the --quick tier (unit tests + environment check, no ngspice) so it runs on a host without the PDK; sim/selftest.sh without --quick is the full simulation tier CI runs in its sim job."
+            "check_count": 66,
+            "passed_count": 66,
+            "description": "T1 item 9 (testbenches shipped): every bench directory under sim/ -- including the comparator-decision CLI, its eight sibling modules from issue #224 and the offset gain calibration reader used at runtime -- the harness that runs them, and the cold-start self-test. cold_start is the --quick tier (unit tests + environment check, no ngspice) so it runs on a host without the PDK; sim/selftest.sh without --quick is the full simulation tier CI runs in its sim job."
           }
         }
       }

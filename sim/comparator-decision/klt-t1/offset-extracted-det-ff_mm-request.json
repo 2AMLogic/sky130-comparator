@@ -32,7 +32,8 @@
     {
       "name": "pkdiff_mv",
       "unit": "mV",
-      "spice": ".meas tran pkdiff_mv FIND par('(v(OUTP) - v(OUTN))*1000') AT=5.75n"
+      "spice": ".meas tran pkdiff_mv FIND par('(v(OUTP) - v(OUTN))*1000') AT=5.75n",
+      "spec_row": "offset_sigma_extracted"
     }
   ],
   "options": {

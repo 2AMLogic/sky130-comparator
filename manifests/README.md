@@ -82,8 +82,8 @@ tool-checked layout evidence is items 3, 4 and 11.
 
 **Item 10, "Repo hygiene"** (issue #189) is cited from `evidence/item10.json`,
 the envelope `klt signoff --attest 10 --inventory attest/item10.json -o
-evidence/item10.json` produces (klt 0.10.10). The manifest cites it
-with the inventory's hash (`sha256:0a3c842f…`), and CI re-runs the same command
+evidence/item10.json` produces. The manifest cites it
+with the inventory's hash, and CI re-runs the same command
 with `--check evidence/item10.json`, which exits 3 (`drifted`) when an
 inventoried file or gate changes. The envelope hashes `README.md`, `LICENSE`,
 `spec/README.md` and `.github/workflows/t1-signoff.yml`, so **re-attest in the
@@ -93,14 +93,14 @@ byte appended to `LICENSE`): `--check` went `match` (exit 0) to `drifted`
 
 **Items 1 and 9 — attested** (issues #186, #189). Item 1, "Design sources",
 is cited from `evidence/item1.json`, the envelope `klt signoff --attest 1
---inventory attest/item1.json -o evidence/item1.json` produces (4/4 checks,
-klt 0.10.10); item 9, "Testbenches shipped", from `evidence/item9.json`, produced
-the same way with `--attest 9 --inventory attest/item9.json` (33/33 checks,
-klt 0.10.10). The manifest cites each with its inventory's hash
-(`sha256:5802a001…` and `sha256:c1ded433…`), and CI re-runs both commands with
-`--check`, which exits 3 (`drifted`) when an inventoried file changes. Item 1's
+--inventory attest/item1.json -o evidence/item1.json` produces; item 9,
+"Testbenches shipped", from `evidence/item9.json`, produced the same way with
+`--attest 9 --inventory attest/item9.json`. The committed envelopes and
+[`sky130-comparator.json`](sky130-comparator.json) hold the klt version, check
+counts and hashes. CI re-runs both commands with `--check`, which exits 3
+(`drifted`) when an inventoried file changes. Item 1's
 envelope hashes `design/comparator.sch`, `design/netlist.sh` and
-`sim/comparator-decision/testbench/comparator_core.spice`; item 9's hashes 30
+`sim/comparator-decision/testbench/comparator_core.spice`; item 9's hashes
 `sim/**` paths — so **re-attest in the same change that edits any of them**.
 
 Unlike item 10's, these two envelopes are not pure file hashing: item 1 carries
@@ -402,7 +402,7 @@ Two properties of that design are load-bearing and easy to get wrong:
   the exact shape rule 3 of the gate below warns on. The gap was filed
   generically, per `CLAUDE.md`'s friction protocol, as
   [2AMLogic/klayout-tools#2403](https://github.com/2AMLogic/klayout-tools/issues/2403)
-  and is closed at the pin: under the currently pinned `klt` 0.8.0 a
+  and is closed at the pin: under the currently pinned `klt` a
   command-backed `generic` envelope with `provenance.input` is re-hashed and
   `input_verified` is populated (observed 2026-11-23 by the probe recorded in
   issue #234). The no-`provenance` shape and the live re-hash stay anyway,
@@ -480,7 +480,7 @@ a build that cannot re-hash.
 
 **Item 8's citation keeps it warning-free by construction, not by luck.** Its
 `input_verified` *is* `null` — under `klt` 0.6.0 no build could re-hash a
-`generic` envelope, and although the pinned 0.8.0 now can (observed
+`generic` envelope, and although the pinned klt now can (observed
 2026-11-23 by the probe recorded in issue #234), the no-`provenance` shape
 was kept by operator ruling (2026-11-23, option b) — but rule 3 warns only
 on a null `input_verified` paired with a **non-empty** `content_hash`, and
@@ -550,7 +550,7 @@ back, 2AMLogic/2am#7309); a post-merge auto-repair job (needs
 `permissions: contents: write` on this currently read-only workflow — CI
 pushing evidence to `main`); and accepting the recurrence. Until the queue is
 live, the response to a stale envelope on `main` stays the one-command item-9
-re-mint: `SELFTEST_ITEM9_REENTRY=1 uvx --from klayout-tools==0.8.0 klt signoff
+re-mint: `SELFTEST_ITEM9_REENTRY=1 uvx --from klayout-tools==0.10.10 klt signoff
 --attest 9 --inventory attest/item9.json -o evidence/item9.json`. The
 `SELFTEST_ITEM9_REENTRY=1` prefix is required because item 9's inventory
 declares `cold_start = "bash sim/selftest.sh --quick"`, and the nested `--quick`

@@ -29,10 +29,10 @@
   },
   "measurements": [
     {
-      "name": "vos_ir_mv",
+      "name": "pkdiff_mv",
       "unit": "mV",
-      "spec_row": "offset_sigma_extracted",
-      "spice": ".meas tran vos_ir_mv FIND par('(v(OUTP) - v(OUTN))*1000/32.367273') AT=5.75n"
+      "spice": ".meas tran pkdiff_mv FIND par('(v(OUTP) - v(OUTN))*1000') AT=5.75n",
+      "spec_row": "offset_sigma_extracted"
     }
   ],
   "options": {

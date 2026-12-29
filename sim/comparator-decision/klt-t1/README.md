@@ -173,6 +173,9 @@ nominal mean is 0.4868 mV and s is **2.2882 mV**. The 4× control has s of
 The yield report passes with a lower `sigma_to_spec` limit of 5.70.
 [Nominal-process record](../records/20261214-061708-d59849e7.md)
 
+The current extracted requests measure raw output mV (see Regeneration). The
+rest of this section describes the archived campaign.
+
 The archived `ff_mm` measurement cards divide the interpolated output
 difference in mV at 5.75 ns by 32.367273, the `tt` gain. The yield step
 multiplies each archived draw by 32.367273 / **35.096022**, the free-intercept
@@ -265,12 +268,13 @@ uvx --from "klayout-tools[yield]==0.9.2" klt yield \
 
 For an extracted-offset replacement, write the eight fleet reports into a new
 subdirectory of `klt-t1/`, keeping the `report-offset-extracted-*.json` names
-within it. After the tt calibration and before the Monte Carlo runs, use
-`--write --update --extracted-calib-report <path-to-new-tt-report>` so the
-tt measurement cards use its fitted gain. The ff cards retain their recorded
-divisor and the yield step applies the new ff calibration. From the repository
-root, derive the two yields once the calibration, nominal, 4× and mismatch-off
-reports for both corners are present.
+within it. The extracted Monte Carlo requests measure raw output mV
+(`pkdiff_mv`) and carry no gain, so all eight can be submitted together. The
+yield step refers each corner's draws to the input with the gain fitted from
+that corner's calibration, and `--check` refits it. The archived reports
+predate this form (`vos_ir_mv`, divisor in the card) and measured an older
+body. From the repository root, derive the two yields once all eight reports
+are present.
 
 ```sh
 t1=sim/comparator-decision/klt-t1

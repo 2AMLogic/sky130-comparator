@@ -212,7 +212,13 @@ issue's own scope statement (issue #9) cites in full.
   a same-seed, mismatch-disabled negative control at the plain corner
   expected to reproduce identical results across every draw (stdev == 0) --
   the standard negative-control convention `sim/README.md` already uses for
-  every other Monte Carlo record in this repo.
+  every other Monte Carlo record in this repo. Since issue #515 a record
+  also measures a −1 mV calibration point (outside the zero-intercept fit)
+  and reports, under `## Zero-overdrive gain`, the −1 → 0 and 0 → +1 mV
+  secants, G₀ = [f(+1 mV) − f(0)] / 1 mV with f(0) the mean raw
+  negative-control pick-off, and 3σ under both G₀ and the legacy fit with
+  exact-χ² 95 % intervals. The secants retain their signs. Input-referred
+  spreads use the gain magnitude and are undefined at zero gain.
 - **`noise`**: break the latch's positive-feedback loop to get a
   well-posed small-signal `.noise` analysis -- the standard "break the loop
   for small-signal analysis" circuit-analysis technique, not specific to
@@ -892,7 +898,7 @@ data dependency, made visible.
 
 `offset` takes the same three flags as `noise-tran` (`--resume-dir`,
 `--chunk-decks`, `--chunk-seconds`) so a larger-sample extracted-DUT campaign
-(N=200 is `4 + 2 x 200 = 404` decks: gain calibration, mismatch draws and the
+(N=200 is `5 + 2 x 200 = 405` decks: gain calibration, mismatch draws and the
 same-seed mismatch-disabled negative control) can run as a sequence of
 identical sub-budget commands on the route in [Supported execution route (issue
 #127)](#supported-execution-route-issue-127), with `--resume-dir` carried

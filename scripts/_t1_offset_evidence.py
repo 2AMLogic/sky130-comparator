@@ -27,10 +27,6 @@ CONTROL_DESCRIPTION = (f"per-instance mismatch sigma scaled {MC_CONTROL_SCALE:g}
 EXTRACTED_MC_CORNERS = ["tt_mm", "ff_mm"]
 EXTRACTED_BODY = "offset-pickoff-extracted-body.spice"
 EXTRACTED_CALIB_REPORT = "report-offset-extracted-calib.json"
-# Divisor in the archived ff_mm nominal and 4x-control measurement cards.
-# Those fleet reports are immutable. Recover their output mV before applying
-# the interpolated ff calibration in --yield-step.
-FF_ARCHIVED_GAIN = 32.367273
 FF_CALIB_REPORT = "report-offset-extracted-calib-ff.json"
 EXTRACTED_OFFSET_REPORTS = (
     EXTRACTED_CALIB_REPORT, FF_CALIB_REPORT,
@@ -116,32 +112,32 @@ def fit_slope_from_calib_report(report: dict, process: str = "tt") -> float:
     return slope
 
 
-def _ff_referral(calibration: Path) -> dict:
+def _referral(calibration: Path, process: str) -> dict:
     if not calibration.is_file():
-        raise SystemExit(f"missing {calibration.name}: run the interpolated ff sweep first")
-    gain = fit_slope_from_calib_report(load_json(calibration, "ff calibration"), "ff")
+        raise SystemExit(f"missing {calibration.name}: run the interpolated {process} sweep first")
+    gain = fit_slope_from_calib_report(load_json(calibration, f"{process} calibration"), process)
     return {
-        "formula": "sample_mV * archived_gain / ff_gain",
-        "archived_gain": FF_ARCHIVED_GAIN,
-        "ff_gain": gain,
+        "formula": "pkdiff_mV / gain_v_per_v",
+        "gain_v_per_v": gain,
         "fit": "least-squares slope with free intercept",
         "calibration": calibration.name,
         "calibration_sha256": sha256_file(calibration),
     }
 
 
-def _input_referred(samples: list[float], ff_gain: float) -> list[float]:
-    return [value * FF_ARCHIVED_GAIN / ff_gain for value in samples]
+def _input_referred(samples: list[float], gain: float) -> list[float]:
+    return [value / gain for value in samples]
 
 
-def calibrate_ff_samples(doc: dict, calibration: Path) -> None:
-    """Convert both populations from the measurement-card gain to the measured ff gain."""
-    referral = _ff_referral(calibration)
+def refer_samples(doc: dict, calibration: Path, process: str) -> None:
+    """Refer both raw output populations to the input with that corner's gain."""
+    referral = _referral(calibration, process)
     measurement, = doc["measurements"]
-    if measurement["name"] != "vos_ir_mv" or measurement["unit"] != "mV":
-        raise ValueError("expected input-referred offset in mV")
+    if measurement["name"] != "pkdiff_mv" or measurement["unit"] != "mV":
+        raise ValueError("expected raw pick-off output in mV")
+    measurement["name"] = "vos_ir_mv"
     for population in (measurement, measurement["negative_control"]):
-        population["samples"] = _input_referred(population["samples"], referral["ff_gain"])
+        population["samples"] = _input_referred(population["samples"], referral["gain_v_per_v"])
     doc["derivation"]["input_referral"] = referral
 
 
@@ -161,7 +157,7 @@ def _draws(report: dict, corner: str, scale: float) -> list[float]:
     seed = MC_CONTROL_SEED if scale == MC_CONTROL_SCALE else MC_SEED
     if (mc["seed"], mc["n"], mc.get("mismatch_scale", 1)) != (seed, MC_N, scale):
         raise ValueError(f"expected {corner} N={MC_N}, seed {seed}, mismatch scale {scale:g}")
-    name = "pkdiff_mv" if scale == 0 and corner == "ff_mm" else "vos_ir_mv"
+    name = "pkdiff_mv"
     draws = report["corners"]
     if report["status"] != "pass" or len(draws) != MC_N:
         raise ValueError(f"expected {MC_N} passing {corner} draws")
@@ -185,7 +181,7 @@ def _source_paths(root: Path, derivation: dict, corner: str) -> dict[str, Path]:
     for role, default in supporting_reports(directory, corner).items():
         if role in derivation:
             paths[role] = _repo_path(root, root, derivation[role]["path"])
-        elif role == "calibration" and corner == "ff_mm":
+        elif role == "calibration":
             name = derivation.get("input_referral", {}).get("calibration", default.name)
             paths[role] = _repo_path(root, directory, name)
         else:
@@ -283,24 +279,15 @@ def check_offset_yield(root: Path, report: dict) -> tuple[str, list[str]]:
     problems.extend(source_errors)
     if problems:
         return corner, problems
-    referral = None
     if len(set(_draws(reports["mismatch_off"], corner, 0))) != 1:
         problems.append(f"{paths['mismatch_off'].name}: mismatch-off draws have nonzero spread")
-    if corner == "ff_mm":
-        referral = _ff_referral(paths["calibration"])
-        if derivation.get("input_referral") != referral:
-            problems.append(f"drifted: ff_mm input referral for {samples.name}")
-    else:
-        gain = load_json(t1_dir / "offset-extracted-gain.json", "extracted measurement card gain")
-        slope = fit_slope_from_calib_report(reports["calibration"])
-        if (round(slope, 6) != gain["gain_v_per_v"]
-                or _repo_path(root, t1_dir, gain["source"]) != paths["calibration"]):
-            problems.append(f"{samples.name}: tt calibration disagrees with the measurement card gain")
+    referral = _referral(paths["calibration"], corner.removesuffix("_mm"))
+    if derivation.get("input_referral") != referral:
+        problems.append(f"drifted: {corner} input referral for {samples.name}")
     for role, scale, population in (("nominal", 1, measurement),
                                     ("negative_control", MC_CONTROL_SCALE, measurement["negative_control"])):
         expected = _draws(reports[role], corner, scale)
-        if referral is not None:
-            expected = _input_referred(expected, referral["ff_gain"])
+        expected = _input_referred(expected, referral["gain_v_per_v"])
         if population["samples"] != expected:
             problems.append(f"drifted: {corner} {role} samples disagree with the measured draws")
     if not problems:

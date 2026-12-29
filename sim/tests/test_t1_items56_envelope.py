@@ -53,7 +53,8 @@ def _deck_csv(path: Path) -> Path:
     the pick-off window: v(OUTP)-v(OUTN) is 1, 2, 3 V at 5.5, 5.6, 5.7 ns."""
     path.write_text("".join(
         f"{t:.12g} {v:.12g} {t:.12g} 0\n"
-        for t, v in [(0.0, 0.0), (5.5e-9, 1.0), (5.6e-9, 2.0), (5.7e-9, 3.0)]))
+        for t, v in [(0.0, 0.0), (5.5e-9, 1.0), (5.6e-9, 2.0), (5.7e-9, 3.0),
+                     (5.81e-9, 4.0)]))
     return path
 
 
@@ -153,6 +154,12 @@ class OffsetReplacementTests(unittest.TestCase):
         self.root = Path(scratch.name)
         _stage_inputs(self.root)
         self.t1 = self.root / env.KLT_T1_DIR.relative_to(REPO_ROOT)
+        # Build the raw-output campaign from the archive, then put the
+        # archive back: it stays the stale predecessor these tests reject.
+        archive = {path: path.read_bytes() for path in (
+            *(self.t1 / name for name in env.EXTRACTED_OFFSET_REPORTS),
+            *(self.t1 / env.ITEM6_SAMPLES[f"extracted-{c}"] for c in env.EXTRACTED_MC_CORNERS))}
+        env._raw_offset_fixture(self.t1)
         self.campaign = self.t1 / "replacement"
         self.campaign.mkdir()
         body_hash = env.sha256_file(self.t1 / "bodies" / env.EXTRACTED_BODY)[7:]
@@ -164,13 +171,13 @@ class OffsetReplacementTests(unittest.TestCase):
             # distinguishing both populations from their archived samples.
             report["corners"].reverse()
             (self.campaign / name).write_text(json.dumps(report))
+        for path, data in archive.items():
+            path.write_bytes(data)
 
         self.manifest_path = self.root / "manifests/sky130-comparator.json"
         self.manifest = json.loads(self.manifest_path.read_text())
         with unittest.mock.patch.object(env, "REPO_ROOT", self.root), \
              unittest.mock.patch.object(env, "KLT_T1_DIR", self.t1):
-            self.assertEqual(env.main(["--write", "--update", "--extracted-calib-report",
-                                       str(self.campaign / env.EXTRACTED_CALIB_REPORT)]), 0)
             self.citations = [self.make_yield(corner) for corner in env.EXTRACTED_MC_CORNERS]
         self.manifest["evidence"]["6.analog"] = self.manifest["evidence"]["6"] + self.citations
         # Restore the extracted row for the successor campaign. The bare
@@ -185,13 +192,16 @@ class OffsetReplacementTests(unittest.TestCase):
     def make_yield(self, corner):
         leg = f"extracted-{corner}"
         # Supply the uncalibrated klt yield-samples output from the new inputs.
-        raw = json.loads((self.t1 / f"yield/samples-{leg}.json").read_text())
+        raw = json.loads((self.t1 / env.ITEM6_SAMPLES[leg]).read_text())
         measurement, = raw["measurements"]
         for role, population in (("nominal", measurement), ("negative_control", measurement["negative_control"])):
             source = raw["derivation"][role]
             path = self.campaign / Path(source["path"]).name
             source.update(path=str(path.relative_to(self.root)), content_hash=env.sha256_file(path))
-            population["samples"].reverse()
+            report = json.loads(path.read_text())
+            population["samples"] = [c["measurements"][0]["value"] for c in report["corners"]]
+        measurement["name"] = "pkdiff_mv"
+        raw["derivation"].pop("input_referral", None)
         result = subprocess.CompletedProcess([], 0, stdout=json.dumps(raw))
         with unittest.mock.patch.object(env.subprocess, "run", return_value=result) as run:
             self.assertEqual(env.main(["--yield-step", corner, "--extracted", "--campaign-dir", "replacement"]), 0)
@@ -311,6 +321,23 @@ class OffsetReplacementTests(unittest.TestCase):
         self.repin_ff(current)
         self.assert_rejected("stale extracted offset report")
 
+    def test_a_changed_calibration_divisor_is_rejected(self):
+        # Double the fitted tt gain and refresh the sample pins: the measured
+        # raw draws are unchanged, so samples referred by the old divisor fail.
+        calibration = self.campaign / env.EXTRACTED_CALIB_REPORT
+        report = json.loads(calibration.read_text())
+        for point in report["corners"]:
+            point["measurements"][0]["value"] *= 2
+        calibration.write_text(json.dumps(report))
+        path = self.campaign / env.ITEM6_SAMPLES["extracted-tt_mm"]
+        samples = json.loads(path.read_text())
+        samples["derivation"]["calibration"]["content_hash"] = env.sha256_file(calibration)
+        path.write_text(json.dumps(samples))
+        self.citations[0]["content_hash"] = env.sha256_file(path)
+        self.manifest_path.write_text(json.dumps(self.manifest))
+        self.assert_rejected("tt_mm input referral")
+        self.assert_rejected("samples disagree")
+
     def test_yield_statistics_must_match_the_measured_draws(self):
         path = self.root / self.citations[-1]["file"]
         result = json.loads(path.read_text())
@@ -335,6 +362,7 @@ class OffsetCitationTests(unittest.TestCase):
             root = Path(d)
             _stage_inputs(root)
             t1 = env.KLT_T1_DIR.relative_to(REPO_ROOT)
+            env._raw_offset_fixture(root / t1)
             path = root / "manifests/sky130-comparator.json"
             manifest = json.loads(path.read_text())
             evidence = manifest["evidence"]
