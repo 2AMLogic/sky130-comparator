@@ -1,0 +1,10 @@
+{
+  "corner": "fs",
+  "dut": "extracted",
+  "injection_normalization": "diff_over_sqrt2_per_side",
+  "n_pickoff": 32,
+  "netlist_sha256": "0230b069f16759f3ca7cf8768e41f45aa1f3669d523df1d9c4e1d5157c120d82",
+  "schema": 4,
+  "seeds_per_point": 4,
+  "temp_c": 125.0
+}

@@ -43,23 +43,25 @@
     },
     "models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
     "models_lib_sha256_scope": "client",
-    "netlist_sha256": "e434ee5a157f25d34b8aed1bd347808dad0123779a3cb25a4c7d553e7fb27ce6",
-    "netlist_sha256_scope": "staged",
+    "netlist_sha256": "738657c27c5fd16d9f755f619e0feabd0132bb93fc548f5c4829452fe436f4a0",
+    "netlist_sha256_scope": "client-at-collection",
     "netlist_closure": [
       {
         "path": "sim/comparator-decision/klt-t1/bodies/noise-body.spice",
         "scope": "repo",
-        "sha256": "e434ee5a157f25d34b8aed1bd347808dad0123779a3cb25a4c7d553e7fb27ce6"
+        "sha256": "738657c27c5fd16d9f755f619e0feabd0132bb93fc548f5c4829452fe436f4a0"
       }
     ],
-    "netlist_identity": "sha256:b487e4fbc5bf7f485ab8398a216525f67c0c76cd93eb679c5ef740445a88e703",
+    "netlist_closure_scope": "staged",
+    "netlist_identity": "sha256:f77740fe62edfef3512374d94c1d8a2a65ca724ec71da103f652e886015840ea",
     "remote": {
       "provider": "aws-batch-fleet",
-      "job_id": "klt-sim-6c9050c15853",
+      "job_id": "klt-sim-80e6514e65ec",
+      "image_profile": "sim",
       "region": "us-east-1",
-      "instance_id": "i-0759fc27817989df1",
+      "instance_id": "i-0ee26606538743a6f",
       "instance_type": "c7i.4xlarge",
-      "availability_zone": "us-east-1f",
+      "availability_zone": "us-east-1d",
       "ami_id": "ami-09c14f55df4958cbd",
       "lifecycle": "spot",
       "spot": true,
@@ -68,13 +70,19 @@
       "concurrency": "1",
       "physical_cores": "8",
       "elapsed_seconds": 12,
-      "client_submitted_at": "2026-11-24T04:32:00.877436Z",
-      "client_launched_at": "2026-11-24T04:32:18.254423Z",
-      "client_status_terminal_at": "2026-11-24T04:32:49.610761Z",
-      "client_collected_at": "2026-11-24T04:32:50.312753Z",
+      "client_submitted_at": null,
+      "client_launched_at": null,
+      "client_status_terminal_at": "2026-12-03T21:36:15.102216Z",
+      "client_collected_at": "2026-12-03T21:36:16.562381Z",
+      "runner_netlist_closure": [
+        {
+          "sha256": "738657c27c5fd16d9f755f619e0feabd0132bb93fc548f5c4829452fe436f4a0"
+        }
+      ],
+      "netlist_closure_verified_by": "worker",
       "runner_klt_version": "0.9.0",
-      "client_klt_version": "0.9.3.dev4596+gaca420899fc0",
-      "runner_compatibility": "match",
+      "client_klt_version": "0.10.1.dev49+gaf245cbd0b1f",
+      "runner_compatibility": "mismatch",
       "runner_request_features": {
         "required": [
           "measurements[].expr",
@@ -83,6 +91,7 @@
         "missing": [],
         "status": "supported"
       },
+      "runner_compatibility_warning": "the fleet runner ran klt 0.9.0 but the submitting client is 0.10.1.dev49+gaf245cbd0b1f; request options the runner does not know may have been ignored -- update the runner image or use a compatible client",
       "worker_environment": {
         "capture": "ok",
         "simulator": {
@@ -100,7 +109,9 @@
           "stamp_sha256": "4ca10280ae9f293aa1ff69f0060a52e0026929111bda881503717469b429ce67",
           "stamp_text": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
           "models_staged": false,
-          "stamp_scope": "executed"
+          "stamp_scope": "executed",
+          "install": null,
+          "store_layout": "flat"
         },
         "cpu_model": "Intel(R) Xeon(R) Platinum 8488C",
         "omp_num_threads": null,
@@ -113,27 +124,14 @@
         "ngspice_init": null,
         "threads_per_worker": 1,
         "engine_build_comparison": {
-          "status": "match"
+          "status": "match",
+          "digest": "mismatch"
         }
       },
       "runner_model_inputs": null,
       "runner_models_lib_sha256": "48de7c677e2c6e7d09b2559279de9f818be71010a4aa933d728eb4db3b133c84",
       "runner_corner_section_libs": null,
       "runner_osdi_preload": null,
-      "job_ceiling": {
-        "basis": "conservative_serial_bound",
-        "unit_count": 7,
-        "per_unit_timeout_s": 600,
-        "overhead_s": 120.0,
-        "job_bound_s": 4320.0,
-        "max_job_seconds": 3600.0,
-        "max_job_seconds_source": "fleet_config",
-        "exceeds_ceiling": true,
-        "check": "warn",
-        "max_units_per_job": 5,
-        "recommended_hosts": 2,
-        "warning": "batch job bound 4320s (options.timeout_s 600s x 7 units + 120s; a conservative fully-serial upper bound, not a runtime estimate) exceeds the fleet's whole-job ceiling of 3600s (max_job_seconds from fleet_config); a job still running at the ceiling is killed and every unit is reported batch_job_timeout. Set request.remote.hosts to at least 2 to run one job per shard of at most 5 units, each within the ceiling"
-      },
       "models_lib_comparison": {
         "status": "match"
       }
@@ -148,7 +146,7 @@
     },
     "backend": {
       "resolved": "batch",
-      "source": "env",
+      "source": "flag",
       "requested": "batch"
     }
   },
@@ -211,14 +209,24 @@
     "nothing_checked_reasons": []
   },
   "provenance": {
-    "klt_version": "0.9.3.dev4596+gaca420899fc0",
-    "klt_git_commit": "aca420899fc0ad44114d56b88de4ea1275e035e0",
-    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@aca420899fc0ad44114d56b88de4ea1275e035e0",
+    "klt_version": "0.10.1.dev49+gaf245cbd0b1f",
+    "klt_git_commit": "af245cbd0b1f1431f47ae2929514710d88439442",
+    "klt_reinstall_spec": "klayout-tools @ git+https://github.com/2AMLogic/klayout-tools@af245cbd0b1f1431f47ae2929514710d88439442",
     "klayout_version": "0.30.13",
     "pdk": {
       "name": "sky130A",
       "source": "search root: ~/.ciel",
-      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7"
+      "version": "open_pdks f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+      "ambiguous_sources": [
+        "search root: ~/.volare"
+      ],
+      "install": {
+        "sha256": "655ebdc75356ff8fc848a3238e6216453dfa3bbcbd8caa34ae4f3298156abeb8",
+        "version": "f6eeac7dad085ffcc829ccfd721f7b4ce39edcf7",
+        "via": "artifact-broker",
+        "synced": "2026-11-23T07:17:36Z"
+      },
+      "store_layout": "manager_family"
     },
     "deck": {
       "name": "sky130.lib.spice",
@@ -226,7 +234,7 @@
       "released": false
     },
     "input": {
-      "content_hash": "sha256:e434ee5a157f25d34b8aed1bd347808dad0123779a3cb25a4c7d553e7fb27ce6",
+      "content_hash": "sha256:738657c27c5fd16d9f755f619e0feabd0132bb93fc548f5c4829452fe436f4a0",
       "role": "netlist"
     }
   },
@@ -240,16 +248,16 @@
       "status": "pass",
       "worst_case": {
         "corner_id": "fs/novdd/125C",
-        "value": 0.8056773099213,
-        "margin": 0.19432269007869996
+        "value": 0.5696998892934,
+        "margin": 0.4303001107066
       },
       "min": {
         "corner_id": "sf/novdd/-40C",
-        "value": 0.4259932544087
+        "value": 0.3012227189321
       },
       "max": {
         "corner_id": "fs/novdd/125C",
-        "value": 0.8056773099213
+        "value": 0.5696998892934
       },
       "spec_row": "noise_ir_ac"
     },
@@ -280,17 +288,17 @@
       "supply_v": {},
       "temperature_c": 125,
       "status": "pass",
-      "runtime_s": 3.582,
-      "peak_rss_bytes": 188964864,
+      "runtime_s": 3.684,
+      "peak_rss_bytes": 188592128,
       "engine_exit_code": 0,
       "engine_killed_by_signal": null,
       "measurements": [
         {
           "name": "inoise_diff_mv",
-          "value": 0.7417308387934,
+          "value": 0.524482905926,
           "unit": "mV",
           "status": "pass",
-          "margin": 0.25826916120660004
+          "margin": 0.475517094074
         },
         {
           "name": "inoise_band_v",
@@ -315,17 +323,17 @@
       "supply_v": {},
       "temperature_c": -40,
       "status": "pass",
-      "runtime_s": 3.571,
-      "peak_rss_bytes": 188964864,
+      "runtime_s": 3.662,
+      "peak_rss_bytes": 188592128,
       "engine_exit_code": 0,
       "engine_killed_by_signal": null,
       "measurements": [
         {
           "name": "inoise_diff_mv",
-          "value": 0.4662443202867,
+          "value": 0.3296845205644,
           "unit": "mV",
           "status": "pass",
-          "margin": 0.5337556797133001
+          "margin": 0.6703154794356
         },
         {
           "name": "inoise_band_v",
@@ -350,17 +358,17 @@
       "supply_v": {},
       "temperature_c": 125,
       "status": "pass",
-      "runtime_s": 3.577,
-      "peak_rss_bytes": 188964864,
+      "runtime_s": 3.676,
+      "peak_rss_bytes": 188592128,
       "engine_exit_code": 0,
       "engine_killed_by_signal": null,
       "measurements": [
         {
           "name": "inoise_diff_mv",
-          "value": 0.8056773099213,
+          "value": 0.5696998892934,
           "unit": "mV",
           "status": "pass",
-          "margin": 0.19432269007869996
+          "margin": 0.4303001107066
         },
         {
           "name": "inoise_band_v",
@@ -385,17 +393,17 @@
       "supply_v": {},
       "temperature_c": -40,
       "status": "pass",
-      "runtime_s": 3.522,
-      "peak_rss_bytes": 188567552,
+      "runtime_s": 3.635,
+      "peak_rss_bytes": 188592128,
       "engine_exit_code": 0,
       "engine_killed_by_signal": null,
       "measurements": [
         {
           "name": "inoise_diff_mv",
-          "value": 0.4259932544087,
+          "value": 0.3012227189321,
           "unit": "mV",
           "status": "pass",
-          "margin": 0.5740067455913
+          "margin": 0.6987772810679
         },
         {
           "name": "inoise_band_v",
@@ -420,17 +428,17 @@
       "supply_v": {},
       "temperature_c": 125,
       "status": "pass",
-      "runtime_s": 3.523,
-      "peak_rss_bytes": 188964864,
+      "runtime_s": 3.654,
+      "peak_rss_bytes": 188592128,
       "engine_exit_code": 0,
       "engine_killed_by_signal": null,
       "measurements": [
         {
           "name": "inoise_diff_mv",
-          "value": 0.7480878557867,
+          "value": 0.52897799575,
           "unit": "mV",
           "status": "pass",
-          "margin": 0.2519121442133
+          "margin": 0.47102200424999996
         },
         {
           "name": "inoise_band_v",
@@ -455,17 +463,17 @@
       "supply_v": {},
       "temperature_c": -40,
       "status": "pass",
-      "runtime_s": 3.525,
-      "peak_rss_bytes": 188964864,
+      "runtime_s": 3.648,
+      "peak_rss_bytes": 188592128,
       "engine_exit_code": 0,
       "engine_killed_by_signal": null,
       "measurements": [
         {
           "name": "inoise_diff_mv",
-          "value": 0.4652175995638,
+          "value": 0.3289585193789,
           "unit": "mV",
           "status": "pass",
-          "margin": 0.5347824004362001
+          "margin": 0.6710414806211
         },
         {
           "name": "inoise_band_v",
@@ -490,17 +498,17 @@
       "supply_v": {},
       "temperature_c": 27,
       "status": "pass",
-      "runtime_s": 3.525,
-      "peak_rss_bytes": 188964864,
+      "runtime_s": 3.666,
+      "peak_rss_bytes": 188592128,
       "engine_exit_code": 0,
       "engine_killed_by_signal": null,
       "measurements": [
         {
           "name": "inoise_diff_mv",
-          "value": 0.570447700833,
+          "value": 0.4033674375713,
           "unit": "mV",
           "status": "pass",
-          "margin": 0.429552299167
+          "margin": 0.5966325624287
         },
         {
           "name": "inoise_band_v",
@@ -528,7 +536,7 @@
       "simulator_application": "unverified",
       "jobs": [
         {
-          "job_id": "klt-sim-6c9050c15853",
+          "job_id": "klt-sim-80e6514e65ec",
           "fleet_index": null,
           "request_identity": "unverified"
         }
