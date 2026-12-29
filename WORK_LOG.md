@@ -9,6 +9,16 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-29
+
+- **PR #617**: chore(loom): resync installed Loom to v0.20.203
+- **PR #614**: Report the zero-overdrive gain in offset records and add a −1 mV calibration point
+- **PR #517**: feat(sim): read the extracted offset records at the zero-overdrive gain; propose DR-014
+- **PR #613**: chore(loom): resync installed Loom to v0.20.200
+- **PR #612**: chore(loom): resync installed Loom to v0.20.199
+- **Issue #515** (closed): Report the zero-overdrive gain in offset records and add a −1 mV calibration point
+- **Issue #504** (closed): Establish the extracted offset gain calibration used to assess the 8 mV stretch
+
 ### 2026-12-28
 
 - **PR #610**: chore(loom): resync installed Loom to v0.20.196
