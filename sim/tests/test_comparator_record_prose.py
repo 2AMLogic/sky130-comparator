@@ -589,6 +589,30 @@ class TestNoiseTranExtractedInjectionParagraph(unittest.TestCase):
         self.assertEqual(self._injection_paragraphs(lines), [])
 
 
+class TestNoiseReport(unittest.TestCase):
+    def test_summary_carries_ac_stretch_failures_from_the_cited_logs(self):
+        report = (SIM_DIR / "characterization-report.md").read_text()
+        summary = next(line for line in report.splitlines()
+                       if line.startswith("| 2 | Input-referred noise |"))
+        ac_section = report.split("### Loop-broken AC preamp noise", 1)[1].split("\n### ", 1)[0]
+        records = re.findall(
+            r"^\| `(\w+)`/[^|]+\|.*`sim/comparator-decision/records/([\w-]+)\.md` \|$",
+            ac_section, re.MULTILINE,
+        )
+        self.assertEqual(len(records), 7)
+        breaches = 0
+        for corner, record_id in records:
+            log = SIM_DIR / "comparator-decision" / "corners" / record_id / "noise.log"
+            measurement = next(line for line in log.read_text().splitlines()
+                               if line.startswith("inoise_total ="))
+            rms_v = float(measurement.split("=")[1])
+            _, clears_stretch = cd_run.noise.grade_noise_bounds(rms_v)
+            if not clears_stretch:
+                breaches += 1
+                self.assertIn(f"{corner} {rms_v * 1000:.7f}", summary)
+        self.assertIn(f"Breached at {breaches} of {len(records)}", summary)
+
+
 class TestRatificationProseMatchesReadmeTable(unittest.TestCase):
     """Issue #290: the comparator-decision drivers hardcode the top-level
     README target-spec table's per-row ratification status into the text

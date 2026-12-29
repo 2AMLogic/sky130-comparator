@@ -9,6 +9,23 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-28
+
+- **PR #610**: chore(loom): resync installed Loom to v0.20.196
+
+### 2026-12-26
+
+- **PR #606**: chore(loom): resync installed Loom to v0.20.187
+- **PR #605**: ci: skip the recursive cold start in the PDK-free item-9 signoff step (#604)
+- **PR #601**: chore(loom): resync installed Loom to v0.20.186
+- **Issue #604** (closed): Skip the recursive cold start in the PDK-free item-9 signoff step
+
+### 2026-12-25
+
+- **PR #600**: chore(loom): resync installed Loom to v0.20.184
+- **PR #598**: ci: drop harness-selftest's duplicate item-9 re-check
+- **Issue #592** (closed): Drop the harness-selftest job's standalone item-9 re-check: sim/selftest.sh --require-pdk already runs it in the same job
+
 ### 2026-12-24
 
 - **PR #591**: chore(loom): resync installed Loom to v0.20.176
@@ -431,10 +448,4 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 - **PR #208**: fix(layout): widen router metal for klt 0.8.0 via enclosure; retire 0.7.0 side venv
 - **Issue #207** (closed): Bump klayout-tools pin 0.7.0 → 0.8.0
-
-### 2026-10-27
-
-- **PR #205**: build: re-measure LVS/ERC/extraction envelopes under klt 0.8.0
-- **Issue #204** (closed): Bump klayout-tools pin 0.7.0 → 0.8.0
-- **PR #201**: feat: attest T1 item 10 with klt 0.8.0 and gate it in CI
 
