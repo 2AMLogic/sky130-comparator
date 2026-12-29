@@ -330,6 +330,9 @@ def main(argv: list[str] | None = None) -> int:
             # Not a failure: the chunk did what it was asked; no record exists.
             print(str(incomplete))
             return offset.OFFSET_INCOMPLETE_EXIT
+        except ValueError as error:
+            print(f"offset: {error}", file=sys.stderr)
+            return 1
         if args.record:
             path = offset.write_offset_evidence(result, note=args.note, supersedes=args.supersedes)
             print(f"wrote {path}")

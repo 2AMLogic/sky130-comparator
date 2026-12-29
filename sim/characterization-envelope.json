@@ -464,7 +464,7 @@
       },
       {
         "path": "sim/comparator-decision/offset-gain-calibration.py",
-        "content_hash": "sha256:eb3b8cbb9d791a8ffdc1a39de877fee72cba898bf325951ce1d414562351b422"
+        "content_hash": "sha256:81f5cfcbb0ed3a18c90d5e6ad23249b368a4f5cd7780e602f5f0a67a005c1f07"
       },
       {
         "path": "spec/decision-records/DR-014-zero-overdrive-offset-gain.md",

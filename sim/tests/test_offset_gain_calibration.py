@@ -379,7 +379,8 @@ class TestNewFormatRecord(unittest.TestCase):
             pickoffs[f"negctrl_{i}"] = f0
 
         def simulate(_deck, scratch, name):
-            (scratch / f"{name}.csv").write_text(f"0 {pickoffs[name]} 0 0\n")
+            target = cls.offset.pickoff_time_ns() * 1e-9
+            (scratch / f"{name}.csv").write_text(f"{target} {pickoffs[name]} {target} 0\n")
             return "fixture log"
 
         info = SimpleNamespace(ngspice_lib="fixture.lib")
@@ -441,6 +442,12 @@ class TestNewFormatRecord(unittest.TestCase):
         self.assertLess(rec.negctrl_mean_mv, 0.0)
         self.assertAlmostEqual(self.mod.analyze(rec).gains["zero"],
                                (self.F_PLUS + 0.0250) * 1000.0, delta=1e-8)
+
+    def test_reader_rejects_inconsistent_plus_one_pickoffs(self):
+        # This change leaves the four-decimal legacy fit unchanged.
+        record = self.text.replace("| 1.00 | 0.0612345678 |", "| 1.00 | 0.0612355678 |")
+        with self.assertRaisesRegex(ValueError, r"\+1 mV.*disagree"):
+            self.mod.analyze(self.mod.parse_record(record))
 
     def test_reader_rejects_an_error_in_the_last_displayed_gain_digit(self):
         for printed, corrupted in (("36.2346", "36.2347"), ("38.0865", "38.0864")):

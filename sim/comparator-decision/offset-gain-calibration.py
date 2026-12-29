@@ -350,15 +350,17 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
         referral_gain = rec.gain_recorded
         y0_mv = rec.negctrl_mean_mv * referral_gain
         y0_v = y0_mv * 1e-3
-        g0 = zero_overdrive_gain(pts, y0_v)
     else:
         referral_gain = g_to
         y0_v = rec.zero_input_v
         y0_mv = y0_v * 1000.0
-        g0 = one_mv_secant(y0_v, rec.plus_one_v)
     stdev_out = rec.stdev_v * abs(referral_gain)
     # Three-point forward difference: the interpolating quadratic's tangent at zero.
     outputs_v = dict(pts)
+    g0 = zero_overdrive_gain(pts, y0_v)
+    if rec.zero_input_v is not None and rec.plus_one_v != outputs_v[1.0]:
+        raise ValueError(f"{rec.record_id}: +1 mV pick-offs disagree between gain calibration "
+                         f"({outputs_v[1.0]} V) and zero-overdrive gain ({rec.plus_one_v} V)")
     y1, y2 = outputs_v[1.0] * 1000.0, outputs_v[2.0] * 1000.0
     gains = {
         "to": g_to,

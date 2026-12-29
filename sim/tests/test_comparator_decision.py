@@ -39,6 +39,8 @@ import io
 import json
 import math
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -69,6 +71,21 @@ class FakePdkInfo:
     def __init__(self):
         self.ngspice_lib = "sky130.lib.spice"
         self.variant = "sky130A"
+
+
+class TestItem9Inventory(unittest.TestCase):
+    def test_driver_imports_with_only_inventoried_files(self):
+        root = SIM_DIR.parent
+        inventory = json.loads((root / "attest/item9.json").read_text())
+        with tempfile.TemporaryDirectory() as tmp:
+            for path in inventory["testbenches"]:
+                target = Path(tmp) / path
+                target.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(root / path, target)
+            subprocess.run(
+                [sys.executable, "-I", "sim/comparator-decision/run.py", "--help"],
+                cwd=tmp, stdout=subprocess.DEVNULL, check=True,
+            )
 
 
 class TestKickbackDeck(unittest.TestCase):
@@ -2165,6 +2182,58 @@ class TestOffsetResumableCampaign(unittest.TestCase):
         self.assertEqual(len(self.fake.calls), len(set(self.fake.calls)))
         self.assertEqual(len(self.fake.calls), 5 + 2 * self.N)
         self.assertEqual(self.fake.calls.count("gaincal_neg1mV"), 1)
+
+    def test_invalid_mirror_waveform_blocks_record_and_reruns_only_missing_decks(self):
+        mirror = cd_run.offset.MIRROR_DECK_NAME
+        target = cd_run.offset.pickoff_time_ns() * 1e-9
+        for time, value, error in (
+            (0.2002e-9, 0.0, "does not cover"),
+            (target, math.nan, "non-finite"),
+            (target, math.inf, "non-finite"),
+        ):
+            def simulate(deck, scratch, name):
+                log = self.fake(deck, scratch, name)
+                if name == mirror:
+                    (scratch / f"{name}.csv").write_text(
+                        f"0 0 0 0\n{time} {value} {time} 0\n")
+                return log
+
+            with self.subTest(time=time, value=value), self._stubbed(), \
+                    tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                writer = unittest.mock.Mock()
+                stderr = io.StringIO()
+                with unittest.mock.patch.object(cd_run._shared, "_run", simulate), \
+                        unittest.mock.patch.object(cd_run.offset, "write_offset_evidence", writer), \
+                        contextlib.redirect_stderr(stderr):
+                    rc = cd_run.main(["offset", "--n", str(self.N), "--record", "--quiet",
+                                      "--resume-dir", tmp])
+                self.assertEqual(rc, 1)
+                self.assertRegex(stderr.getvalue(), f"{mirror}.*{error}")
+                writer.assert_not_called()
+                self.assertFalse((root / "decks" / f"{mirror}.json").exists())
+                self.fake.calls.clear()
+                resumed = self._run(resume_dir=root)
+                self.assertEqual(self.fake.calls[0], mirror)
+                self.assertEqual(len(self.fake.calls), 1 + 2 * self.N)
+                self.assertEqual(resumed.mirror_pickoff, -0.05)
+
+    def test_nonfinite_cached_pickoff_reruns_only_the_damaged_deck(self):
+        with self._stubbed(), tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            plain = self._run(resume_dir=root)
+            for name, value in (("gaincal_neg1mV", math.nan), ("draw_1", math.inf),
+                                ("negctrl_0", -math.inf)):
+                with self.subTest(name=name):
+                    path = root / "decks" / f"{name}.json"
+                    blob = json.loads(path.read_text())
+                    blob["value"] = value
+                    path.write_text(json.dumps(blob))
+                    self.fake.calls.clear()
+                    resumed = self._run(resume_dir=root)
+                    self.assertEqual(self.fake.calls, [name])
+                    self.assertEqual(resumed, plain)
+                    self.assertTrue(math.isfinite(json.loads(path.read_text())["value"]))
 
     def test_completed_negative_control_is_part_of_the_resumed_result(self):
         with self._stubbed(), tempfile.TemporaryDirectory() as tmp:

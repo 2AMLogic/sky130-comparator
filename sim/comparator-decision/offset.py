@@ -12,6 +12,7 @@ verbatim from run.py by issue #224.
 
 from __future__ import annotations
 
+import math
 import statistics
 import sys
 import tempfile
@@ -131,8 +132,13 @@ def _pickoff_deck(
 def _pickoff_value(csv_path: Path) -> float:
     t, outp, outn = toolchain.read_wrdata_csv(csv_path, 2)
     target = pickoff_time_ns() * 1e-9
+    if not t or not all(map(math.isfinite, t)) or not t[0] <= target <= t[-1]:
+        raise ValueError(f"{csv_path.name}: waveform does not cover the {pickoff_time_ns():g} ns pick-off")
     idx = min(range(len(t)), key=lambda i: abs(t[i] - target))
-    return outp[idx] - outn[idx]
+    value = outp[idx] - outn[idx]
+    if not math.isfinite(value):
+        raise ValueError(f"{csv_path.name}: non-finite pick-off at {t[idx] * 1e9:g} ns")
+    return value
 
 
 @dataclass
@@ -222,10 +228,12 @@ class OffsetCampaign(_shared.ResumableCampaign):
         if self.root is None:
             return _shared._MISSING
         blob = self._load_json(self._deck_path(name))
-        if (blob is _shared._MISSING or not isinstance(blob, dict)
-                or "value" not in blob or "log" not in blob):
+        if not isinstance(blob, dict) or not isinstance(blob.get("log"), str):
             return _shared._MISSING
-        return blob["value"], blob["log"]
+        value = blob.get("value")
+        if type(value) not in (float, int) or not math.isfinite(value):
+            return _shared._MISSING
+        return value, blob["log"]
 
     def store_deck(self, name: str, value: float, log: str) -> None:
         if self.root is not None:
