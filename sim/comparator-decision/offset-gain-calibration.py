@@ -11,7 +11,9 @@ the same draws by the larger gain gives a smaller input-referred spread.
 
 This script re-derives, per corner, from ONLY what an archived record prints
 (its four calibration pairs, the positive-control mean and stdev, and the
-negative-control mean):
+negative-control mean). Records written since #515 print the calibration
+pick-offs and f(0) at full precision. Both G_to and G_0 must reproduce the
+gain printed to four decimal places.
 
   G_to    the record's own zero-intercept fit (reproduced as a check);
   G_0     the proposed near-zero calibration, the 0 -> +1 mV secant from the
@@ -96,6 +98,10 @@ class OffsetRecord:
     negctrl_mean_mv: float        # negative-control mean, input-referred (under G_to)
     negctrl_stdev_mv: float       # must be 0
     negctrl_mean_hw_mv: float     # rounding half-width of the printed control mean
+    # Records written since #515 print these; archived records leave them None.
+    zero_input_v: float | None = None      # f(0): mean raw control pick-off (V)
+    plus_one_v: float | None = None        # f(+1 mV), full precision (V)
+    gain_zero_recorded: float | None = None  # V/V, the record's printed G_0
 
 
 def _section(text: str, heading: str) -> str:
@@ -124,12 +130,12 @@ def parse_record(text: str) -> OffsetRecord:
     head = text[:text.index("## Gain calibration")]
     corner = _first(r"mismatch corner `([a-z_]+_mm)`", head)
     n = int(_first(r"N=(\d+), seed=", head))
-    gain = float(_first(r"input-referred gain of ([0-9.]+) V/V", head))
+    gain = float(_first(r"input-referred gain of (-?[0-9.]+) V/V", head))
     stdev_v = float(_first(r"\(mismatch ENABLED\) offset stdev=([0-9.e+-]+) V", head))
 
     cal = _section(text, "## Gain calibration")
     cal_points = tuple((x, y) for x, y in _table_floats(cal, 2))
-    fitted = float(_first(r"Fitted gain \(zero-intercept least squares\): \*\*([0-9.]+) V/V", cal))
+    fitted = float(_first(r"Fitted gain \(zero-intercept least squares\): \*\*(-?[0-9.]+) V/V", cal))
     if abs(fitted - gain) > 1e-9:
         raise ValueError(f"{record_id}: methodology gain {gain} != fitted gain {fitted}")
 
@@ -143,7 +149,17 @@ def parse_record(text: str) -> OffsetRecord:
     nrow = _table_floats(nc, 3)
     if len(nrow) != 1 or int(nrow[0][0]) != n:
         raise ValueError(f"{record_id}: negative control row not found / N mismatch")
-    printed = _first(r"^\| " + str(n) + r" \| ([0-9.]+) \| [0-9.]+ \|$", nc)
+    printed = _first(r"^\| " + str(n) + r" \| (-?[0-9.]+) \| [0-9.]+ \|$", nc)
+    zero: dict[str, float] = {}
+    if "\n## Zero-overdrive gain" in text:
+        z = _section(text, "## Zero-overdrive gain")
+        number = r"([0-9.e+-]+)"
+        zero = {
+            "zero_input_v": float(_first(r"^- \*\*f\(0\)\*\*.*: " + number + r" V$", z)),
+            "plus_one_v": float(_first(r"^- \*\*f\(\+1 mV\)\*\*.*: " + number + r" V$", z)),
+            "gain_zero_recorded": float(_first(
+                r"^Zero-overdrive gain G_0 .*: \*\*" + number + r" V/V\*\*", z)),
+        }
     decimals = len(printed.partition(".")[2])
     return OffsetRecord(
         record_id=record_id, corner=corner, n=n, gain_recorded=gain,
@@ -151,6 +167,7 @@ def parse_record(text: str) -> OffsetRecord:
         min_v=min_v, max_v=max_v,
         negctrl_mean_mv=nrow[0][1], negctrl_stdev_mv=nrow[0][2],
         negctrl_mean_hw_mv=0.5 * 10.0 ** -decimals,
+        **zero,
     )
 
 
@@ -176,13 +193,18 @@ def free_intercept_fit(points) -> tuple[float, float]:
     return g, ym - g * xm / 1000.0
 
 
+def one_mv_secant(start_v: float, end_v: float) -> float:
+    """Signed gain in V/V between two pick-offs measured 1 mV apart."""
+    return (end_v - start_v) * 1000.0
+
+
 def zero_overdrive_gain(points, y0: float) -> float:
     """The 0 -> +1 mV secant of the ideal-device pick-off transfer, anchored on
     the measured zero-input endpoint y0 (V). points must carry the +1 mV point."""
     one = [y for x, y in points if abs(x - 1.0) < 1e-9]
     if len(one) != 1:
         raise ValueError("need exactly one +1 mV calibration point")
-    return (one[0] - y0) * 1000.0
+    return one_mv_secant(y0, one[0])
 
 
 # ---------------------------------------------------------------------------
@@ -306,26 +328,53 @@ class CornerGainAnalysis:
         return upper_tail_p_value(self.three_sigma_mv[gain], STRETCH_MV, self.record.n)
 
 
+def _check_recorded_gain(rec: OffsetRecord, name: str, calculated: float, printed: float) -> None:
+    if rec.zero_input_v is None:
+        # Archived tables rounded each pick-off to six significant digits.
+        matches = abs(calculated - printed) <= 5e-4
+    else:
+        matches = round(calculated, 4) == printed
+    if not matches:
+        raise ValueError(f"{rec.record_id}: {name} {calculated:.4f} does not "
+                         f"reproduce the record's {printed:.4f}")
+
+
 def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
     if rec.negctrl_stdev_mv != 0.0:
         raise ValueError(f"{rec.record_id}: negative control stdev is not 0")
     pts = rec.cal_points
-    y0_mv = rec.negctrl_mean_mv * rec.gain_recorded
-    stdev_out = rec.stdev_v * rec.gain_recorded
+    g_to = through_origin_gain(pts)
+    _check_recorded_gain(rec, "through-origin gain", g_to, rec.gain_recorded)
+    if rec.zero_input_v is None:
+        # The archive only provides the printed fit and referred control mean.
+        referral_gain = rec.gain_recorded
+        y0_mv = rec.negctrl_mean_mv * referral_gain
+        y0_v = y0_mv * 1e-3
+    else:
+        referral_gain = g_to
+        y0_v = rec.zero_input_v
+        y0_mv = y0_v * 1000.0
+    stdev_out = rec.stdev_v * abs(referral_gain)
     # Three-point forward difference: the interpolating quadratic's tangent at zero.
     outputs_v = dict(pts)
+    g0 = zero_overdrive_gain(pts, y0_v)
+    if rec.zero_input_v is not None and rec.plus_one_v != outputs_v[1.0]:
+        raise ValueError(f"{rec.record_id}: +1 mV pick-offs disagree between gain calibration "
+                         f"({outputs_v[1.0]} V) and zero-overdrive gain ({rec.plus_one_v} V)")
     y1, y2 = outputs_v[1.0] * 1000.0, outputs_v[2.0] * 1000.0
     gains = {
-        "to": through_origin_gain(pts),
-        "zero": zero_overdrive_gain(pts, y0_mv * 1e-3),
+        "to": g_to,
+        "zero": g0,
         "free": free_intercept_fit(pts)[0],
         "quadratic": (4.0 * y1 - 3.0 * y0_mv - y2) / 2.0,
     }
-    if abs(gains["to"] - rec.gain_recorded) > 5e-4:
-        raise ValueError(f"{rec.record_id}: through-origin gain {gains['to']:.4f} "
-                         f"does not reproduce the record's {rec.gain_recorded:.4f}")
-    three_sigma = {k: 3.0 * stdev_out * 1000.0 / g for k, g in gains.items()}
-    sigma_p_zero_mv = stdev_out * 1000.0 / gains["zero"]
+    if rec.gain_zero_recorded is not None:
+        _check_recorded_gain(rec, "G_0", gains["zero"], rec.gain_zero_recorded)
+    for key, label in GAIN_KEYS:
+        if gains[key] == 0.0:
+            raise ValueError(f"{rec.record_id}: {label} is zero: input-referred spread is undefined")
+    three_sigma = {k: 3.0 * stdev_out * 1000.0 / abs(g) for k, g in gains.items()}
+    sigma_p_zero_mv = stdev_out * 1000.0 / abs(gains["zero"])
 
     # The transfer's shape over the calibrated range, in V/V.
     curve = [(0.0, y0_mv)] + [(x, y * 1000.0) for x, y in pts]
@@ -337,21 +386,21 @@ def analyze(rec: OffsetRecord) -> CornerGainAnalysis:
     g_line, a_line = free_intercept_fit([(x, y * 1e-3) for x, y in curve])
     residuals = tuple(y - (a_line * 1000.0 + g_line * x) for x, y in curve)
     return CornerGainAnalysis(
-        record=rec, y0_v=y0_mv * 1e-3, stdev_out_v=stdev_out, gains=gains,
+        record=rec, y0_v=y0_v, stdev_out_v=stdev_out, gains=gains,
         three_sigma_mv=three_sigma,
-        random_mean_mv=(rec.mean_v * rec.gain_recorded * 1000.0 - y0_mv) / gains["zero"],
+        random_mean_mv=(rec.mean_v * referral_gain * 1000.0 - y0_mv) / gains["zero"],
         random_mean_se_mv=sigma_p_zero_mv / math.sqrt(rec.n - 1),
         ci=sigma_interval_factors(rec.n),
-        offset_range_mv=tuple(
-            (v * rec.gain_recorded * 1000.0 - y0_mv) / gains["zero"]
+        offset_range_mv=tuple(sorted(
+            (v * referral_gain * 1000.0 - y0_mv) / gains["zero"]
             for v in (rec.min_v, rec.max_v)
-        ),
+        )),
         consecutive_secants=consecutive,
         secants_from_zero=from_zero,
         line_residuals_mv=residuals,
         intercept_leak_v_per_v=y0_mv * sum(x for x, _ in pts) / sum(x * x for x, _ in pts),
-        three_sigma_hw_mv=three_sigma["zero"] * rec.negctrl_mean_hw_mv * rec.gain_recorded
-        / (y1 - y0_mv),
+        three_sigma_hw_mv=0.0 if rec.zero_input_v is not None else
+        three_sigma["zero"] * rec.negctrl_mean_hw_mv * abs(referral_gain) / abs(y1 - y0_mv),
     )
 
 

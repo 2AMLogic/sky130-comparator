@@ -47,7 +47,8 @@ def _deck_csv(path: Path) -> Path:
     the pick-off window: v(OUTP)-v(OUTN) is 1, 2, 3 V at 5.5, 5.6, 5.7 ns."""
     path.write_text("".join(
         f"{t:.12g} {v:.12g} {t:.12g} 0\n"
-        for t, v in [(0.0, 0.0), (5.5e-9, 1.0), (5.6e-9, 2.0), (5.7e-9, 3.0)]))
+        for t, v in [(0.0, 0.0), (5.5e-9, 1.0), (5.6e-9, 2.0), (5.7e-9, 3.0),
+                     (5.81e-9, 4.0)]))
     return path
 
 

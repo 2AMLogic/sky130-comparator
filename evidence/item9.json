@@ -3,14 +3,14 @@
   "kind": "generic",
   "status": "pass",
   "t1_item": 9,
-  "summary": "T1 item 9 (Testbenches shipped): 33/33 attestation checks passed (klt signoff --attest)",
+  "summary": "T1 item 9 (Testbenches shipped): 34/34 attestation checks passed (klt signoff --attest)",
   "source": "attest/item9.json",
   "attestation": {
     "producer": "klt signoff --attest",
     "inventory_schema_version": 1,
     "hash_algorithm": "sha256-raw-bytes",
-    "check_count": 33,
-    "passed_count": 33,
+    "check_count": 34,
+    "passed_count": 34,
     "checks": [
       {
         "check": "present",
@@ -43,9 +43,16 @@
       {
         "check": "present",
         "role": "testbench",
+        "path": "sim/comparator-decision/offset-gain-calibration.py",
+        "passed": true,
+        "content_hash": "sha256:81f5cfcbb0ed3a18c90d5e6ad23249b368a4f5cd7780e602f5f0a67a005c1f07"
+      },
+      {
+        "check": "present",
+        "role": "testbench",
         "path": "sim/comparator-decision/offset.py",
         "passed": true,
-        "content_hash": "sha256:3c71a745001c591997091aa9deb1306525143873bd7c0e50c6b3d8d39bf6ff5a"
+        "content_hash": "sha256:29f1a37681c688caaf327cc3e018984bd2c17ac897846260c0dbafb25ff4cde0"
       },
       {
         "check": "present",
@@ -73,7 +80,7 @@
         "role": "testbench",
         "path": "sim/comparator-decision/run.py",
         "passed": true,
-        "content_hash": "sha256:0552e750ffcab1b09eeb9124de59d6cbd2bb94ec0d582aa62769c486271484b7"
+        "content_hash": "sha256:8f90580e9d887874d661871d6e59a1d73558ac6cbda3b61ba058a8e19fcbf88e"
       },
       {
         "check": "present",
@@ -266,7 +273,7 @@
         "path": "attest/item9.json",
         "scope": "repo"
       },
-      "content_hash": "sha256:c1ded43368ad4d40da2fe9ce497566c8cfc1ad2bc7a1bb297ba90d3592a2d775"
+      "content_hash": "sha256:7c66a303069f0c0793ef9b04b1c230802751d6b1dd35e13a7acd4574580e781e"
     }
   }
 }
