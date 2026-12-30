@@ -845,6 +845,31 @@ def _dut_lines() -> str:
     return _dut_fragment().read_text()
 
 
+def _decide_transient_deck(
+    info: pdk.PdkInfo, corner: str, temp_c: float, vindiff_mv: float, *,
+    title: str, evaluate_ns: float, log_name: str, vectors: str,
+) -> str:
+    """Nominal-supply transient over one reset->evaluate cycle, the scaffold
+    the regeneration sweep and offset bisection share (issue #616). `title`,
+    the `evaluate_ns` window and the `wrdata` `vectors` are each experiment's
+    own, kept at its call site."""
+    period_ns = RESET_NS + RESET_TR_NS + evaluate_ns + 10.0
+    lines = [
+        *_deck_preamble(info, corner, temp_c, title),
+        _clock_stimulus(evaluate_ns, period_ns),
+        *_input_split_stimulus(vindiff_mv / 1000.0),
+        "",
+        _dut_lines(),
+        "",
+        ".control",
+        f"tran 0.005n {RESET_NS + RESET_TR_NS + evaluate_ns}n",
+        f"wrdata {log_name}.csv {vectors}",
+        ".endc",
+        ".end",
+    ]
+    return "\n".join(lines) + "\n"
+
+
 def _dut_devices() -> dict[str, list[str]]:
     """Parse the selected DUT fragment into {instance name: [token, ...]}.
 
