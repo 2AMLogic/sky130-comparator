@@ -38,6 +38,7 @@ from _shared import (  # noqa: E402
     VDD,
     _begin_dut_record,
     _clock_stimulus,
+    _decide_transient_deck,
     _deck_preamble,
     _dut_lines,
     _finalize_record,
@@ -636,26 +637,15 @@ def _offset_bisect_deck(
     nominal supply. Same stimulus shape as `_regen_deck`, with the longer
     BISECT_EVALUATE_NS window and OUTP/OUTN only (no CLK vector needed --
     the classification never looks at the clock)."""
-    vindiff_v = vindiff_mv / 1000.0
-    period_ns = RESET_NS + RESET_TR_NS + BISECT_EVALUATE_NS + 10.0
-    lines = [
-        *_deck_preamble(
-            info, corner, temp_c,
+    return _decide_transient_deck(
+        info, corner, temp_c, vindiff_mv,
+        title=(
             f"* comparator-decision decision-flip offset bisection -- "
-            f"vindiff={vindiff_mv}mV corner={corner} temp={temp_c}C (issue #66)",
+            f"vindiff={vindiff_mv}mV corner={corner} temp={temp_c}C (issue #66)"
         ),
-        _clock_stimulus(BISECT_EVALUATE_NS, period_ns),
-        *_input_split_stimulus(vindiff_v),
-        "",
-        _dut_lines(),
-        "",
-        ".control",
-        f"tran 0.005n {RESET_NS + RESET_TR_NS + BISECT_EVALUATE_NS}n",
-        f"wrdata {log_name}.csv v(OUTP) v(OUTN)",
-        ".endc",
-        ".end",
-    ]
-    return "\n".join(lines) + "\n"
+        evaluate_ns=BISECT_EVALUATE_NS, log_name=log_name,
+        vectors="v(OUTP) v(OUTN)",
+    )
 
 
 @dataclass

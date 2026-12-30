@@ -27,11 +27,8 @@ from _shared import (  # noqa: E402
     VCM,
     VDD,
     _begin_dut_record,
-    _clock_stimulus,
-    _deck_preamble,
-    _dut_lines,
+    _decide_transient_deck,
     _finalize_record,
-    _input_split_stimulus,
     _record_header,
     post_layout_delta_lines,
     subset_corner_campaign_reason,
@@ -48,26 +45,15 @@ def _regen_deck(
 ) -> str:
     """Single reset->evaluate transient deck for one (corner, temp,
     Vindiff) point at the nominal supply."""
-    vindiff_v = vindiff_mv / 1000.0
-    period_ns = RESET_NS + RESET_TR_NS + EVALUATE_NS + 10.0
-    lines = [
-        *_deck_preamble(
-            info, corner, temp_c,
+    return _decide_transient_deck(
+        info, corner, temp_c, vindiff_mv,
+        title=(
             f"* comparator-decision regen-time sweep -- vindiff={vindiff_mv}mV "
-            f"corner={corner} temp={temp_c}C (issue #9)",
+            f"corner={corner} temp={temp_c}C (issue #9)"
         ),
-        _clock_stimulus(EVALUATE_NS, period_ns),
-        *_input_split_stimulus(vindiff_v),
-        "",
-        _dut_lines(),
-        "",
-        ".control",
-        f"tran 0.005n {RESET_NS + RESET_TR_NS + EVALUATE_NS}n",
-        f"wrdata {log_name}.csv v(CLK) v(OUTP) v(OUTN)",
-        ".endc",
-        ".end",
-    ]
-    return "\n".join(lines) + "\n"
+        evaluate_ns=EVALUATE_NS, log_name=log_name,
+        vectors="v(CLK) v(OUTP) v(OUTN)",
+    )
 
 
 @dataclass
