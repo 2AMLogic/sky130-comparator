@@ -90,8 +90,6 @@ class RecordIndex:
     """
 
     def __init__(self, records_dir: Path):
-        self.records_dir = records_dir
-        self.supersedes: dict[str, list[str]] = {}
         self.succeeded_by: dict[str, list[str]] = {}
         self.pdk: dict[str, str | None] = {}
         self.mode: dict[str, str | None] = {}
@@ -99,16 +97,11 @@ class RecordIndex:
         for path in records_dir.glob("*.md"):
             rid = path.stem
             text = path.read_text(encoding="utf-8", errors="replace")
-            ids: list[str] = []
             match = _SUPERSEDES_RE.search(text)
             if match and match.group(1).strip() != "(none)":
-                ids = [
-                    tok for tok in re.split(r"[,\s]+", match.group(1).strip())
-                    if _RECORD_ID_RE.fullmatch(tok)
-                ]
-            self.supersedes[rid] = ids
-            for prior in ids:
-                self.succeeded_by.setdefault(prior, []).append(rid)
+                for prior in re.split(r"[,\s]+", match.group(1).strip()):
+                    if _RECORD_ID_RE.fullmatch(prior):
+                        self.succeeded_by.setdefault(prior, []).append(rid)
             pdk = _PDK_RE.search(text)
             self.pdk[rid] = pdk.group(1) if pdk else None
             footer = _FOOTER_RE.search(text)
