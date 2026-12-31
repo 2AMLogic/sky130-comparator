@@ -9,6 +9,13 @@ Chronological record of merged pull requests and closed issues, maintained by th
 
 ## Entries
 
+### 2026-12-30
+
+- **PR #621**: Share the SPICE deck scaffold for regeneration and offset bisection
+- **PR #620**: Drop the unused backward index from the requalification checker
+- **Issue #616** (closed): Share the SPICE deck scaffold for regeneration and offset bisection
+- **Issue #618** (closed): Drop the unused backward index from the requalification checker
+
 ### 2026-12-29
 
 - **PR #617**: chore(loom): resync installed Loom to v0.20.203
