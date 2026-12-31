@@ -3,7 +3,7 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-29T22:56:51Z (snapshot; compare against live labels)_
+_Generated: 2026-12-31T02:16:12Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -21,8 +21,10 @@ _None._
 `loom:important`; taken before unlabelled work.
 
 - **#508**: Bound reset and regenerative noise and verify clocked decision variance across PVT *(held)*
+- **#509**: Decide DR-013 target basis and disposition of the three AC noise stretch failures *(held)*
 - **#510**: Quantify input-referred reset and regenerative PMOS noise at the seven graded corners *(held)*
 - **#511**: Repeat the extracted fs/125 °C decision-transition cross-check with ≥64 seeds per sign and overdrive *(held)*
+- **#595**: Re-extract the supply nets with a resistance network and re-measure post-layout power *(held)*
 - **#596**: Commit per-draw transient-noise samples and correct the item 6 gap that waits on a closed upstream issue *(held)*
 - **#603**: Run the extracted-offset and characterization campaigns on shared Spot for the 0.10.10 layout *(held)*
 
@@ -76,9 +78,7 @@ Issues carrying `loom:curated`.
 - **#475**: Remove dead run_klt_yield() in sim/harness/evidence.py (#188 shipped T1 item 6 via klt-t1/yield/ without it) *(hermit)* *(held)*
 - **#551**: Remove the three stale 'target-spec … (top-level README, DRAFT)' clauses #246 missed: both harness tb.json claims and the sim/pdk.json note *(hermit)* *(held)*
 - **#609**: Share the four TRNOISE source lines across pick-off and decision decks *(hermit)* *(held)*
-- **#615**: Retire three standalone signoff selftests already run by item 10 *(hermit)*
-- **#616**: Share the SPICE deck scaffold for regeneration and offset bisection *(hermit)*
-- **#618**: Drop the unused backward index from the requalification checker *(hermit)*
+- **#615**: Retire three standalone signoff selftests already run by item 10 *(hermit)* *(held)*
 
 ## Epics
 
@@ -90,13 +90,13 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 5 |
+| Important | 7 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
 | PRs awaiting review | 0 |
 | Approved PRs awaiting merge | 0 |
 | Curated | 8 |
-| Architect / Hermit proposals | 7 |
+| Architect / Hermit proposals | 5 |
 | Active epics | 0 |
 <!-- guide:plan-body:end -->
