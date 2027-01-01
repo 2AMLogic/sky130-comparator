@@ -3,7 +3,7 @@
 Live roadmap generated from GitHub label state by the Loom Guide role.
 
 <!-- guide:plan-body:start -->
-_Generated: 2026-12-31T02:16:12Z (snapshot; compare against live labels)_
+_Generated: 2027-01-01T07:38:56Z (snapshot; compare against live labels)_
 ## Operator Attention: Merge-Risk-Hold Pileup
 
 Judge-approved PRs under a hold (`loom:blocked` or `loom:operator`) — a human merge decision, or the prerequisite shown, is missing.
@@ -27,6 +27,7 @@ _None._
 - **#595**: Re-extract the supply nets with a resistance network and re-measure post-layout power *(held)*
 - **#596**: Commit per-draw transient-noise samples and correct the item 6 gap that waits on a closed upstream issue *(held)*
 - **#603**: Run the extracted-offset and characterization campaigns on shared Spot for the 0.10.10 layout *(held)*
+- **#623**: Cut a tagged release with layout renders and signoff files (Bronze requirement) *(held)*
 
 ## Ready
 
@@ -90,7 +91,7 @@ _None._
 |------|-------|
 | Operator merge-risk holds | 0 |
 | Very important | 0 |
-| Important | 7 |
+| Important | 8 |
 | Ready (`loom:issue`, net of holds/building/open-linked-PRs) | 0 |
 | In Progress (`loom:building`) | 2 |
 | Held, no other bucket | 2 |
